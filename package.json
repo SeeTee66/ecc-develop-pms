@@ -1,0 +1,20 @@
+{
+  "name": "@resmart/pms",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test:unit": "pnpm -r --if-present test:unit",
+    "test:integration": "pnpm -r --if-present test:integration"
+  },
+  "devDependencies": {
+    "@resmart/config": "workspace:*",
+    "eslint": "^9.30.0"
+  }
+}

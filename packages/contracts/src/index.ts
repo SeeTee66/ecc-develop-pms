@@ -1,0 +1,285 @@
+import { z } from 'zod';
+
+/**
+ * @resmart/contracts — the single source of truth for API request/response shapes.
+ * Every endpoint validates its input against these schemas (spec §12: contracts are the gate).
+ * The frontend and any integration consume these types; nothing is hand-rolled per endpoint.
+ */
+
+// ---------------------------------------------------------------------------
+// Shared primitives
+// ---------------------------------------------------------------------------
+
+export const uuid = z.string().uuid();
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'expected YYYY-MM-DD');
+export const isoDateTime = z.string().datetime();
+
+/** ISO-4217 currency code (3 uppercase letters). */
+export const currencyCode = z.string().regex(/^[A-Z]{3}$/);
+
+/** Money as integer minor units — never floats across the wire (spec §3.1). */
+export const moneyDto = z.object({
+  amount: z.number().int(),
+  currency: currencyCode,
+});
+
+// ---------------------------------------------------------------------------
+// Tenants (spec §3.1)
+// ---------------------------------------------------------------------------
+
+export const createTenantRequest = z.object({
+  name: z.string().min(1).max(200),
+  timezone: z.string().min(1), // IANA, validated against Intl in the domain layer
+  currency: currencyCode.optional(), // defaults to EUR
+  adminEmail: z.string().email(),
+  adminPassword: z.string().min(8).max(100),
+  adminName: z.string().min(1).max(200)
+});
+
+export const tenantDto = z.object({
+  id: uuid,
+  name: z.string(),
+  timezone: z.string(),
+  currency: currencyCode,
+  businessDate: isoDate, // property-local commercial calendar (spec §5, DEC-05); advances on close
+  createdAt: isoDateTime
+});
+
+// ---------------------------------------------------------------------------
+// Rooms (spec §3.2) — two independent state axes, both mandatory
+// ---------------------------------------------------------------------------
+
+export const cleaningStateSchema = z.enum(['dirty', 'in_cleaning', 'clean', 'inspected']);
+export const technicalStateSchema = z.enum(['available', 'out_of_service', 'out_of_inventory']);
+
+export const createRoomRequest = z.object({
+  name: z.string().min(1).max(200),
+  baseRate: moneyDto, // nightly rate at creation; rates module (T1) refines this
+  cleaningState: cleaningStateSchema.default('dirty'),
+  technicalState: technicalStateSchema.default('available')
+});
+
+export const updateRoomCleaningRequest = z.object({
+  to: cleaningStateSchema,
+  reason: z.string().min(1).max(500) // mandatory for non-forward moves (spec §3.2)
+});
+
+export const updateRoomTechnicalRequest = z.object({
+  to: technicalStateSchema,
+  reason: z.string().min(1).max(500) // mandatory for non-forward moves (spec §3.2)
+});
+
+export const roomDto = z.object({
+  id: uuid,
+  name: z.string(),
+  baseRate: moneyDto,
+  cleaningState: cleaningStateSchema,
+  technicalState: technicalStateSchema,
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime
+});
+
+// ---------------------------------------------------------------------------
+// Reservations (spec §3.2) — the commercial object; 5 states
+// ---------------------------------------------------------------------------
+
+export const reservationStateSchema = z.enum([
+  'provisional',
+  'confirmed',
+  'cancelled',
+  'no_show',
+  'completed'
+]);
+
+export const createReservationRequest = z
+  .object({
+    roomId: uuid,
+    checkIn: isoDate,
+    checkOut: isoDate, // exclusive night boundary; must be after checkIn
+    guestName: z.string().min(1).max(300),
+    // T1 will add rates/pricing; the slice keeps the commercial minimum.
+  })
+  .refine((r) => r.checkOut > r.checkIn, { message: 'checkOut must be after checkIn' });
+
+export const updateReservationStateRequest = z.object({
+  to: reservationStateSchema,
+  // Mandatory for terminal states (no_show, completed) — spec §3.2: "il motivo è obbligatorio".
+  reason: z.string().min(1).max(500)
+});
+
+export const reservationDto = z.object({
+  id: uuid,
+  roomId: uuid,
+  roomName: z.string(),
+  guestName: z.string(),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  state: reservationStateSchema,
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime
+});
+
+// ---------------------------------------------------------------------------
+// Stays (spec §3.2) — the physical object; 3 states, distinct from reservations
+// ---------------------------------------------------------------------------
+
+export const stayStateSchema = z.enum(['awaiting', 'in_house', 'finished']);
+
+/** A stay is opened from a confirmed reservation; dates are inherited, never re-entered. */
+export const createStayRequest = z.object({
+  reservationId: uuid
+});
+
+export const updateStayStateRequest = z.object({
+  to: stayStateSchema,
+  reason: z.string().min(1).max(500) // mandatory for non-forward moves (spec §3.2)
+});
+
+export const stayDto = z.object({
+  id: uuid,
+  reservationId: uuid,
+  roomId: uuid,
+  state: stayStateSchema,
+  checkInAt: isoDateTime.optional(), // set at check-in (property-local instant)
+  checkOutAt: isoDateTime.optional() // set at check-out
+});
+
+// ---------------------------------------------------------------------------
+// Availability (spec §3.2) — range-based, per room
+// ---------------------------------------------------------------------------
+
+export const availabilityDto = z.object({
+  from: isoDate,
+  to: isoDate, // exclusive
+  rooms: z.array(
+    z.object({
+      roomId: uuid,
+      name: z.string(),
+      sellable: z.boolean(), // technical axis AND no overlapping inventory-holding reservation
+      reason: z.enum(['out_of_service', 'booked']).nullable() // null when sellable; FR-02-01: restrictions carry a verifiable reason
+    })
+  )
+});
+
+// ---------------------------------------------------------------------------
+// Audit (spec §3.2) — append-only, mandatory for state changes and financial ops
+// ---------------------------------------------------------------------------
+
+export const auditEntryDto = z.object({
+  id: z.number().int(),
+  entityType: z.string(),
+  entityId: uuid,
+  action: z.string(),
+  reason: z.string().nullable(),
+  actorId: uuid.nullable(), // null = system (bootstrap, scheduled jobs)
+  at: isoDateTime
+});
+
+// ---------------------------------------------------------------------------
+// Auth (spec §2.2) — roles are a configurable model, checked server-side per operation
+// ---------------------------------------------------------------------------
+
+export const userRoleSchema = z.enum([
+  'admin',
+  'duty_manager',
+  'reception',
+  'housekeeping',
+  'accounting'
+]);
+
+export const loginRequest = z.object({
+  email: z.string().email(),
+  password: z.string().min(1)
+});
+
+export const loginResponse = z.object({
+  token: z.string(),
+  tenantId: uuid,
+  userId: uuid,
+  role: userRoleSchema
+});
+
+// ---------------------------------------------------------------------------
+// Business-date close (spec §3.3, FR-04-06, E2E-08) — resumable, checkpointed
+// ---------------------------------------------------------------------------
+
+export const closeStateSchema = z.enum(['running', 'closed']);
+export const closeStepSchema = z.enum(['prerequisites', 'room_nights', 'reconciliation', 'advance']);
+
+export const closeBusinessDateRequest = z.object({
+  // Omitted → close the tenant's current business date.
+  businessDate: isoDate.optional()
+});
+
+export const closeRunDto = z.object({
+  businessDate: isoDate,
+  state: closeStateSchema,
+  step: closeStepSchema, // next step to execute (checkpoint)
+  postedNights: z.number().int(),
+  error: z.string().nullable(),
+  startedAt: isoDateTime,
+  closedAt: isoDateTime.nullable()
+});
+
+// ---------------------------------------------------------------------------
+// Session (spec §2.2) — who am I, where am I
+// ---------------------------------------------------------------------------
+
+export const meDto = z.object({
+  user: z.object({
+    id: uuid,
+    name: z.string(),
+    role: userRoleSchema
+  }),
+  tenant: tenantDto
+});
+
+// ---------------------------------------------------------------------------
+// Events (spec §3.3) — outbox envelope; payloads stay minimal, no PII
+// ---------------------------------------------------------------------------
+
+export const eventDto = z.object({
+  id: z.number().int(),
+  tenantId: uuid,
+  eventType: z.string(), // e.g. 'reservation.confirmed'
+  aggregateId: uuid,
+  version: z.number().int(), // per-aggregate monotonic; duplicates must not corrupt state
+  payload: z.record(z.unknown()),
+  correlationId: uuid.nullable(),
+  occurredAt: isoDateTime,
+  publishedAt: isoDateTime.nullable()
+});
+
+// ---------------------------------------------------------------------------
+// Inferred types (imported by the API and, later, the frontend)
+// ---------------------------------------------------------------------------
+
+// Request types use `z.input` (fields with .default()/.optional() are optional on the wire);
+// DTO types use `z.infer` (the fully-populated output shape).
+export type CreateTenantRequest = z.input<typeof createTenantRequest>;
+export type TenantDto = z.infer<typeof tenantDto>;
+export type CreateRoomRequest = z.input<typeof createRoomRequest>;
+export type UpdateRoomCleaningRequest = z.input<typeof updateRoomCleaningRequest>;
+export type UpdateRoomTechnicalRequest = z.input<typeof updateRoomTechnicalRequest>;
+export type RoomDto = z.infer<typeof roomDto>;
+export type CleaningState = z.infer<typeof cleaningStateSchema>;
+export type TechnicalState = z.infer<typeof technicalStateSchema>;
+export type CreateReservationRequest = z.input<typeof createReservationRequest>;
+export type UpdateReservationStateRequest = z.input<typeof updateReservationStateRequest>;
+export type ReservationDto = z.infer<typeof reservationDto>;
+export type ReservationState = z.infer<typeof reservationStateSchema>;
+export type CreateStayRequest = z.input<typeof createStayRequest>;
+export type UpdateStayStateRequest = z.input<typeof updateStayStateRequest>;
+export type StayDto = z.infer<typeof stayDto>;
+export type StayState = z.infer<typeof stayStateSchema>;
+export type AvailabilityDto = z.infer<typeof availabilityDto>;
+export type AuditEntryDto = z.infer<typeof auditEntryDto>;
+export type UserRole = z.infer<typeof userRoleSchema>;
+export type LoginRequest = z.infer<typeof loginRequest>;
+export type LoginResponse = z.infer<typeof loginResponse>;
+export type EventDto = z.infer<typeof eventDto>;
+export type CloseBusinessDateRequest = z.input<typeof closeBusinessDateRequest>;
+export type CloseRunDto = z.infer<typeof closeRunDto>;
+export type MeDto = z.infer<typeof meDto>;

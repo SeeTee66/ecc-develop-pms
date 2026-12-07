@@ -1,0 +1,17 @@
+import { Module } from '@nestjs/common';
+import { AuthModule } from './auth/auth.module';
+import { DbModule } from './db/db.module';
+import { AuditModule } from './audit/audit.module';
+import { TenantModule } from './tenant/tenant.module';
+import { RoomModule } from './room/room.module';
+import { ReservationModule } from './reservation/reservation.module';
+import { StayModule } from './stay/stay.module';
+import { AvailabilityModule } from './availability/availability.module';
+import { CloseModule } from './close/close.module';
+import { SessionModule } from './session/session.module';
+import { EventsModule } from './events/events.module';
+
+@Module({
+  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule]
+})
+export class AppModule {}

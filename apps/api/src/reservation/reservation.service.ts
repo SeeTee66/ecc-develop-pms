@@ -1,0 +1,140 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+
+import { and, eq, gt, inArray, lt } from 'drizzle-orm';
+import * as schema from '../db/schema';
+import type { ReservationRow } from '../db/schema';
+import { TENANT_DB, TenantDb } from '../db/tenant-db';
+import type { CreateReservationRequest, ReservationDto, UpdateReservationStateRequest } from '@resmart/contracts';
+import { assertTransitionReservation } from '@resmart/domain';
+
+/** States that hold room inventory (spec §3.2): provisional blocks the room until confirmed or released. */
+const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
+import { DomainError } from '../common/errors';
+import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
+
+
+export function toReservationDto(row: ReservationRow, roomName: string): ReservationDto {
+  return {
+    id: row.id,
+    roomId: row.roomId,
+    roomName,
+    guestName: row.guestName,
+    checkIn: row.checkIn,
+    checkOut: row.checkOut,
+    state: row.state,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString()
+  };
+}
+
+@Injectable()
+export class ReservationService {
+  constructor(
+    @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
+    private readonly audit: AuditService,
+    private readonly outbox: OutboxService
+  ) {}
+
+  /**
+   * Create a reservation in `provisional` state (spec §3.2: the commercial object
+   * starts provisional; confirmation is an explicit, audited step).
+   *
+   * Double-booking safety: the create runs in a transaction that first locks any
+   * overlapping inventory-holding rows (FOR UPDATE), then re-checks and inserts.
+   * The database exclusion constraint is the final backstop — even a bug in this
+   * code cannot produce two overlapping sellable reservations on one room.
+   */
+  async create(tenantId: string, actorId: string | undefined, body: CreateReservationRequest): Promise<ReservationDto> {
+    return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [room] = await db.select().from(schema.rooms).where(eq(schema.rooms.id, body.roomId)).for('update');
+      if (!room) throw new NotFoundException({ code: 'NOT_FOUND', message: `room ${body.roomId} not found` });
+
+      // Lock overlapping inventory-holding rows so a concurrent create serializes behind us.
+      const conflicts = await db
+        .select({ id: schema.reservations.id })
+        .from(schema.reservations)
+        .where(
+          and(
+            eq(schema.reservations.roomId, body.roomId),
+            inArray(schema.reservations.state, [...INVENTORY_STATES]),
+            lt(schema.reservations.checkIn, body.checkOut),
+            gt(schema.reservations.checkOut, body.checkIn)
+          )
+        )
+        .for('update');
+
+      if (conflicts.length > 0) {
+        throw new DomainError('ROOM_UNAVAILABLE', `room is already booked for the requested dates (${conflicts.length} overlapping reservation(s))`);
+      }
+
+      const [row] = await db
+        .insert(schema.reservations)
+        .values({ tenantId, roomId: body.roomId, guestName: body.guestName, checkIn: body.checkIn, checkOut: body.checkOut, state: 'provisional' })
+        .returning();
+
+      if (!row) throw new DomainError('INTERNAL', 'reservation insert returned no row'); // unreachable: we just inserted it
+
+      await this.audit.log(db, tenantId, { entityType: 'reservation', entityId: row.id, action: 'reservation.created', actorId });
+      await this.outbox.publish(db, tenantId, {
+        eventType: 'reservation.created',
+        aggregateId: row.id,
+        payload: { roomId: row.roomId, checkIn: row.checkIn, checkOut: row.checkOut, state: row.state }
+      });
+
+      return toReservationDto(row, room.name);
+    });
+  }
+
+  /**
+   * Move a reservation through its state machine (spec §3.2):
+   * provisional → confirmed | cancelled; confirmed → no_show | completed | cancelled.
+   * Runs in a transaction with the row locked, so concurrent transitions serialize;
+   * the outbox event and audit entry commit atomically with the state change.
+   */
+  async transition(tenantId: string, actorId: string | undefined, id: string, body: UpdateReservationStateRequest): Promise<ReservationDto> {
+    return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [row] = await db.select().from(schema.reservations).where(eq(schema.reservations.id, id)).for('update');
+      if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: `reservation ${id} not found` });
+
+      assertTransitionReservation(row.state, body.to); // DomainError → 409 INVALID_TRANSITION
+
+      const [updated] = await db
+        .update(schema.reservations)
+        .set({ state: body.to, updatedAt: new Date() })
+        .where(eq(schema.reservations.id, id))
+        .returning();
+
+      if (!updated) throw new DomainError('INTERNAL', 'reservation update returned no row'); // unreachable: row is locked
+
+      await this.audit.log(db, tenantId, { entityType: 'reservation', entityId: id, action: `reservation.${body.to}`, reason: body.reason, actorId });
+      await this.outbox.publish(db, tenantId, {
+        eventType: `reservation.${body.to}`,
+        aggregateId: id,
+        payload: { roomId: updated.roomId, checkIn: updated.checkIn, checkOut: updated.checkOut, state: body.to }
+      });
+
+      const [room] = await db.select().from(schema.rooms).where(eq(schema.rooms.id, updated.roomId));
+      return toReservationDto(updated, room?.name ?? '');
+    });
+  }
+
+  async list(tenantId: string): Promise<ReservationDto[]> {
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const rows = await db.select().from(schema.reservations).orderBy(schema.reservations.checkIn);
+      const roomIds = [...new Set(rows.map((r) => r.roomId))];
+      const rooms = roomIds.length ? await db.select().from(schema.rooms).where(inArray(schema.rooms.id, roomIds)) : [];
+      const names = new Map(rooms.map((r) => [r.id, r.name]));
+      return rows.map((r) => toReservationDto(r, names.get(r.roomId) ?? ''));
+    });
+  }
+
+  async get(tenantId: string, id: string): Promise<ReservationDto> {
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const [row] = await db.select().from(schema.reservations).where(eq(schema.reservations.id, id));
+      if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: `reservation ${id} not found` });
+      const [room] = await db.select().from(schema.rooms).where(eq(schema.rooms.id, row.roomId));
+      return toReservationDto(row, room?.name ?? '');
+    });
+  }
+}

@@ -1,0 +1,220 @@
+import { sql } from 'drizzle-orm';
+import { bigint, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+
+/**
+ * Drizzle schema — mirrors drizzle/0001_init.sql and 0002_rbac_events.sql.
+ * Keep the two in sync: after editing here, run `pnpm drizzle-kit generate`
+ * and review the produced migration before committing.
+ */
+
+// ---------------------------------------------------------------------------
+// Tenants (spec §3.1) — the isolation boundary; RLS is enforced on every table
+// ---------------------------------------------------------------------------
+
+export const tenants = pgTable('tenants', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  timezone: text('timezone').notNull().default('Europe/Rome'), // IANA, validated in domain
+  currency: text('currency').notNull().default('EUR'), // ISO-4217
+  businessDate: text('business_date').notNull().default('1970-01-01'), // property-local YYYY-MM-DD (spec §5, DEC-05); app-managed
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+// ---------------------------------------------------------------------------
+// Users (spec §2.2) — roles are a configurable model, checked server-side per operation
+// ---------------------------------------------------------------------------
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    name: text('name').notNull(),
+    role: text('role') // 'admin' | 'duty_manager' | 'reception' | 'housekeeping' | 'accounting'
+      .notNull()
+      .$type<import('@resmart/contracts').UserRole>(),
+    passwordHash: text('password_hash').notNull(), // bcrypt; never returned by any endpoint
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [unique('users_email_unique').on(t.email)]
+);
+
+// ---------------------------------------------------------------------------
+// Rooms (spec §3.2) — two independent state axes, both mandatory
+// ---------------------------------------------------------------------------
+
+export const rooms = pgTable(
+  'rooms',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    baseRateMinor: integer('base_rate_minor').notNull(), // minor units (cents)
+    baseRateCurrency: text('base_rate_currency').notNull(), // ISO-4217
+    cleaningState: text('cleaning_state') // 'dirty' | 'in_cleaning' | 'clean' | 'inspected'
+      .notNull()
+      .$type<import('@resmart/contracts').CleaningState>(),
+    technicalState: text('technical_state') // 'available' | 'out_of_service' | 'out_of_inventory'
+      .notNull()
+      .$type<import('@resmart/contracts').TechnicalState>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('rooms_tenant_idx').on(t.tenantId)]
+);
+
+// ---------------------------------------------------------------------------
+// Reservations (spec §3.2) — the commercial object; 5 states
+// ---------------------------------------------------------------------------
+
+export const reservations = pgTable(
+  'reservations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'restrict' }),
+    guestName: text('guest_name').notNull(), // PII minimization: no document numbers in T0
+    checkIn: date('check_in', { mode: 'string' }).notNull(), // YYYY-MM-DD, property-local
+    checkOut: date('check_out', { mode: 'string' }).notNull(), // exclusive night boundary
+    state: text('state') // provisional | confirmed | cancelled | no_show | completed
+      .notNull()
+      .$type<import('@resmart/contracts').ReservationState>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('reservations_tenant_idx').on(t.tenantId), index('reservations_room_dates_idx').on(t.roomId, t.checkIn, t.checkOut)]
+);
+
+// ---------------------------------------------------------------------------
+// Stays (spec §3.2) — the physical object; 3 states, distinct from reservations
+// ---------------------------------------------------------------------------
+
+export const stays = pgTable(
+  'stays',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'restrict' }),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'restrict' }), // denormalized for planning queries
+    checkIn: date('check_in', { mode: 'string' }).notNull(), // inherited from the reservation
+    checkOut: date('check_out', { mode: 'string' }).notNull(), // inherited from the reservation
+    state: text('state') // 'awaiting' | 'in_house' | 'finished'
+      .notNull()
+      .$type<import('@resmart/contracts').StayState>(),
+    checkInAt: timestamp('check_in_at', { withTimezone: true }), // set at check-in
+    checkOutAt: timestamp('check_out_at', { withTimezone: true }), // set at check-out
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('stays_tenant_idx').on(t.tenantId), index('stays_reservation_idx').on(t.reservationId)]
+);
+
+// ---------------------------------------------------------------------------
+// Audit (spec §3.2) — append-only; mandatory for state changes and financial ops
+// ---------------------------------------------------------------------------
+
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    entityType: text('entity_type').notNull(), // 'room' | 'reservation' | 'stay' | ...
+    entityId: uuid('entity_id').notNull(),
+    action: text('action').notNull(), // e.g. 'reservation.confirmed'
+    reason: text('reason'), // mandatory for non-forward moves and terminal states
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }), // null = system
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('audit_tenant_idx').on(t.tenantId), index('audit_entity_idx').on(t.entityType, t.entityId)]
+);
+
+// ---------------------------------------------------------------------------
+// Outbox (spec §3.3) — events written in the same transaction as the change;
+// a publisher drains it later. Duplicates must not corrupt state (version is unique).
+// ---------------------------------------------------------------------------
+
+export const outbox = pgTable(
+  'outbox',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    eventType: text('event_type').notNull(), // e.g. 'reservation.confirmed'
+    aggregateId: uuid('aggregate_id').notNull(), // the entity that changed
+    version: integer('version').notNull(), // per-aggregate monotonic counter
+    payload: jsonb('payload'), // minimal, no PII (spec §3.3)
+    correlationId: uuid('correlation_id'), // links related events (e.g. stay + reservation)
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+    publishedAt: timestamp('published_at', { withTimezone: true }) // null = not yet published
+  },
+  (t) => [unique('outbox_aggregate_version_unique').on(t.aggregateId, t.version), index('outbox_unpublished_idx').on(t.publishedAt)]
+);
+
+// ---------------------------------------------------------------------------
+// Business-date close (spec §3.3, FR-04-06, E2E-08) — checkpoint + posted room nights
+// ---------------------------------------------------------------------------
+
+export const businessDateCloses = pgTable('business_date_closes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  businessDate: text('business_date').notNull(), // property-local YYYY-MM-DD
+  state: text('state', { enum: ['running', 'closed'] }).notNull(),
+  step: text('step', { enum: ['prerequisites', 'room_nights', 'reconciliation', 'advance'] })
+    .notNull() // the NEXT step to execute — resume checkpoint
+    .default('prerequisites'),
+  postedNights: integer('posted_nights').notNull().default(0),
+  error: text('error'),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  closedAt: timestamp('closed_at', { withTimezone: true })
+}, (t) => [unique('close_tenant_date_unique').on(t.tenantId, t.businessDate)]);
+
+/** Posted room nights (DEC-13: the T0 "movements") — immutable once posted; the dedupe key makes resumes idempotent. */
+export const businessDateRoomNights = pgTable('business_date_room_nights', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  roomId: uuid('room_id').notNull().references(() => rooms.id, { onDelete: 'cascade' }),
+  stayId: uuid('stay_id').notNull().references(() => stays.id, { onDelete: 'cascade' }),
+  businessDate: text('business_date').notNull(),
+  postedAt: timestamp('posted_at', { withTimezone: true }).notNull().defaultNow()
+}, (t) => [unique('room_night_tenant_date_stay_unique').on(t.tenantId, t.businessDate, t.stayId)]);
+
+// ---------------------------------------------------------------------------
+// Row types (used by services)
+// ---------------------------------------------------------------------------
+
+export type TenantRow = typeof tenants.$inferSelect;
+export type UserRow = typeof users.$inferSelect;
+export type RoomRow = typeof rooms.$inferSelect;
+export type ReservationRow = typeof reservations.$inferSelect;
+export type StayRow = typeof stays.$inferSelect;
+export type AuditLogRow = typeof auditLog.$inferSelect;
+export type OutboxRow = typeof outbox.$inferSelect;
+export type BusinessDateCloseRow = typeof businessDateCloses.$inferSelect;
+export type BusinessDateRoomNightRow = typeof businessDateRoomNights.$inferSelect;
+
+/** Tables subject to tenant RLS (everything except `tenants` itself). */
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights] as const;
+
+/** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
+export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;
+
+/** Convenience: the set of reservation states that hold inventory (spec §3.2). */
+export const INVENTORY_STATES = ['provisional', 'confirmed'] as const;

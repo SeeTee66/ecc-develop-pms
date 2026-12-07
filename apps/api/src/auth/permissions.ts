@@ -1,0 +1,48 @@
+import type { UserRole } from '@resmart/contracts';
+
+/**
+ * Permission model (spec §2.2): "I ruoli sono modelli configurabili, non
+ * autorizzazioni implicite. Ogni azione deve essere controllata sul server per operazione."
+ *
+ * This is the INITIAL configurable model for T0/T1. Each operation maps to the
+ * roles allowed to perform it; the RolesGuard enforces it server-side per route.
+ * Adding a role or changing an assignment is a data change, not a code path —
+ * and every check still happens here, on the server.
+ */
+export const PERMISSIONS: Record<string, readonly UserRole[]> = {
+  // (tenants.bootstrap is @Public — no token exists yet; gated by ALLOW_TENANT_BOOTSTRAP)
+
+  // Rooms (master data)
+  'rooms.create': ['admin', 'duty_manager'],
+  'rooms.list': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
+  'rooms.update_cleaning': ['admin', 'housekeeping'], // housekeeping owns the cleaning axis
+  'rooms.update_technical': ['admin', 'duty_manager'], // technical availability is a management decision
+
+  // Reservations (commercial object)
+  'reservations.create': ['admin', 'duty_manager', 'reception'],
+  'reservations.list': ['admin', 'duty_manager', 'reception', 'accounting'],
+  'reservations.get': ['admin', 'duty_manager', 'reception', 'accounting'],
+  'reservations.update_state': ['admin', 'duty_manager', 'reception'],
+
+  // Stays (physical object)
+  'stays.create': ['admin', 'duty_manager', 'reception'], // open from a confirmed reservation
+  'stays.list': ['admin', 'duty_manager', 'reception', 'housekeeping'],
+  'stays.get': ['admin', 'duty_manager', 'reception', 'housekeeping'],
+  'stays.update_state': ['admin', 'duty_manager', 'reception'], // check-in / check-out
+
+  // Availability (read-only planning view)
+  'availability.check': ['admin', 'duty_manager', 'reception'],
+
+  // Business-date close (spec §3.3, FR-04-06, E2E-08) — a financial operation
+  'close.run': ['admin', 'duty_manager', 'accounting'],
+  'close.get': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
+
+  // Session (current user + tenant context)
+  'me.get': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
+
+  // Audit (append-only log)
+  'audit.list': ['admin', 'duty_manager']
+};
+
+/** Permission key for a route handler, set via @RequirePermission. */
+export const PERMISSION_KEY = 'resmart:permission';

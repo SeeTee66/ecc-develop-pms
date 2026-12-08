@@ -9,6 +9,7 @@ import { assertTransitionStay } from '@resmart/domain';
 import { DomainError } from '../common/errors';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
+import { TasksService } from '../tasks/tasks.service';
 
 
 export function toStayDto(row: StayRow): StayDto {
@@ -27,7 +28,8 @@ export class StayService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
-    private readonly outbox: OutboxService
+    private readonly outbox: OutboxService,
+    private readonly tasks: TasksService
   ) {}
 
   /**
@@ -108,6 +110,9 @@ export class StayService {
 
       // Check-out completes the commercial object if it is still confirmed.
       if (body.to === 'finished') {
+        // Housekeeping queue: created in the same transaction as the departure.
+        await this.tasks.createCheckoutTask(db, tenantId, updated.id, updated.roomId, actorId);
+
         const [reservation] = await db.select().from(schema.reservations).where(eq(schema.reservations.id, updated.reservationId)).for('update');
         if (reservation && reservation.state === 'confirmed') {
           await db.update(schema.reservations).set({ state: 'completed', updatedAt: now }).where(eq(schema.reservations.id, reservation.id));

@@ -240,6 +240,35 @@ export const folioMovements = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Operational tasks (T1.5, FR-19) — housekeeping and maintenance work items
+// ---------------------------------------------------------------------------
+
+export const tasks = pgTable(
+  'tasks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    stayId: uuid('stay_id').references(() => stays.id, { onDelete: 'set null' }),
+    taskType: text('task_type').notNull().$type<import('@resmart/contracts').TaskType>(),
+    state: text('state').notNull().default('pending').$type<import('@resmart/contracts').TaskState>(),
+    origin: text('origin').notNull().default('manual').$type<import('@resmart/contracts').TaskOrigin>(),
+    title: text('title').notNull(),
+    assignedTo: uuid('assigned_to').references(() => users.id, { onDelete: 'set null' }),
+    notes: text('notes'),
+    dueDate: date('due_date', { mode: 'string' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true })
+  },
+  (t) => [index('tasks_tenant_state_idx').on(t.tenantId, t.state), index('tasks_room_idx').on(t.roomId, t.createdAt)]
+);
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only; mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -357,9 +386,10 @@ export type ReservationRateNightRow = typeof reservationRateNights.$inferSelect;
 export type RoomDateBlockRow = typeof roomDateBlocks.$inferSelect;
 export type FolioRow = typeof folios.$inferSelect;
 export type FolioMovementRow = typeof folioMovements.$inferSelect;
+export type TaskRow = typeof tasks.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

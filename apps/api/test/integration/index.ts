@@ -27,6 +27,8 @@ import type {
   PlanningDto,
   FolioDto,
   AddFolioMovementRequest,
+  TaskDto,
+  CreateTaskRequest,
   RoomBlockDto,
   CreateRoomBlockRequest
 } from '@resmart/contracts';
@@ -216,6 +218,23 @@ export class ApiClient {
 
   closeFolio(folioId: string, reason: string): Promise<ApiResponse<FolioDto>> {
     return this.request('POST', `/folios/${folioId}/close`, { reason });
+  }
+
+  // ── Tasks (FR-19) ──────────────────────────────────────────
+  listTasks(state?: string): Promise<ApiResponse<TaskDto[]>> {
+    return this.request('GET', `/tasks${state ? `?state=${state}` : ''}`);
+  }
+
+  createTask(body: CreateTaskRequest): Promise<ApiResponse<TaskDto>> {
+    return this.request('POST', '/tasks', body);
+  }
+
+  assignTask(id: string, userId: string): Promise<ApiResponse<TaskDto>> {
+    return this.request('POST', `/tasks/${id}/assign`, { userId });
+  }
+
+  completeTask(id: string, notes?: string): Promise<ApiResponse<TaskDto>> {
+    return this.request('POST', `/tasks/${id}/complete`, notes ? { notes } : {});
   }
 
   getBusinessDateClose(businessDate?: string): Promise<ApiResponse<CloseRunDto | null>> {

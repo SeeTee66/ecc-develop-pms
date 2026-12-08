@@ -37,6 +37,12 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'close.run': ['admin', 'duty_manager', 'accounting'],
   'close.get': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
 
+  // Operations (FR-17/19) — housekeeping sees and closes its own work
+  'housekeeping.read': ['admin', 'duty_manager', 'reception', 'housekeeping'],
+  'housekeeping.create': ['admin', 'duty_manager', 'reception', 'housekeeping'],
+  'housekeeping.assign': ['admin', 'duty_manager'],
+  'housekeeping.complete': ['admin', 'duty_manager', 'housekeeping'],
+
   // Folio / cashiering (FR-05) — posting and taking money is front desk; closing is a shift responsibility
   'folios.open': ['admin', 'duty_manager', 'reception', 'accounting'],
   'folios.read': ['admin', 'duty_manager', 'reception', 'accounting'],

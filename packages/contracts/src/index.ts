@@ -279,6 +279,41 @@ export const addFolioMovementRequest = z.object({
 export const closeFolioRequest = z.object({ reason: z.string().min(1).max(500) });
 
 // ---------------------------------------------------------------------------
+// Operational tasks (T1.5, FR-19)
+// ---------------------------------------------------------------------------
+
+export const taskTypeSchema = z.enum(['cleaning', 'inspection', 'maintenance']);
+export const taskStateSchema = z.enum(['pending', 'in_progress', 'done']);
+export const taskOriginSchema = z.enum(['checkout', 'manual']);
+
+export const taskDto = z.object({
+  id: uuid,
+  roomId: uuid,
+  stayId: uuid.nullable(),
+  type: taskTypeSchema,
+  state: taskStateSchema,
+  origin: taskOriginSchema,
+  title: z.string(),
+  assignedTo: uuid.nullable(),
+  notes: z.string().nullable(),
+  dueDate: isoDate.nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+  completedAt: isoDateTime.nullable()
+});
+
+export const createTaskRequest = z.object({
+  roomId: uuid,
+  type: taskTypeSchema,
+  title: z.string().min(1).max(200),
+  notes: z.string().max(1000).optional(),
+  dueDate: isoDate.optional()
+});
+
+export const assignTaskRequest = z.object({ userId: uuid });
+export const completeTaskRequest = z.object({ notes: z.string().max(1000).optional() });
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only, mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -454,6 +489,13 @@ export type FolioDto = z.infer<typeof folioDto>;
 export type OpenFolioRequest = z.input<typeof openFolioRequest>;
 export type AddFolioMovementRequest = z.input<typeof addFolioMovementRequest>;
 export type CloseFolioRequest = z.input<typeof closeFolioRequest>;
+export type TaskType = z.infer<typeof taskTypeSchema>;
+export type TaskState = z.infer<typeof taskStateSchema>;
+export type TaskOrigin = z.infer<typeof taskOriginSchema>;
+export type TaskDto = z.infer<typeof taskDto>;
+export type CreateTaskRequest = z.input<typeof createTaskRequest>;
+export type AssignTaskRequest = z.input<typeof assignTaskRequest>;
+export type CompleteTaskRequest = z.input<typeof completeTaskRequest>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

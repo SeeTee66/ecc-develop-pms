@@ -250,6 +250,49 @@ export async function closeFolio(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/cashiering?error=balance');
 }
 
+export async function createTask(formData: FormData): Promise<void> {
+  const roomId = String(formData.get('roomId') ?? '');
+  const type = String(formData.get('type') ?? 'cleaning');
+  const title = String(formData.get('title') ?? '').trim();
+  const notes = String(formData.get('notes') ?? '').trim();
+  if (!roomId || !title) redirect('/housekeeping?error=invalid');
+
+  const res = await apiFetch('/tasks', {
+    method: 'POST',
+    body: JSON.stringify({ roomId, type, title, ...(notes ? { notes } : {}) })
+  });
+  revalidatePath('/housekeeping');
+  if (res.status > 299) redirect('/housekeeping?error=invalid');
+}
+
+export async function assignTaskToMe(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  if (!id) redirect('/housekeeping?error=invalid');
+
+  const me = await apiFetch<{ user: { id: string } }>('/me');
+  if (me.status !== 200) redirect('/housekeeping?error=invalid');
+
+  const res = await apiFetch(`/tasks/${encodeURIComponent(id)}/assign`, {
+    method: 'POST',
+    body: JSON.stringify({ userId: me.data.user.id })
+  });
+  revalidatePath('/housekeeping');
+  if (res.status > 299) redirect('/housekeeping?error=invalid');
+}
+
+export async function completeTask(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const notes = String(formData.get('notes') ?? '').trim();
+  if (!id) redirect('/housekeeping?error=invalid');
+
+  const res = await apiFetch(`/tasks/${encodeURIComponent(id)}/complete`, {
+    method: 'POST',
+    body: JSON.stringify(notes ? { notes } : {})
+  });
+  revalidatePath('/housekeeping');
+  if (res.status > 299) redirect('/housekeeping?error=invalid');
+}
+
 export async function runClose(formData: FormData): Promise<void> {
   const businessDate = String(formData.get('businessDate') ?? '').trim();
   await apiFetch('/close', {

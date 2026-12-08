@@ -112,6 +112,16 @@ test('front-office: open stay from a confirmed reservation, check in, check out'
   await row.getByRole('button', { name: 'Check-out' }).click();
   await expect(row).toContainText('Terminato');
   await expect(row).toContainText('—');
+
+  // The check-out enqueued the cleaning task for the room.
+  await page.goto('/housekeeping');
+  const taskRow = page.getByRole('row', { name: /Pulizia post check-out/ });
+  await expect(taskRow).toContainText('Check-out');
+  await taskRow.getByRole('button', { name: 'Assegna a me' }).click();
+  await expect(page.getByRole('row', { name: /Pulizia post check-out/ })).toContainText('In corso');
+  await page.getByRole('row', { name: /Pulizia post check-out/ }).getByPlaceholder('note').fill('camera rifatta');
+  await page.getByRole('row', { name: /Pulizia post check-out/ }).getByRole('button', { name: 'Completa' }).click();
+  await expect(page.getByRole('row', { name: /Pulizia post check-out/ })).toContainText('Completato');
 });
 
 test('business-date close runs from the UI and advances the property date', async ({ page }) => {

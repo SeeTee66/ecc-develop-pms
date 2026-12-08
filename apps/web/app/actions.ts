@@ -1,0 +1,156 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+
+import type { LoginResponse } from '@resmart/contracts';
+
+import { API_URL, apiFetch, TOKEN_COOKIE } from '@/lib/api';
+
+const MAX_AGE_SECONDS = 60 * 60 * 8;
+
+/**
+ * The session cookie is Secure only when the app is actually served over HTTPS
+ * (directly or behind a TLS-terminating proxy). `next start` runs with
+ * NODE_ENV=production but over plain http in local/CI runs: forcing Secure there
+ * makes the browser drop the cookie and every login silently fails.
+ */
+async function cookieOptions() {
+  const forwarded = (await headers()).get('x-forwarded-proto') ?? '';
+  const secure = process.env.SESSION_COOKIE_SECURE === 'true' || forwarded.split(',')[0]?.trim() === 'https';
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    path: '/',
+    secure,
+    maxAge: MAX_AGE_SECONDS
+  };
+}
+
+export interface LoginState {
+  error?: string;
+}
+
+/** Login via POST /auth/login; the JWT lives in an httpOnly cookie, never in JS. */
+export async function login(_previous: LoginState | null, formData: FormData): Promise<LoginState> {
+  const email = String(formData.get('email') ?? '').trim().toLowerCase();
+  const password = String(formData.get('password') ?? '');
+  if (!email || !password) return { error: 'Email e password sono obbligatorie.' };
+
+  const res = await apiFetch<LoginResponse>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password })
+  });
+
+  // Nest answers 201 for a POST unless the route overrides the code: accept any 2xx.
+  if (res.status >= 300 || !res.data?.token) {
+    return { error: 'Credenziali non valide.' };
+  }
+
+  (await cookies()).set(TOKEN_COOKIE, res.data.token, await cookieOptions());
+  redirect('/rooms');
+}
+
+export async function logout(): Promise<void> {
+  (await cookies()).delete(TOKEN_COOKIE);
+  redirect('/');
+}
+
+/** Exposed for diagnostics in the login form: which API the server is calling. */
+export async function apiBaseUrl(): Promise<string> {
+  return API_URL;
+}
+
+export async function createRoom(formData: FormData): Promise<void> {
+  const name = String(formData.get('name') ?? '').trim();
+  const amount = Number(formData.get('amount') ?? '0');
+  if (!name || !Number.isFinite(amount) || amount <= 0) {
+    redirect('/rooms?error=invalid');
+  }
+
+  await apiFetch('/rooms', {
+    method: 'POST',
+    body: JSON.stringify({ name, baseRate: { amount: Math.round(amount * 100), currency: 'EUR' } })
+  });
+  revalidatePath('/rooms');
+}
+
+export async function updateCleaning(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const to = String(formData.get('to') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!id || !to || !reason) redirect('/rooms?error=invalid');
+
+  const res = await apiFetch(`/rooms/${encodeURIComponent(id)}/cleaning`, {
+    method: 'PATCH',
+    body: JSON.stringify({ to, reason })
+  });
+  revalidatePath('/rooms');
+  if (res.status >= 400) redirect('/rooms?error=transition');
+}
+
+export async function createReservation(formData: FormData): Promise<void> {
+  const roomId = String(formData.get('roomId') ?? '');
+  const checkIn = String(formData.get('checkIn') ?? '');
+  const checkOut = String(formData.get('checkOut') ?? '');
+  const guestName = String(formData.get('guestName') ?? '').trim();
+  if (!roomId || !checkIn || !checkOut || !guestName || checkOut <= checkIn) {
+    redirect('/reservations?error=invalid');
+  }
+
+  const res = await apiFetch('/reservations', {
+    method: 'POST',
+    body: JSON.stringify({ roomId, checkIn, checkOut, guestName })
+  });
+  revalidatePath('/reservations');
+  if (res.status !== 201) redirect('/reservations?error=' + (res.status === 409 ? 'conflict' : 'invalid'));
+}
+
+export async function updateReservationState(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const to = String(formData.get('to') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!id || !to) redirect('/reservations?error=invalid');
+
+  await apiFetch(`/reservations/${encodeURIComponent(id)}/state`, {
+    method: 'PATCH',
+    body: JSON.stringify({ to, reason: reason || `state change to ${to}` })
+  });
+  revalidatePath('/reservations');
+}
+
+export async function openStay(formData: FormData): Promise<void> {
+  const reservationId = String(formData.get('reservationId') ?? '');
+  if (!reservationId) redirect('/stays?error=invalid');
+
+  const res = await apiFetch('/stays', {
+    method: 'POST',
+    body: JSON.stringify({ reservationId })
+  });
+  revalidatePath('/stays');
+  if (res.status >= 400) redirect('/stays?error=open');
+}
+
+export async function updateStayState(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const to = String(formData.get('to') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!id || !to || !reason) redirect('/stays?error=invalid');
+
+  const res = await apiFetch(`/stays/${encodeURIComponent(id)}/state`, {
+    method: 'PATCH',
+    body: JSON.stringify({ to, reason })
+  });
+  revalidatePath('/stays');
+  if (res.status >= 400) redirect('/stays?error=transition');
+}
+
+export async function runClose(formData: FormData): Promise<void> {
+  const businessDate = String(formData.get('businessDate') ?? '').trim();
+  await apiFetch('/close', {
+    method: 'POST',
+    body: JSON.stringify(businessDate ? { businessDate } : {})
+  });
+  revalidatePath('/close');
+}

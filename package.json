@@ -11,7 +11,8 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "test:unit": "pnpm -r --if-present test:unit",
-    "test:integration": "pnpm -r --if-present test:integration"
+    "test:integration": "pnpm -r --if-present test:integration",
+    "test:e2e": "bash scripts/e2e.sh"
   },
   "devDependencies": {
     "@resmart/config": "workspace:*",

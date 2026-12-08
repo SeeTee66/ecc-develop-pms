@@ -1,0 +1,130 @@
+/**
+ * T0 front-office E2E (real stack: PostgreSQL + NestJS API + Next web).
+ *
+ * Covers the flows that were verified manually during the UI increment and adds
+ * a hard-failing regression for each: login, room creation + cleaning state
+ * machine, availability, reservation lifecycle, front-office stay lifecycle and
+ * the business-date close.
+ */
+import { expect, test } from '@playwright/test';
+
+import { isoDate, login, seedTenant } from './fixtures';
+
+const CHECK_IN = isoDate(14);
+const CHECK_OUT = isoDate(16);
+
+test.describe.configure({ mode: 'serial' });
+
+test('login page rejects bad credentials and accepts the seeded admin', async ({ page }) => {
+  const tenant = await seedTenant();
+
+  await page.goto('/');
+  await page.getByLabel('Email').fill(tenant.email);
+  await page.getByLabel('Password').fill('wrong-password');
+  await page.getByRole('button', { name: 'Accedi' }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText('Credenziali non valide');
+
+  await login(page, tenant);
+  await expect(page.getByText(tenant.name)).toBeVisible();
+});
+
+test('operator creates a room, advances its cleaning state and sees it in availability', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Camera E2E');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('123.45');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+
+  const row = page.getByRole('row', { name: /Camera E2E/ });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText('123.45 EUR');
+  await expect(row).toContainText('Da pulire');
+
+  // dirty → in_cleaning (the only allowed first move) with a reason.
+  await row.getByPlaceholder('motivo').fill('pulizia avviata');
+  await row.getByRole('button', { name: 'Salva' }).click();
+  await expect(row).toContainText('In pulizia');
+
+  await page.goto(`/reservations?from=${CHECK_IN}&to=${CHECK_OUT}`);
+  await expect(page.getByText('Camera E2E: vendibile')).toBeVisible();
+});
+
+test('reservation lifecycle: create → confirm → availability blocked', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Suite E2E');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('200');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+  await expect(page.getByRole('row', { name: /Suite E2E/ })).toBeVisible();
+
+  await page.goto('/reservations');
+  await page.locator('select[name="roomId"]').selectOption({ label: 'Suite E2E' });
+  await page.locator('input[name="checkIn"]').fill(CHECK_IN);
+  await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
+  await page.getByLabel('Ospite').fill('Giulia E2E');
+  await page.getByRole('button', { name: 'Prenota' }).click();
+
+  const row = page.getByRole('row', { name: /Giulia E2E/ });
+  await expect(row).toContainText('Provvisoria');
+
+  await row.getByRole('button', { name: 'Conferma' }).click();
+  await expect(row).toContainText('Confermata');
+
+  await page.goto(`/reservations?from=${CHECK_IN}&to=${CHECK_OUT}`);
+  await expect(page.getByText('Suite E2E: occupata')).toBeVisible();
+});
+
+test('front-office: open stay from a confirmed reservation, check in, check out', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Camera FO');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('150');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+
+  await page.goto('/reservations');
+  await page.locator('select[name="roomId"]').selectOption({ label: 'Camera FO' });
+  await page.locator('input[name="checkIn"]').fill(CHECK_IN);
+  await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
+  await page.getByLabel('Ospite').fill('Luca E2E');
+  await page.getByRole('button', { name: 'Prenota' }).click();
+  await page.getByRole('row', { name: /Luca E2E/ }).getByRole('button', { name: 'Conferma' }).click();
+
+  await page.goto('/stays');
+  await page.getByRole('button', { name: 'Apri soggiorno' }).click();
+
+  const row = page.getByRole('row', { name: /Luca E2E/ });
+  await expect(row).toContainText('In attesa');
+
+  await row.getByPlaceholder('motivo').fill('arrivo in reception');
+  await row.getByRole('button', { name: 'Check-in' }).click();
+  await expect(row).toContainText('In casa');
+
+  await row.getByPlaceholder('motivo').fill('partenza verificata');
+  await row.getByRole('button', { name: 'Check-out' }).click();
+  await expect(row).toContainText('Terminato');
+  await expect(row).toContainText('—');
+});
+
+test('business-date close runs from the UI and advances the property date', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  const header = page.locator('header');
+  const before = (await header.textContent()) ?? '';
+  const match = before.match(/(\d{4}-\d{2}-\d{2})/);
+  expect(match).not.toBeNull();
+  const businessDate = match![1]!;
+
+  await page.goto('/close');
+  await page.getByRole('button', { name: 'Esegui chiusura' }).click();
+
+  // After the close the pointer has advanced: the panel shows the previous run.
+  await expect(page.getByText('Ultima chiusura registrata')).toBeVisible();
+  await expect(page.getByText(`Ultima chiusura registrata: ${businessDate}`)).toBeVisible();
+
+  const after = (await page.locator('header').textContent()) ?? '';
+  expect(after).not.toContain(businessDate);
+});

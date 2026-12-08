@@ -2,6 +2,8 @@ packages:
   - "apps/*"
   - "packages/*"
 
-onlyBuiltDependencies:
-  - '@embedded-postgres/linux-x64'
-  - esbuild
+allowBuilds:
+  '@embedded-postgres/linux-x64': true
+  '@nestjs/core': true
+  '@swc/core': true
+  esbuild: true

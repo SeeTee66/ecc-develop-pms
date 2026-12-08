@@ -253,6 +253,56 @@ export const eventDto = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Rates (spec §4.06, FR-06-01/02/05) — deterministic nightly pricing
+// ---------------------------------------------------------------------------
+
+export const ratePlanDto = z.object({
+  id: uuid,
+  roomId: uuid.nullable(), // null = whole property
+  name: z.string(),
+  amount: moneyDto,
+  validFrom: isoDate,
+  validTo: isoDate,
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).nullable(),
+  priority: z.number().int(),
+  minRate: moneyDto.nullable(),
+  maxRate: moneyDto.nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime
+});
+
+export const createRatePlanRequest = z
+  .object({
+    name: z.string().min(1).max(200),
+    roomId: uuid.nullable().optional(),
+    amount: moneyDto,
+    validFrom: isoDate,
+    validTo: isoDate,
+    daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional(),
+    priority: z.number().int().min(0).max(1000).default(0),
+    minRate: moneyDto.nullable().optional(),
+    maxRate: moneyDto.nullable().optional()
+  })
+  .refine((r) => r.validTo >= r.validFrom, { message: 'validTo must not precede validFrom' })
+  .refine((r) => !r.minRate || !r.maxRate || r.maxRate.amount >= r.minRate.amount, {
+    message: 'maxRate must not be below minRate'
+  });
+
+export const rateQuoteNightDto = z.object({
+  date: isoDate,
+  amount: moneyDto,
+  planId: uuid.nullable() // null = room base rate fallback
+});
+
+export const rateQuoteDto = z.object({
+  roomId: uuid,
+  checkIn: isoDate,
+  checkOut: isoDate,
+  nights: z.array(rateQuoteNightDto),
+  total: moneyDto
+});
+
+// ---------------------------------------------------------------------------
 // Inferred types (imported by the API and, later, the frontend)
 // ---------------------------------------------------------------------------
 
@@ -283,3 +333,7 @@ export type EventDto = z.infer<typeof eventDto>;
 export type CloseBusinessDateRequest = z.input<typeof closeBusinessDateRequest>;
 export type CloseRunDto = z.infer<typeof closeRunDto>;
 export type MeDto = z.infer<typeof meDto>;
+export type CreateRatePlanRequest = z.input<typeof createRatePlanRequest>;
+export type RatePlanDto = z.infer<typeof ratePlanDto>;
+export type RateQuoteNightDto = z.infer<typeof rateQuoteNightDto>;
+export type RateQuoteDto = z.infer<typeof rateQuoteDto>;

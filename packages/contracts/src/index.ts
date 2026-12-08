@@ -181,9 +181,57 @@ export const availabilityDto = z.object({
       roomId: uuid,
       name: z.string(),
       sellable: z.boolean(), // technical axis AND no overlapping inventory-holding reservation
-      reason: z.enum(['out_of_service', 'booked']).nullable() // null when sellable; FR-02-01: restrictions carry a verifiable reason
+      reason: z.enum(['out_of_service', 'booked', 'blocked']).nullable() // null when sellable; FR-02-01: restrictions carry a verifiable reason
     })
   )
+});
+
+// ---------------------------------------------------------------------------
+// Planning (T1.3, FR-03) — rooms × dates grid and inventory blocks
+// ---------------------------------------------------------------------------
+
+export const planningCellDto = z.object({
+  date: isoDate,
+  status: z.enum(['free', 'booked', 'blocked', 'out_of_service']),
+  reservationId: uuid.nullable(),
+  guestName: z.string().nullable(),
+  blockId: uuid.nullable()
+});
+
+export const planningRoomDto = z.object({
+  roomId: uuid,
+  name: z.string(),
+  cells: z.array(planningCellDto)
+});
+
+export const planningDto = z.object({
+  from: isoDate,
+  to: isoDate, // exclusive
+  days: z.array(isoDate),
+  rooms: z.array(planningRoomDto)
+});
+
+export const createRoomBlockRequest = z
+  .object({
+    roomId: uuid,
+    from: isoDate,
+    to: isoDate, // exclusive
+    reason: z.string().min(1).max(500)
+  })
+  .refine((b) => b.to > b.from, { message: 'to must be after from' });
+
+export const releaseRoomBlockRequest = z.object({
+  reason: z.string().min(1).max(500)
+});
+
+export const roomBlockDto = z.object({
+  id: uuid,
+  roomId: uuid,
+  from: isoDate,
+  to: isoDate,
+  reason: z.string(),
+  createdAt: isoDateTime,
+  releasedAt: isoDateTime.nullable()
 });
 
 // ---------------------------------------------------------------------------
@@ -349,6 +397,11 @@ export type UpdateStayStateRequest = z.input<typeof updateStayStateRequest>;
 export type StayDto = z.infer<typeof stayDto>;
 export type StayState = z.infer<typeof stayStateSchema>;
 export type AvailabilityDto = z.infer<typeof availabilityDto>;
+export type PlanningDto = z.infer<typeof planningDto>;
+export type PlanningCellDto = z.infer<typeof planningCellDto>;
+export type CreateRoomBlockRequest = z.input<typeof createRoomBlockRequest>;
+export type ReleaseRoomBlockRequest = z.input<typeof releaseRoomBlockRequest>;
+export type RoomBlockDto = z.infer<typeof roomBlockDto>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

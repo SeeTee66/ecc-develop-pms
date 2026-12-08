@@ -9,10 +9,11 @@ import { StayModule } from './stay/stay.module';
 import { AvailabilityModule } from './availability/availability.module';
 import { CloseModule } from './close/close.module';
 import { RatesModule } from './rates/rates.module';
+import { PlanningModule } from './planning/planning.module';
 import { SessionModule } from './session/session.module';
 import { EventsModule } from './events/events.module';
 
 @Module({
-  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule]
+  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule]
 })
 export class AppModule {}

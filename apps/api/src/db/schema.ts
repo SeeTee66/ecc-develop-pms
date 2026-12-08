@@ -155,6 +155,32 @@ export const stays = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Planning blocks (T1.3, FR-03-03) — inventory removed from sale
+// ---------------------------------------------------------------------------
+
+export const roomDateBlocks = pgTable(
+  'room_date_blocks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    dateFrom: date('date_from', { mode: 'string' }).notNull(),
+    dateTo: date('date_to', { mode: 'string' }).notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    releasedAt: timestamp('released_at', { withTimezone: true }),
+    releasedBy: uuid('released_by').references(() => users.id, { onDelete: 'set null' }),
+    releaseReason: text('release_reason')
+  },
+  (t) => [index('room_date_blocks_room_idx').on(t.roomId, t.dateFrom, t.dateTo), index('room_date_blocks_tenant_idx').on(t.tenantId)]
+);
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only; mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -269,9 +295,10 @@ export type BusinessDateCloseRow = typeof businessDateCloses.$inferSelect;
 export type BusinessDateRoomNightRow = typeof businessDateRoomNights.$inferSelect;
 export type RatePlanRow = typeof ratePlans.$inferSelect;
 export type ReservationRateNightRow = typeof reservationRateNights.$inferSelect;
+export type RoomDateBlockRow = typeof roomDateBlocks.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

@@ -37,6 +37,10 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'close.run': ['admin', 'duty_manager', 'accounting'],
   'close.get': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
 
+  // Planning (FR-03) — the grid is operational, blocking inventory is a management call
+  'planning.read': ['admin', 'duty_manager', 'reception', 'housekeeping'],
+  'planning.block': ['admin', 'duty_manager'],
+
   // Rates (FR-06) — pricing changes are a management decision, quotes are front desk
   'rates.create': ['admin', 'duty_manager'],
   'rates.list': ['admin', 'duty_manager', 'reception'],

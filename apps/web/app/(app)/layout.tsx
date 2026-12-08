@@ -8,6 +8,7 @@ import { apiFetch } from '@/lib/api';
 
 const NAV = [
   { href: '/rooms', label: 'Camere' },
+  { href: '/planning', label: 'Planning' },
   { href: '/reservations', label: 'Prenotazioni' },
   { href: '/stays', label: 'Soggiorni' },
   { href: '/rates', label: 'Tariffe' },

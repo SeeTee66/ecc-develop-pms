@@ -185,6 +185,34 @@ export async function deactivateRate(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/rates?error=invalid');
 }
 
+export async function createBlock(formData: FormData): Promise<void> {
+  const roomId = String(formData.get('roomId') ?? '');
+  const from = String(formData.get('from') ?? '').trim();
+  const to = String(formData.get('to') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!roomId || !from || !to || to <= from || !reason) redirect('/planning?error=invalid');
+
+  const res = await apiFetch('/planning/blocks', {
+    method: 'POST',
+    body: JSON.stringify({ roomId, from, to, reason })
+  });
+  revalidatePath('/planning');
+  if (res.status > 299) redirect(`/planning?error=${res.status === 409 ? 'conflict' : 'invalid'}`);
+}
+
+export async function releaseBlock(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!id || !reason) redirect('/planning?error=invalid');
+
+  const res = await apiFetch(`/planning/blocks/${encodeURIComponent(id)}/release`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  revalidatePath('/planning');
+  if (res.status > 299) redirect('/planning?error=invalid');
+}
+
 export async function runClose(formData: FormData): Promise<void> {
   const businessDate = String(formData.get('businessDate') ?? '').trim();
   await apiFetch('/close', {

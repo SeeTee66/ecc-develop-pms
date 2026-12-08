@@ -92,7 +92,11 @@ test('front-office: open stay from a confirmed reservation, check in, check out'
   await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
   await page.getByLabel('Ospite').fill('Luca E2E');
   await page.getByRole('button', { name: 'Prenota' }).click();
-  await page.getByRole('row', { name: /Luca E2E/ }).getByRole('button', { name: 'Conferma' }).click();
+  const reservationRow = page.getByRole('row', { name: /Luca E2E/ });
+  await reservationRow.getByRole('button', { name: 'Conferma' }).click();
+  // Wait for the confirmation to land before navigating away: a disputed
+  // navigation can abort the server action and leave the reservation provisional.
+  await expect(reservationRow).toContainText('Confermata');
 
   await page.goto('/stays');
   await page.getByRole('button', { name: 'Apri soggiorno' }).click();
@@ -166,4 +170,34 @@ test('rates: create a plan, quote it night by night, deactivate it', async ({ pa
   await row.getByPlaceholder('motivo').fill('fine stagione');
   await row.getByRole('button', { name: 'Ritira' }).click();
   await expect(page.getByText('Nessun piano attivo.')).toBeVisible();
+});
+
+test('planning: grid shows the room, a block removes inventory and can be released', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Camera Piano');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('90');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+  await expect(page.getByRole('row', { name: /Camera Piano/ })).toBeVisible();
+
+  await page.goto('/planning');
+  await expect(page.getByRole('row', { name: /Camera Piano/ }).first()).toBeVisible();
+
+  const blockForm = page.locator('form').filter({ has: page.locator('input[name="reason"][placeholder="manutenzione"]') }).first();
+  await blockForm.locator('select[name="roomId"]').selectOption({ label: 'Camera Piano' });
+  await blockForm.locator('input[name="from"]').fill(CHECK_IN);
+  await blockForm.locator('input[name="to"]').fill(isoDate(15));
+  await blockForm.locator('input[name="reason"]').fill('manutenzione caldaia');
+  await blockForm.getByRole('button', { name: 'Blocca' }).click();
+
+  const blockRow = page.getByRole('row', { name: /manutenzione caldaia/ });
+  await expect(blockRow).toBeVisible();
+
+  await page.goto(`/planning?from=${CHECK_IN}&to=${isoDate(15)}`);
+  await expect(page.getByText('bloccata').first()).toBeVisible();
+
+  await blockRow.getByPlaceholder('motivo').fill('riparazione conclusa');
+  await blockRow.getByRole('button', { name: 'Sblocca' }).click();
+  await expect(page.getByText('Nessun blocco attivo.')).toBeVisible();
 });

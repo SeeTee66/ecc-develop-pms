@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { and, inArray, sql } from 'drizzle-orm';
+import { and, inArray, isNull, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
 import { isSellable } from '@resmart/domain';
@@ -35,17 +35,36 @@ export class AvailabilityService {
         );
       const blocked = new Set(blocking.map((r) => r.roomId));
 
+      const blocks = await db
+        .select({ roomId: schema.roomDateBlocks.roomId })
+        .from(schema.roomDateBlocks)
+        .where(
+          and(
+            isNull(schema.roomDateBlocks.releasedAt),
+            sql`${schema.roomDateBlocks.dateFrom} < ${q.to}`,
+            sql`${schema.roomDateBlocks.dateTo} > ${q.from}`
+          )
+        );
+      const blockedDates = new Set(blocks.map((b) => b.roomId));
+
       return {
         from: q.from,
         to: q.to,
         rooms: rooms.map((room) => {
           const technicalOk = isSellable(room.technicalState);
           const booked = blocked.has(room.id);
+          const manuallyBlocked = blockedDates.has(room.id);
           return {
             roomId: room.id,
             name: room.name,
-            sellable: technicalOk && !booked,
-            reason: !technicalOk ? 'out_of_service' : booked ? 'booked' : null
+            sellable: technicalOk && !booked && !manuallyBlocked,
+            reason: !technicalOk
+              ? ('out_of_service' as const)
+              : booked
+                ? ('booked' as const)
+                : manuallyBlocked
+                  ? ('blocked' as const)
+                  : null
           };
         })
       };

@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 
-import { and, eq, gt, inArray, lt } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import type { ReservationRow } from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
@@ -71,6 +71,21 @@ export class ReservationService {
 
       if (conflicts.length > 0) {
         throw new DomainError('ROOM_UNAVAILABLE', `room is already booked for the requested dates (${conflicts.length} overlapping reservation(s))`);
+      }
+
+      const blocks = await db
+        .select({ id: schema.roomDateBlocks.id })
+        .from(schema.roomDateBlocks)
+        .where(
+          and(
+            eq(schema.roomDateBlocks.roomId, body.roomId),
+            isNull(schema.roomDateBlocks.releasedAt),
+            sql`${schema.roomDateBlocks.dateFrom} < ${body.checkOut}`,
+            sql`${schema.roomDateBlocks.dateTo} > ${body.checkIn}`
+          )
+        );
+      if (blocks.length > 0) {
+        throw new DomainError('ROOM_BLOCKED', 'room inventory is blocked for the requested dates (FR-03-03)');
       }
 
       // Price snapshot (T1.2): the quote is computed once, in this transaction, and

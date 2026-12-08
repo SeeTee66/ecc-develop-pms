@@ -23,7 +23,10 @@ import type {
   UpdateStayStateRequest,
   CreateRatePlanRequest,
   RatePlanDto,
-  RateQuoteDto
+  RateQuoteDto,
+  PlanningDto,
+  RoomBlockDto,
+  CreateRoomBlockRequest
 } from '@resmart/contracts';
 
 /** ISO date (YYYY-MM-DD) `offsetDays` days from today — keeps specs valid as time passes. */
@@ -172,6 +175,24 @@ export class ApiClient {
   quoteRates(roomId: string, checkIn: string, checkOut: string): Promise<ApiResponse<RateQuoteDto>> {
     const qs = new URLSearchParams({ roomId, checkIn, checkOut });
     return this.request('GET', `/rates/quote?${qs.toString()}`);
+  }
+
+  // ── Planning (FR-03) ───────────────────────────────────────
+  getPlanning(from: string, to: string): Promise<ApiResponse<PlanningDto>> {
+    const qs = new URLSearchParams({ from, to });
+    return this.request('GET', `/planning?${qs.toString()}`);
+  }
+
+  listBlocks(): Promise<ApiResponse<RoomBlockDto[]>> {
+    return this.request('GET', '/planning/blocks');
+  }
+
+  createBlock(body: CreateRoomBlockRequest): Promise<ApiResponse<RoomBlockDto>> {
+    return this.request('POST', '/planning/blocks', body);
+  }
+
+  releaseBlock(id: string, reason: string): Promise<ApiResponse<RoomBlockDto>> {
+    return this.request('POST', `/planning/blocks/${id}/release`, { reason });
   }
 
   getBusinessDateClose(businessDate?: string): Promise<ApiResponse<CloseRunDto | null>> {

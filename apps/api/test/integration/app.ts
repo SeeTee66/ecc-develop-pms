@@ -8,15 +8,15 @@ import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../../src/app.module';
 import { GlobalExceptionFilter } from '../../src/common/error-filter';
-import { startTestDatabase, stopTestDatabase } from './setup';
+import { startTestDatabase, stopTestDatabase, type TestDatabaseOptions } from './setup';
 
 export interface TestApp {
   app: INestApplication;
   baseUrl: string;
 }
 
-export async function bootApp(): Promise<TestApp> {
-  await startTestDatabase(); // sets DATABASE_URL, runs migrations before the app boots
+export async function bootApp(options?: TestDatabaseOptions): Promise<TestApp> {
+  await startTestDatabase(options); // sets DATABASE_URL, runs migrations before the app boots
   const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
   app.useGlobalFilters(new GlobalExceptionFilter()); // main.ts does this manually; tests must too
   await app.listen(0); // ephemeral port

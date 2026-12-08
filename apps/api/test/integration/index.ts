@@ -69,6 +69,14 @@ export class ApiClient {
   }
 
   // ── Tenants (public bootstrap) ─────────────────────────────
+  /**
+   * Escape hatch for specs that probe routes outside the domain methods
+   * (e.g. asserting audit is append-only: PUT/DELETE must 4xx).
+   */
+  raw<T = unknown>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
+    return this.request<T>(method, path, body);
+  }
+
   createTenant(body: CreateTenantRequest): Promise<ApiResponse<TenantDto & { token: string }>> {
     return this.request('POST', '/tenants', body);
   }

@@ -36,7 +36,17 @@ function findFreePort(): Promise<number> {
   });
 }
 
-export async function startTestDatabase(): Promise<void> {
+export interface TestDatabaseOptions {
+  /**
+   * Apply the drizzle SQL files as raw statements after the app role exists
+   * (default, the deploy path). Tests that need to exercise the OFFICIAL
+   * drizzle migrator instead (e.g. the QA-25 round-trip) pass `{ applyMigrations: false }`
+   * and run `migrate()` themselves.
+   */
+  applyMigrations?: boolean;
+}
+
+export async function startTestDatabase(options: TestDatabaseOptions = {}): Promise<void> {
   if (pgInstance) return;
 
   PG_PORT = await findFreePort();
@@ -79,12 +89,15 @@ export async function startTestDatabase(): Promise<void> {
   // App role must exist BEFORE migrations: 0002 grants privileges to it.
   await adminClient.query(`CREATE ROLE ${APP_USER} LOGIN PASSWORD 'test-app-password'`);
 
-  // Apply generated drizzle migrations in order.
-  const migrationsDir = path.resolve(__dirname, '../../drizzle');
-  const sqlFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
-  for (const file of sqlFiles) {
-    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-    await adminClient.query(sql);
+  // Apply generated drizzle migrations in order (skip when the test applies
+  // them via the official migrator: `migrate()` handles the tracking table).
+  if (options.applyMigrations ?? true) {
+    const migrationsDir = path.resolve(__dirname, '../../drizzle');
+    const sqlFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+    for (const file of sqlFiles) {
+      const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+      await adminClient.query(sql);
+    }
   }
 
   // Wire the app to this cluster.
@@ -115,6 +128,33 @@ export async function runAsApp(sql: string): Promise<pg.QueryResult> {
   await client.connect();
   try {
     return await client.query(sql);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Run SQL as the app role inside a transaction that carries the tenant GUC,
+ * exactly like `TenantDb.withTenant` does in production. `tenantId = null`
+ * simulates a request where the GUC is missing (RLS must fail closed).
+ */
+export async function runAsAppWithTenant(
+  sql: string,
+  tenantId: string | null
+): Promise<pg.QueryResult> {
+  const client = new pg.Client({ host: '127.0.0.1', port: PG_PORT, user: APP_USER, password: 'test-app-password', database: DB_NAME });
+  await client.connect();
+  try {
+    await client.query('begin');
+    if (tenantId !== null) {
+      await client.query(`select set_config('resmart.tenant_id', $1, true)`, [tenantId]);
+    }
+    const result = await client.query(sql);
+    await client.query('commit');
+    return result;
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw error;
   } finally {
     await client.end();
   }

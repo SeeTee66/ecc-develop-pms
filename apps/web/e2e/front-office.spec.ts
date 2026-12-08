@@ -201,3 +201,49 @@ test('planning: grid shows the room, a block removes inventory and can be releas
   await blockRow.getByRole('button', { name: 'Sblocca' }).click();
   await expect(page.getByText('Nessun blocco attivo.')).toBeVisible();
 });
+
+test('cashiering: folio posts the sold nights, takes a payment and closes at zero', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Cassa FO');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('100');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+
+  await page.goto('/reservations');
+  await page.locator('select[name="roomId"]').selectOption({ label: 'Cassa FO' });
+  await page.locator('input[name="checkIn"]').fill(CHECK_IN);
+  await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
+  await page.getByLabel('Ospite').fill('Paolo Cassa');
+  await page.getByRole('button', { name: 'Prenota' }).click();
+
+  const reservationRow = page.getByRole('row', { name: /Paolo Cassa/ });
+  await reservationRow.getByRole('button', { name: 'Conferma' }).click();
+  await expect(reservationRow).toContainText('Confermata');
+
+  await page.goto('/stays');
+  await page.getByRole('button', { name: 'Apri soggiorno' }).click();
+  await expect(page.getByRole('row', { name: /Paolo Cassa/ }).first()).toBeVisible();
+
+  await page.goto('/cashiering');
+  const row = page.getByRole('row', { name: /Cassa FO/ });
+  await row.getByRole('button', { name: 'Apri cassa' }).click();
+
+  // Two nights sold at 100.00 each, posted from the snapshot.
+  await expect(page.getByRole('row', { name: /Cassa FO/ })).toContainText('200.00 EUR');
+  await expect(page.getByRole('row', { name: /Cassa FO/ })).toContainText('Aperta');
+
+  const folioRow = page.getByRole('row', { name: /Cassa FO/ });
+  await folioRow.locator('select[name="type"]').selectOption('payment');
+  await folioRow.locator('input[name="amount"]').fill('200');
+  await folioRow.locator('input[name="description"]').fill('carta di credito');
+  await folioRow.getByRole('button', { name: 'Registra' }).click();
+
+  await expect(page.getByRole('row', { name: /Cassa FO/ })).toContainText('0.00 EUR');
+
+  const closable = page.getByRole('row', { name: /Cassa FO/ });
+  await closable.getByPlaceholder('motivo chiusura').fill('check-out saldato');
+  await closable.getByRole('button', { name: 'Chiudi cassa' }).click();
+
+  await expect(page.getByRole('row', { name: /Cassa FO/ }).getByText('Chiusa').first()).toBeVisible();
+});

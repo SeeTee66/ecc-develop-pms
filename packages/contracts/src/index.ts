@@ -235,6 +235,50 @@ export const roomBlockDto = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Folio and cashiering (T1.4, FR-05) — one folio per stay, append-only ledger
+// ---------------------------------------------------------------------------
+
+export const folioStatusSchema = z.enum(['open', 'closed']);
+export const folioMovementTypeSchema = z.enum(['charge', 'payment']);
+export const folioMovementSourceSchema = z.enum(['room_night', 'manual']);
+
+export const folioMovementDto = z.object({
+  id: uuid,
+  type: folioMovementTypeSchema,
+  source: folioMovementSourceSchema,
+  description: z.string(),
+  amount: moneyDto, // always positive; direction comes from `type`
+  stayDate: isoDate.nullable(),
+  businessDate: isoDate.nullable(),
+  createdAt: isoDateTime
+});
+
+export const folioDto = z.object({
+  id: uuid,
+  stayId: uuid,
+  reservationId: uuid,
+  status: folioStatusSchema,
+  currency: z.string().length(3),
+  openedAt: isoDateTime,
+  closedAt: isoDateTime.nullable(),
+  charges: moneyDto,
+  payments: moneyDto,
+  balance: moneyDto, // charges - payments; zero to close
+  movements: z.array(folioMovementDto)
+});
+
+export const openFolioRequest = z.object({ stayId: uuid });
+
+export const addFolioMovementRequest = z.object({
+  type: folioMovementTypeSchema,
+  description: z.string().min(1).max(300),
+  amount: moneyDto,
+  businessDate: isoDate.optional()
+});
+
+export const closeFolioRequest = z.object({ reason: z.string().min(1).max(500) });
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only, mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -402,6 +446,14 @@ export type PlanningCellDto = z.infer<typeof planningCellDto>;
 export type CreateRoomBlockRequest = z.input<typeof createRoomBlockRequest>;
 export type ReleaseRoomBlockRequest = z.input<typeof releaseRoomBlockRequest>;
 export type RoomBlockDto = z.infer<typeof roomBlockDto>;
+export type FolioStatus = z.infer<typeof folioStatusSchema>;
+export type FolioMovementType = z.infer<typeof folioMovementTypeSchema>;
+export type FolioMovementSource = z.infer<typeof folioMovementSourceSchema>;
+export type FolioMovementDto = z.infer<typeof folioMovementDto>;
+export type FolioDto = z.infer<typeof folioDto>;
+export type OpenFolioRequest = z.input<typeof openFolioRequest>;
+export type AddFolioMovementRequest = z.input<typeof addFolioMovementRequest>;
+export type CloseFolioRequest = z.input<typeof closeFolioRequest>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

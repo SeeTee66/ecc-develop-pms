@@ -181,6 +181,65 @@ export const roomDateBlocks = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Folio and cashiering (T1.4, FR-05) — one folio per stay, append-only ledger
+// ---------------------------------------------------------------------------
+
+export const folios = pgTable(
+  'folios',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    stayId: uuid('stay_id')
+      .notNull()
+      .references(() => stays.id, { onDelete: 'cascade' }),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'restrict' }),
+    currency: text('currency').notNull(),
+    status: text('status')
+      .notNull()
+      .default('open')
+      .$type<import('@resmart/contracts').FolioStatus>(),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+    openedBy: uuid('opened_by').references(() => users.id, { onDelete: 'set null' }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closedBy: uuid('closed_by').references(() => users.id, { onDelete: 'set null' }),
+    closeReason: text('close_reason')
+  },
+  (t) => [unique('folios_one_per_stay').on(t.stayId), index('folios_tenant_idx').on(t.tenantId)]
+);
+
+export const folioMovements = pgTable(
+  'folio_movements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    folioId: uuid('folio_id')
+      .notNull()
+      .references(() => folios.id, { onDelete: 'cascade' }),
+    movementType: text('movement_type')
+      .notNull()
+      .$type<import('@resmart/contracts').FolioMovementType>(),
+    source: text('source').notNull().$type<import('@resmart/contracts').FolioMovementSource>(),
+    description: text('description').notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull(),
+    stayDate: date('stay_date', { mode: 'string' }),
+    businessDate: date('business_date', { mode: 'string' }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [
+    index('folio_movements_folio_idx').on(t.folioId, t.createdAt),
+    index('folio_movements_tenant_idx').on(t.tenantId)
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only; mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -296,9 +355,11 @@ export type BusinessDateRoomNightRow = typeof businessDateRoomNights.$inferSelec
 export type RatePlanRow = typeof ratePlans.$inferSelect;
 export type ReservationRateNightRow = typeof reservationRateNights.$inferSelect;
 export type RoomDateBlockRow = typeof roomDateBlocks.$inferSelect;
+export type FolioRow = typeof folios.$inferSelect;
+export type FolioMovementRow = typeof folioMovements.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

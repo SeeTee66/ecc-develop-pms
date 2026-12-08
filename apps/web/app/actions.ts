@@ -213,6 +213,43 @@ export async function releaseBlock(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/planning?error=invalid');
 }
 
+export async function openFolio(formData: FormData): Promise<void> {
+  const stayId = String(formData.get('stayId') ?? '');
+  if (!stayId) redirect('/cashiering?error=invalid');
+
+  const res = await apiFetch('/folios', { method: 'POST', body: JSON.stringify({ stayId }) });
+  revalidatePath('/cashiering');
+  if (res.status > 299) redirect('/cashiering?error=invalid');
+}
+
+export async function postFolioMovement(formData: FormData): Promise<void> {
+  const folioId = String(formData.get('folioId') ?? '');
+  const description = String(formData.get('description') ?? '').trim();
+  const amount = Number(formData.get('amount') ?? '0');
+  const type = String(formData.get('type') ?? 'payment') === 'charge' ? 'charge' : 'payment';
+  if (!folioId || !description || !Number.isFinite(amount) || amount <= 0) redirect('/cashiering?error=invalid');
+
+  const res = await apiFetch(`/folios/${encodeURIComponent(folioId)}/movements`, {
+    method: 'POST',
+    body: JSON.stringify({ type, description, amount: { amount: Math.round(amount * 100), currency: 'EUR' } })
+  });
+  revalidatePath('/cashiering');
+  if (res.status > 299) redirect('/cashiering?error=invalid');
+}
+
+export async function closeFolio(formData: FormData): Promise<void> {
+  const folioId = String(formData.get('folioId') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!folioId || !reason) redirect('/cashiering?error=invalid');
+
+  const res = await apiFetch(`/folios/${encodeURIComponent(folioId)}/close`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  revalidatePath('/cashiering');
+  if (res.status > 299) redirect('/cashiering?error=balance');
+}
+
 export async function runClose(formData: FormData): Promise<void> {
   const businessDate = String(formData.get('businessDate') ?? '').trim();
   await apiFetch('/close', {

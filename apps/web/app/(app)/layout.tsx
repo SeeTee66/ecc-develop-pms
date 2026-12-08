@@ -11,6 +11,7 @@ const NAV = [
   { href: '/planning', label: 'Planning' },
   { href: '/reservations', label: 'Prenotazioni' },
   { href: '/stays', label: 'Soggiorni' },
+  { href: '/cashiering', label: 'Cassa' },
   { href: '/rates', label: 'Tariffe' },
   { href: '/close', label: 'Chiusura giornata' }
 ];

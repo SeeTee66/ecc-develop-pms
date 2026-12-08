@@ -25,6 +25,8 @@ import type {
   RatePlanDto,
   RateQuoteDto,
   PlanningDto,
+  FolioDto,
+  AddFolioMovementRequest,
   RoomBlockDto,
   CreateRoomBlockRequest
 } from '@resmart/contracts';
@@ -193,6 +195,27 @@ export class ApiClient {
 
   releaseBlock(id: string, reason: string): Promise<ApiResponse<RoomBlockDto>> {
     return this.request('POST', `/planning/blocks/${id}/release`, { reason });
+  }
+
+  // ── Folio (FR-05) ──────────────────────────────────────────
+  openFolio(stayId: string): Promise<ApiResponse<FolioDto>> {
+    return this.request('POST', '/folios', { stayId });
+  }
+
+  listFolios(status?: 'open' | 'closed'): Promise<ApiResponse<FolioDto[]>> {
+    return this.request('GET', `/folios${status ? `?status=${status}` : ''}`);
+  }
+
+  folioByStay(stayId: string): Promise<ApiResponse<FolioDto>> {
+    return this.request('GET', `/folios/by-stay/${stayId}`);
+  }
+
+  addFolioMovement(folioId: string, body: AddFolioMovementRequest): Promise<ApiResponse<FolioDto>> {
+    return this.request('POST', `/folios/${folioId}/movements`, body);
+  }
+
+  closeFolio(folioId: string, reason: string): Promise<ApiResponse<FolioDto>> {
+    return this.request('POST', `/folios/${folioId}/close`, { reason });
   }
 
   getBusinessDateClose(businessDate?: string): Promise<ApiResponse<CloseRunDto | null>> {

@@ -37,6 +37,12 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'close.run': ['admin', 'duty_manager', 'accounting'],
   'close.get': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
 
+  // Folio / cashiering (FR-05) — posting and taking money is front desk; closing is a shift responsibility
+  'folios.open': ['admin', 'duty_manager', 'reception', 'accounting'],
+  'folios.read': ['admin', 'duty_manager', 'reception', 'accounting'],
+  'folios.post': ['admin', 'duty_manager', 'reception', 'accounting'],
+  'folios.close': ['admin', 'duty_manager', 'accounting'],
+
   // Planning (FR-03) — the grid is operational, blocking inventory is a management call
   'planning.read': ['admin', 'duty_manager', 'reception', 'housekeeping'],
   'planning.block': ['admin', 'duty_manager'],

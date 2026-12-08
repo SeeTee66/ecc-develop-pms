@@ -88,10 +88,40 @@ export const reservations = pgTable(
     state: text('state') // provisional | confirmed | cancelled | no_show | completed
       .notNull()
       .$type<import('@resmart/contracts').ReservationState>(),
+    totalMinor: integer('total_minor'), // price snapshot at creation; immutable afterwards
+    currency: text('currency'), // ISO-4217 of the snapshot
+    pricedAt: timestamp('priced_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
   },
   (t) => [index('reservations_tenant_idx').on(t.tenantId), index('reservations_room_dates_idx').on(t.roomId, t.checkIn, t.checkOut)]
+);
+
+// ---------------------------------------------------------------------------
+// Reservation price nights (T1.2) — append-only snapshot, one row per night
+// ---------------------------------------------------------------------------
+
+export const reservationRateNights = pgTable(
+  'reservation_rate_nights',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    stayDate: date('stay_date', { mode: 'string' }).notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull(),
+    planId: uuid('plan_id').references(() => ratePlans.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [
+    unique('reservation_rate_nights_unique_night').on(t.reservationId, t.stayDate),
+    index('reservation_rate_nights_reservation_idx').on(t.reservationId, t.stayDate),
+    index('reservation_rate_nights_tenant_idx').on(t.tenantId)
+  ]
 );
 
 // ---------------------------------------------------------------------------
@@ -238,9 +268,10 @@ export type OutboxRow = typeof outbox.$inferSelect;
 export type BusinessDateCloseRow = typeof businessDateCloses.$inferSelect;
 export type BusinessDateRoomNightRow = typeof businessDateRoomNights.$inferSelect;
 export type RatePlanRow = typeof ratePlans.$inferSelect;
+export type ReservationRateNightRow = typeof reservationRateNights.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

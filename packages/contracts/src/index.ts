@@ -117,8 +117,31 @@ export const reservationDto = z.object({
   checkIn: isoDate,
   checkOut: isoDate,
   state: reservationStateSchema,
+  price: z
+    .object({
+      total: moneyDto,
+      pricedAt: isoDateTime
+    })
+    .nullable(), // null only for legacy rows created before T1.2
   createdAt: isoDateTime,
   updatedAt: isoDateTime
+});
+
+// Reservation price detail (T1.2) — the immutable snapshot, night by night.
+export const reservationPriceDto = z.object({
+  reservationId: uuid,
+  roomId: uuid,
+  checkIn: isoDate,
+  checkOut: isoDate,
+  total: moneyDto,
+  pricedAt: isoDateTime.nullable(),
+  nights: z.array(
+    z.object({
+      date: isoDate,
+      amount: moneyDto,
+      planId: uuid.nullable()
+    })
+  )
 });
 
 // ---------------------------------------------------------------------------
@@ -319,6 +342,7 @@ export type TechnicalState = z.infer<typeof technicalStateSchema>;
 export type CreateReservationRequest = z.input<typeof createReservationRequest>;
 export type UpdateReservationStateRequest = z.input<typeof updateReservationStateRequest>;
 export type ReservationDto = z.infer<typeof reservationDto>;
+export type ReservationPriceDto = z.infer<typeof reservationPriceDto>;
 export type ReservationState = z.infer<typeof reservationStateSchema>;
 export type CreateStayRequest = z.input<typeof createStayRequest>;
 export type UpdateStayStateRequest = z.input<typeof updateStayStateRequest>;

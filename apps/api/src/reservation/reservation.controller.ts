@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import { createReservationRequest, updateReservationStateRequest } from '@resmart/contracts';
-import type { ReservationDto } from '@resmart/contracts';
+import type { ReservationDto, ReservationPriceDto } from '@resmart/contracts';
 import { ValidationError } from '../common/errors';
 import type { AuthedRequest } from '../auth/auth.guard';
+import { RequirePermission } from '../auth/roles.guard';
 import { ReservationService } from './reservation.service';
 
 @Controller('reservations')
@@ -24,6 +25,13 @@ export class ReservationController {
   @Get(':id')
   async get(@Req() req: AuthedRequest, @Param('id') id: string): Promise<ReservationDto> {
     return this.reservations.get(req.tenantId!, id);
+  }
+
+  /** Immutable price snapshot of the sale (T1.2, FR-05-01). */
+  @Get(':id/price')
+  @RequirePermission('reservations.get')
+  async price(@Req() req: AuthedRequest, @Param('id') id: string): Promise<ReservationPriceDto> {
+    return this.reservations.price(req.tenantId!, id);
   }
 
   /** State machine: { to: <state>, reason? } — confirm / cancel / no-show (spec §3.1). */

@@ -126,13 +126,14 @@ export default async function ReservationsPage({
               <th className="px-4 py-3 font-medium">Camera</th>
               <th className="px-4 py-3 font-medium">Date</th>
               <th className="px-4 py-3 font-medium">Stato</th>
+              <th className="px-4 py-3 font-medium">Totale</th>
               <th className="px-4 py-3 font-medium">Azioni</th>
             </tr>
           </thead>
           <tbody>
             {list.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={6} className="px-4 py-6 text-center text-stone-500">
                   Nessuna prenotazione.
                 </td>
               </tr>
@@ -145,6 +146,9 @@ export default async function ReservationsPage({
                     {reservation.checkIn} → {reservation.checkOut}
                   </td>
                   <td className="px-4 py-3">{STATE_LABEL[reservation.state]}</td>
+                  <td className="px-4 py-3">
+                    {reservation.price ? `${(reservation.price.total.amount / 100).toFixed(2)} ${reservation.price.total.currency}` : '—'}
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2">
                       {(NEXT_STEPS[reservation.state] ?? []).map((step) => (

@@ -1,11 +1,12 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import type { RatePlanRow } from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
 import type { CreateRatePlanRequest, RatePlanDto, RateQuoteDto } from '@resmart/contracts';
-import { DomainError, assertRatePlan, quoteStay, type RatePlan } from '@resmart/domain';
+import { DomainError, assertRatePlan } from '@resmart/domain';
 import { AuditService } from '../audit/audit.service';
+import { loadRoomQuote } from '../pricing/quote';
 
 export function toRatePlanDto(row: RatePlanRow): RatePlanDto {
   return {
@@ -117,46 +118,11 @@ export class RatesService {
   }
 
   /**
-   * Night-by-night quote for a room and a date range. Currency is single at
-   * launch: a plan in another currency is a configuration conflict, not a
-   * conversion to guess.
+   * Night-by-night quote for a room and a date range (spec §4.06).
    */
   async quote(tenantId: string, roomId: string, checkIn: string, checkOut: string): Promise<RateQuoteDto> {
     return this.tenantDb.withTenant(tenantId, async (db) => {
-      const [room] = await db.select().from(schema.rooms).where(eq(schema.rooms.id, roomId));
-      if (!room) throw new NotFoundException({ code: 'NOT_FOUND', message: `room ${roomId} not found` });
-
-      const rows = await db
-        .select()
-        .from(schema.ratePlans)
-        .where(
-          and(
-            isNull(schema.ratePlans.deactivatedAt),
-            or(isNull(schema.ratePlans.roomId), eq(schema.ratePlans.roomId, roomId))
-          )
-        );
-
-      const plans: RatePlan[] = rows.map((row) => {
-        if (row.currency !== room.baseRateCurrency) {
-          throw new DomainError(
-            `rate plan ${row.name} is in ${row.currency}, room is in ${room.baseRateCurrency}`,
-            'CURRENCY_MISMATCH'
-          );
-        }
-        return {
-          id: row.id,
-          roomId: row.roomId,
-          amountMinor: row.amountMinor,
-          priority: row.priority,
-          daysOfWeek: row.daysOfWeek ? row.daysOfWeek.map((d) => Number(d)) : null,
-          validFrom: row.validFrom,
-          validTo: row.validTo,
-          minRateMinor: row.minRateMinor,
-          maxRateMinor: row.maxRateMinor
-        };
-      });
-
-      const quote = quoteStay(plans, { roomId, checkIn, checkOut, baseRateMinor: room.baseRateMinor });
+      const quote = await loadRoomQuote(db, roomId, checkIn, checkOut);
 
       return {
         roomId,
@@ -164,10 +130,10 @@ export class RatesService {
         checkOut,
         nights: quote.nights.map((n) => ({
           date: n.date,
-          amount: { amount: n.amountMinor, currency: room.baseRateCurrency },
+          amount: { amount: n.amountMinor, currency: quote.currency },
           planId: n.planId
         })),
-        total: { amount: quote.totalMinor, currency: room.baseRateCurrency }
+        total: { amount: quote.totalMinor, currency: quote.currency }
       };
     });
   }

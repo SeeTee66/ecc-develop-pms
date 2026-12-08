@@ -4,8 +4,9 @@ import { and, eq, gt, inArray, lt } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import type { ReservationRow } from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
-import type { CreateReservationRequest, ReservationDto, UpdateReservationStateRequest } from '@resmart/contracts';
+import type { CreateReservationRequest, ReservationDto, ReservationPriceDto, UpdateReservationStateRequest } from '@resmart/contracts';
 import { assertTransitionReservation } from '@resmart/domain';
+import { loadRoomQuote } from '../pricing/quote';
 
 /** States that hold room inventory (spec §3.2): provisional blocks the room until confirmed or released. */
 const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
@@ -23,6 +24,10 @@ export function toReservationDto(row: ReservationRow, roomName: string): Reserva
     checkIn: row.checkIn,
     checkOut: row.checkOut,
     state: row.state,
+    price:
+      row.totalMinor !== null && row.currency
+        ? { total: { amount: row.totalMinor, currency: row.currency }, pricedAt: (row.pricedAt ?? row.createdAt).toISOString() }
+        : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
   };
@@ -68,18 +73,51 @@ export class ReservationService {
         throw new DomainError('ROOM_UNAVAILABLE', `room is already booked for the requested dates (${conflicts.length} overlapping reservation(s))`);
       }
 
+      // Price snapshot (T1.2): the quote is computed once, in this transaction, and
+      // stored night by night. Later rate changes cannot rewrite what was sold.
+      const quote = await loadRoomQuote(db, body.roomId, body.checkIn, body.checkOut);
+      const pricedAt = new Date();
+
       const [row] = await db
         .insert(schema.reservations)
-        .values({ tenantId, roomId: body.roomId, guestName: body.guestName, checkIn: body.checkIn, checkOut: body.checkOut, state: 'provisional' })
+        .values({
+          tenantId,
+          roomId: body.roomId,
+          guestName: body.guestName,
+          checkIn: body.checkIn,
+          checkOut: body.checkOut,
+          state: 'provisional',
+          totalMinor: quote.totalMinor,
+          currency: quote.currency,
+          pricedAt
+        })
         .returning();
 
       if (!row) throw new DomainError('INTERNAL', 'reservation insert returned no row'); // unreachable: we just inserted it
+
+      await db.insert(schema.reservationRateNights).values(
+        quote.nights.map((night) => ({
+          tenantId,
+          reservationId: row.id,
+          stayDate: night.date,
+          amountMinor: night.amountMinor,
+          currency: quote.currency,
+          planId: night.planId
+        }))
+      );
 
       await this.audit.log(db, tenantId, { entityType: 'reservation', entityId: row.id, action: 'reservation.created', actorId });
       await this.outbox.publish(db, tenantId, {
         eventType: 'reservation.created',
         aggregateId: row.id,
-        payload: { roomId: row.roomId, checkIn: row.checkIn, checkOut: row.checkOut, state: row.state }
+        payload: {
+          roomId: row.roomId,
+          checkIn: row.checkIn,
+          checkOut: row.checkOut,
+          state: row.state,
+          totalMinor: quote.totalMinor,
+          currency: quote.currency
+        }
       });
 
       return toReservationDto(row, room.name);
@@ -126,6 +164,37 @@ export class ReservationService {
       const rooms = roomIds.length ? await db.select().from(schema.rooms).where(inArray(schema.rooms.id, roomIds)) : [];
       const names = new Map(rooms.map((r) => [r.id, r.name]));
       return rows.map((r) => toReservationDto(r, names.get(r.roomId) ?? ''));
+    });
+  }
+
+  /** Immutable price snapshot, night by night (T1.2). */
+  async price(tenantId: string, id: string): Promise<ReservationPriceDto> {
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const [row] = await db.select().from(schema.reservations).where(eq(schema.reservations.id, id));
+      if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: `reservation ${id} not found` });
+      if (row.totalMinor === null || !row.currency) {
+        throw new NotFoundException({ code: 'NOT_FOUND', message: `reservation ${id} has no price snapshot` });
+      }
+
+      const nights = await db
+        .select()
+        .from(schema.reservationRateNights)
+        .where(eq(schema.reservationRateNights.reservationId, id))
+        .orderBy(schema.reservationRateNights.stayDate);
+
+      return {
+        reservationId: row.id,
+        roomId: row.roomId,
+        checkIn: row.checkIn,
+        checkOut: row.checkOut,
+        total: { amount: row.totalMinor, currency: row.currency },
+        pricedAt: row.pricedAt ? row.pricedAt.toISOString() : null,
+        nights: nights.map((n) => ({
+          date: n.stayDate,
+          amount: { amount: n.amountMinor, currency: n.currency },
+          planId: n.planId
+        }))
+      };
     });
   }
 

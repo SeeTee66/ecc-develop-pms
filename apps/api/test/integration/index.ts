@@ -13,6 +13,7 @@ import type {
   CreateTenantRequest,
   CloseRunDto,
   ReservationDto,
+  ReservationPriceDto,
   RoomDto,
   StayDto,
   TenantDto,
@@ -116,6 +117,10 @@ export class ApiClient {
 
   getReservation(id: string): Promise<ApiResponse<ReservationDto>> {
     return this.request('GET', `/reservations/${id}`);
+  }
+
+  getReservationPrice(id: string): Promise<ApiResponse<ReservationPriceDto>> {
+    return this.request('GET', `/reservations/${id}/price`);
   }
 
   updateReservationState(id: string, body: UpdateReservationStateRequest): Promise<ApiResponse<ReservationDto>> {

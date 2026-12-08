@@ -68,6 +68,8 @@ test('reservation lifecycle: create → confirm → availability blocked', async
 
   const row = page.getByRole('row', { name: /Giulia E2E/ });
   await expect(row).toContainText('Provvisoria');
+  // Price snapshot taken at creation from the room base rate (2 nights × 200).
+  await expect(row).toContainText('400.00 EUR');
 
   await row.getByRole('button', { name: 'Conferma' }).click();
   await expect(row).toContainText('Confermata');

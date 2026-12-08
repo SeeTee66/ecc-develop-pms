@@ -59,6 +59,27 @@ ecc-develop-pms/
 └── .github/workflows/ci.yml        # typecheck → lint → unit → integration (docker postgres) → build
 ```
 
+## Stato attuale (verificato 8 dicembre 2026)
+
+L'albero sopra è la **destinazione** (moduli per famiglia FR). L'implementazione T0 attuale è più piccola e diversa nella forma:
+
+```
+apps/api/src/{tenant,auth,session,db,audit,events,room,stay,reservation,availability,close}/
+apps/api/src/app.module.ts, main.ts, common/{errors.ts,error-filter.ts}
+apps/api/drizzle/0001..0004 + meta/_journal.json
+apps/api/test/integration/*.spec.ts (testkit: embedded-postgres)
+apps/web/app/{layout.tsx,page.tsx,actions.ts,login-form.tsx}
+apps/web/app/(app)/{layout.tsx,rooms,reservations,close,stays}
+apps/web/lib/api.ts
+apps/web/e2e/*.spec.ts + playwright.config.ts
+scripts/e2e.sh (Postgres embedded → API → web → Playwright)
+.github/workflows/ci.yml (typecheck → lint → unit → integration → build → E2E)
+packages/{domain,contracts,config,testkit}
+docker-compose.yml (solo PostgreSQL) — nessun docker/ con Dockerfile api/web
+```
+
+Mancano ancora rispetto a questo documento: cartelle `docker/` con Dockerfile API/Web (compose attuale ha solo il DB), cartella `apps/web/src/`.
+
 ## Convenzioni
 
 ### `packages/domain` — regole deterministiche pure

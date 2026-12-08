@@ -1,7 +1,7 @@
 # RESMART PMS — Stato corrente verificato
 
 **Verifica:** 8 dicembre 2026, 13:20 UTC (unit, integrazione, typecheck, lint, build, prova UI) — 13:45 UTC (E2E Playwright) — 14:30 UTC (T1.1 tariffe: dominio, API, UI, 6 E2E)
-**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `721b678` (nessun commit nuovo: le modifiche sono nel working tree, non ancora committate)
+**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `9e62319` (T1.1 committato in 4 commit; `main` è 9 commit avanti rispetto all'origine, nessun push eseguito)
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
@@ -46,7 +46,7 @@
 - Route: `/` login (server action, JWT in cookie httpOnly), `/rooms` (lista, creazione, aggiornamento pulizia), `/reservations` (lista, creazione, cambio stato, verifica disponibilità), `/stays` (apertura soggiorno da prenotazione confermata, check-in, check-out), `/close` (stato, ultima chiusura, esecuzione)
 - `lib/api.ts`: fetch server-side verso l'API con token dal cookie; nessuna logica di business duplicata
 - Config: `next.config.ts`, `tsconfig.json` (bundler/JSX), `postcss.config.mjs`
-- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 5 spec sul flusso front-office T0 (login, camera + pulizia, disponibilità, prenotazione → conferma, soggiorno → check-in/out, chiusura giornata)
+- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 6 test sul flusso front-office T0 + tariffe (login, camera + pulizia, disponibilità, prenotazione → conferma, soggiorno → check-in/out, chiusura giornata)
 
 ### Packages
 - `packages/domain`: business date, business-close, money, reservation, room, stay, errors
@@ -54,7 +54,7 @@
 - `packages/config`: ESLint + tsconfig base
 - `packages/testkit`: utility per test
 
-### Test suite (11 file .spec.ts di integrazione + 1 unit)
+### Test suite (12 file .spec.ts di integrazione + unit domain/API)
 
 | File | Tipo | Copre |
 |---|---|---|
@@ -93,10 +93,10 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 - **QA-01 (concorrenza ultima unità): VERIFICATO** — 6 POST concorrenti sulla stessa camera/date: 1×201, 5×409 `ROOM_UNAVAILABLE`; verifica SQL come superuser: esattamente 1 riga per l'intervallo.
 - **QA-10 (chiusura riprendibile): VERIFICATO** — happy path, ri-close 409 idempotente, data non corrente 409, ripresa post-crash senza doppie notti, close concorrenti con pointer avanzato una sola volta.
 - **QA-14 (isolamento cross-tenant): VERIFICATO** — liste, accessi by-id (404 senza leak), availability, audit, close; a livello DB: GUC assente ⇒ 0 righe, INSERT/UPDATE cross-tenant rifiutati da RLS.
-- **QA-25 (migrazioni round-trip/upgrade): VERIFICATO** — migratore ufficiale drizzle su DB vuoto (9 tabelle attese, 4 righe journal, constraint `reservations_no_overlap`), seconda esecuzione idempotente, DB fermo a 0003 che riceve **solo** 0004.
+- **QA-25 (migrazioni round-trip/upgrade): VERIFICATO** — migratore ufficiale drizzle su DB vuoto (10 tabelle attese, 5 righe journal, constraint `reservations_no_overlap`), seconda esecuzione idempotente, DB fermo a 0003 che riceve **solo** le migrazioni pendenti, con conteggio atteso derivato dal journal.
 - **Audit append-only: VERIFICATO** — nessuna superficie di mutazione (`PUT/PATCH/DELETE/POST /audit` ⇒ 4xx), righe identiche prima/dopo i tentativi, storico che sopravvive all'annullamento dell'entità.
 - **FR-06 (tariffe, sottoinsieme P1): PARZIALMENTE VERIFICATO** — FR-06-01/02/05 coperti: preventivo deterministico notte per notte (test di uguaglianza su due chiamate), precedenza camera > struttura > priorità, conflitto irrisolto ⇒ 409 `RATE_PLAN_AMBIGUOUS`, clamp min/max, filtro giorni della settimana, fallback alla tariffa base, audit su creazione/ritiro, isolamento cross-tenant. **NON coperti**: FR-06-03 (stop-sell/restrizioni/CTA), FR-06-04 (supplementi/promozioni/imposte), FR-06-06 (batch in calendario), tariffe derivate.
-- **UI base: VERIFICATO** — login page 200; `/` con cookie di sessione ⇒ 307 a `/rooms`; `/rooms`, `/reservations`, `/close`, `/stays` ⇒ 200 con dati reali dell'API; prova manuale (creazione camera, prenotazione confermata, pulizia, apertura soggiorno con check-in/out, chiusura) ora coperta da **5 E2E automatici** (`apps/web/e2e/front-office.spec.ts`) che girano sullo stack completo con tenant sintetico creato per ogni test. **NON verificato**: accessibilità, responsive, browser diversi da Chromium.
+- **UI base: VERIFICATO** — login page 200; `/` con cookie di sessione ⇒ 307 a `/rooms`; `/rooms`, `/reservations`, `/close`, `/stays` ⇒ 200 con dati reali dell'API; prova manuale (creazione camera, prenotazione confermata, pulizia, apertura soggiorno con check-in/out, chiusura) ora coperta da **6 E2E automatici** (`apps/web/e2e/front-office.spec.ts`) che girano sullo stack completo con tenant sintetico creato per ogni test. **NON verificato**: accessibilità, responsive, browser diversi da Chromium.
 
 ### Difetti trovati e corretti in questo incremento
 
@@ -116,15 +116,15 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 2. **La prenotazione non memorizza il prezzo** — il preventivo è leggibile ma non ancora agganciato alla prenotazione: senza snapshot tariffario e folio la quadratura (gate T1) non è dimostrabile.
 
 ### Moderati
-2. **Nessun Git remote / nessun push** — repository locale; commit e push richiedono autorizzazione esplicita. La CI è definita ma non ha mai girato su GitHub.
-3. **Nessun `.env` reale** — solo `.env.example`.
-4. **Nessun rate limiting** sugli endpoint pubblici (login/bootstrap).
-5. **Nessun caching/Redis**, non previsto per T0.
-6. **ESLint senza plugin Next** — `apps/web` è lintata con le regole TS generiche, non con `eslint-config-next`.
-7. **E2E solo Chromium** — Playwright copre un solo browser; Firefox/WebKit non configurati.
+3. **Nessun Git remote / nessun push** — repository locale; commit e push richiedono autorizzazione esplicita. La CI è definita ma non ha mai girato su GitHub.
+4. **Nessun `.env` reale** — solo `.env.example`.
+5. **Nessun rate limiting** sugli endpoint pubblici (login/bootstrap).
+6. **Nessun caching/Redis**, non previsto per T0.
+7. **ESLint senza plugin Next** — `apps/web` è lintata con le regole TS generiche, non con `eslint-config-next`.
+8. **E2E solo Chromium** — Playwright copre un solo browser; Firefox/WebKit non configurati.
 
 ### Minori
-8. **Password sintetiche nei test** (`supersecret1`, `test-password`) — accettabili per ambienti embedded isolati, da non riusare in staging.
+9. **Password sintetiche nei test** (`supersecret1`, `test-password`) — accettabili per ambienti embedded isolati, da non riusare in staging.
 
 ## Decisioni e contesto ECC
 
@@ -143,8 +143,8 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 ## Prossimi passi verificabili
 
 1. **Primo run CI su GitHub** — `.github/workflows/ci.yml` copre typecheck → lint → unit → integration → build → E2E, ma non è mai stato eseguito su un runner: richiede remote e push.
-2. **T1 — Core operativo**: tariffe/stagionalità (FR-06) e planning (FR-04) come primo vertical slice sopra le fondamenta T0.
-3. **Commit e push** delle modifiche correnti (richiede autorizzazione esplicita: `.hermes.md` vieta commit/push senza consenso).
+2. **T1 — Core operativo**: T1.1 tariffe fatto; restano planning (FR-03), folio/pagamenti (FR-05), housekeeping (FR-17), task (FR-19), manutenzione (FR-18).
+3. **Push e primo run CI** (autorizzazione al commit già data; il push richiede remote e credenziale).
 4. **Rate limiting** su `/auth/login` e bootstrap tenant.
 5. **T1.2**: snapshot del preventivo sulla prenotazione + planning camere/date (FR-04) + folio minimo per la quadratura.
 6. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.

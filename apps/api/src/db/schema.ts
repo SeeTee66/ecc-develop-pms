@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, date, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 /**
  * Drizzle schema — mirrors drizzle/0001_init.sql and 0002_rbac_events.sql.
@@ -197,6 +197,34 @@ export const businessDateRoomNights = pgTable('business_date_room_nights', {
 }, (t) => [unique('room_night_tenant_date_stay_unique').on(t.tenantId, t.businessDate, t.stayId)]);
 
 // ---------------------------------------------------------------------------
+// Rate plans (spec §4.06, FR-06-01/02/05) — deterministic nightly pricing
+// ---------------------------------------------------------------------------
+
+export const ratePlans = pgTable(
+  'rate_plans',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id').references(() => rooms.id, { onDelete: 'cascade' }), // null = whole property
+    name: text('name').notNull(),
+    amountMinor: integer('amount_minor').notNull(), // integer minor units
+    currency: text('currency').notNull().default('EUR'),
+    validFrom: date('valid_from', { mode: 'string' }).notNull(),
+    validTo: date('valid_to', { mode: 'string' }).notNull(),
+    daysOfWeek: smallint('days_of_week').array(), // 0 = Sunday .. 6 = Saturday; null = every day
+    priority: integer('priority').notNull().default(0),
+    minRateMinor: integer('min_rate_minor'),
+    maxRateMinor: integer('max_rate_minor'),
+    deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('rate_plans_tenant_idx').on(t.tenantId), index('rate_plans_room_idx').on(t.roomId, t.validFrom, t.validTo)]
+);
+
+// ---------------------------------------------------------------------------
 // Row types (used by services)
 // ---------------------------------------------------------------------------
 
@@ -209,9 +237,10 @@ export type AuditLogRow = typeof auditLog.$inferSelect;
 export type OutboxRow = typeof outbox.$inferSelect;
 export type BusinessDateCloseRow = typeof businessDateCloses.$inferSelect;
 export type BusinessDateRoomNightRow = typeof businessDateRoomNights.$inferSelect;
+export type RatePlanRow = typeof ratePlans.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

@@ -39,7 +39,8 @@ const EXPECTED_TABLES = [
   'audit_log',
   'outbox',
   'business_date_closes',
-  'business_date_room_nights'
+  'business_date_room_nights',
+  'rate_plans'
 ];
 
 function poolFor(database: string): pg.Pool {
@@ -110,7 +111,7 @@ describe('QA-25 — migrations round-trip with the official drizzle migrator', (
     expect(after.map((r) => r.hash)).toEqual(before.map((r) => r.hash));
   }, 120_000);
 
-  it('upgrades a database stopped at 0003 by applying ONLY 0004', async () => {
+  it('upgrades a database stopped before the latest migrations by applying only the pending ones', async () => {
     // Second database on the same cluster, migrated by hand through 0003 and
     // journaled exactly as the migrator would have written it.
     const admin = poolFor('postgres');
@@ -155,7 +156,8 @@ describe('QA-25 — migrations round-trip with the official drizzle migrator', (
       expect(cols.map((c) => c.column_name)).toContain('business_date');
 
       const afterRows = await journalRows(upgradePool);
-      expect(afterRows).toHaveLength(beforeCount + 1);
+      const pending = journal.entries.length - firstThree.length;
+      expect(afterRows).toHaveLength(beforeCount + pending);
       expect(afterRows).toHaveLength(journal.entries.length);
     } finally {
       await upgradePool.end().catch(() => undefined);

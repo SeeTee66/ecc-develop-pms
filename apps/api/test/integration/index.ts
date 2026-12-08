@@ -19,7 +19,10 @@ import type {
   UpdateReservationStateRequest,
   UpdateRoomCleaningRequest,
   UpdateRoomTechnicalRequest,
-  UpdateStayStateRequest
+  UpdateStayStateRequest,
+  CreateRatePlanRequest,
+  RatePlanDto,
+  RateQuoteDto
 } from '@resmart/contracts';
 
 /** ISO date (YYYY-MM-DD) `offsetDays` days from today — keeps specs valid as time passes. */
@@ -146,6 +149,24 @@ export class ApiClient {
   // ── Business-date close (FR-04-06, E2E-08) ──────────────────
   closeBusinessDate(businessDate?: string): Promise<ApiResponse<CloseRunDto>> {
     return this.request('POST', '/close', businessDate ? { businessDate } : {});
+  }
+
+  // ── Rates (FR-06) ──────────────────────────────────────────
+  createRatePlan(body: CreateRatePlanRequest): Promise<ApiResponse<RatePlanDto>> {
+    return this.request('POST', '/rates', body);
+  }
+
+  listRates(includeInactive = false): Promise<ApiResponse<RatePlanDto[]>> {
+    return this.request('GET', `/rates${includeInactive ? '?includeInactive=true' : ''}`);
+  }
+
+  deactivateRate(id: string, reason: string): Promise<ApiResponse<RatePlanDto>> {
+    return this.request('POST', `/rates/${id}/deactivate`, { reason });
+  }
+
+  quoteRates(roomId: string, checkIn: string, checkOut: string): Promise<ApiResponse<RateQuoteDto>> {
+    const qs = new URLSearchParams({ roomId, checkIn, checkOut });
+    return this.request('GET', `/rates/quote?${qs.toString()}`);
   }
 
   getBusinessDateClose(businessDate?: string): Promise<ApiResponse<CloseRunDto | null>> {

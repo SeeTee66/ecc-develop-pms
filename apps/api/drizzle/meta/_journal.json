@@ -5,6 +5,7 @@
     { "idx": 0, "version": "7", "when": 1796461200000, "tag": "0001_init", "breakpoints": true },
     { "idx": 1, "version": "7", "when": 1796461800000, "tag": "0002_rbac_events", "breakpoints": true },
     { "idx": 2, "version": "7", "when": 1796462400000, "tag": "0003_global_user_email", "breakpoints": true },
-    { "idx": 3, "version": "7", "when": 1796463000000, "tag": "0004_close", "breakpoints": true }
+    { "idx": 3, "version": "7", "when": 1796463000000, "tag": "0004_close", "breakpoints": true },
+    { "idx": 4, "version": "7", "when": 1796463600000, "tag": "0005_rate_plans", "breakpoints": true }
   ]
 }

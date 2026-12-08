@@ -37,6 +37,12 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'close.run': ['admin', 'duty_manager', 'accounting'],
   'close.get': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
 
+  // Rates (FR-06) — pricing changes are a management decision, quotes are front desk
+  'rates.create': ['admin', 'duty_manager'],
+  'rates.list': ['admin', 'duty_manager', 'reception'],
+  'rates.deactivate': ['admin', 'duty_manager'],
+  'rates.quote': ['admin', 'duty_manager', 'reception'],
+
   // Session (current user + tenant context)
   'me.get': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
 

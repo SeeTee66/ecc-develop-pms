@@ -1,6 +1,6 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 8 dicembre 2026, 13:20 UTC (unit, integrazione, typecheck, lint, build, prova UI) — 8 dicembre 2026, 13:45 UTC (E2E Playwright sul primo caso con `scripts/e2e.sh`)
+**Verifica:** 8 dicembre 2026, 13:20 UTC (unit, integrazione, typecheck, lint, build, prova UI) — 13:45 UTC (E2E Playwright) — 14:30 UTC (T1.1 tariffe: dominio, API, UI, 6 E2E)
 **Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `721b678` (nessun commit nuovo: le modifiche sono nel working tree, non ancora committate)
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
@@ -12,7 +12,7 @@
 | Tranche | Stato |
 |---|---|
 | **T0 — Fondazioni** | ~98%: backend T0 completo, `apps/web` con camere/prenotazioni/soggiorni/chiusura, QA gate verificati, E2E automatici attivi; restano le decisioni bloccanti sui provider |
-| **T1 — Core operativo** | Non iniziata |
+| **T1 — Core operativo** | In corso — **T1.1 tariffe** consegnato (piani, preventivo deterministico, UI, E2E); planning, folio/cashiering, housekeeping, task e manutenzione non iniziati |
 | **T2 — Distribuzione e CRM** | Non iniziata |
 | **T3 — Operations e intelligence** | Non iniziata |
 | **T4 — Automazione e AI avanzata** | Non iniziata |
@@ -34,10 +34,11 @@
 | **reservation** | Prenotazioni, stati, conflitti (exclusion constraint su date) |
 | **availability** | Disponibilità per intervallo, sellable/reason |
 | **close** | Chiusura business-date riprendibile (checkpoint per step, pointer difeso) |
+| **rates** (T1.1) | Piani tariffari (periodo, camera o struttura, priorità, min/max, giorni settimana) e preventivo notte per notte deterministico |
 
 ### Database
 - `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights` — RLS fail-closed su tutte le tabelle tenant-scoped
-- 4 migrazioni SQL: `0001_init.sql`, `0002_rbac_events.sql`, `0003_global_user_email.sql`, `0004_close.sql`
+- 5 migrazioni SQL: `0001_init.sql`, `0002_rbac_events.sql`, `0003_global_user_email.sql`, `0004_close.sql`, `0005_rate_plans.sql`
 - **Nuovo:** `drizzle/meta/_journal.json` — journal nel formato drizzle-kit, richiesto dal migratore ufficiale (prima assente: QA-25 non era eseguibile)
 
 ### Frontend Next.js (`apps/web`) — nuovo, scaffoldato in questo incremento
@@ -67,8 +68,10 @@
 | `integration/migrations.spec.ts` | Integrazione | **QA-25** round-trip + upgrade con migratore ufficiale |
 | `integration/concurrency.spec.ts` | Integrazione | **QA-01** ultima unità venduta una sola volta |
 | `integration/tenancy.spec.ts` | Integrazione | **QA-14** matrice completa isolamento cross-tenant |
+| `integration/rates.spec.ts` | Integrazione | **FR-06** piani, preventivo, precedenza, conflitto, audit, isolamento |
 | `integration/di-probe.spec.ts` | Integrazione | Dependency injection |
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
+| `packages/domain/test/rates.test.ts` | Unitario | Notti, precedenza, ambiguità, clamp, determinismo (13 test) |
 
 ## Verifiche eseguite (8 dicembre 2026)
 
@@ -76,14 +79,14 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 
 | Verifica | Comando | Esito |
 |---|---|---|
-| Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 6 file / 60 test |
+| Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 7 file / 73 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 1 file / 1 test |
-| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 11 file / 52 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 12 file / 60 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
-| Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 5 route web compilate |
+| Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 6 route web compilate |
 | UI reale | API su PostgreSQL embedded + `next start`; prova browser su `/rooms`, `/reservations`, `/close`, `/stays` | **PASS** — vedi sotto |
-| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 5 spec / 5 test, stack reale, dati sintetici |
+| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 6 test, stack reale, dati sintetici |
 
 ### Dettaglio gate T0
 
@@ -92,6 +95,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 - **QA-14 (isolamento cross-tenant): VERIFICATO** — liste, accessi by-id (404 senza leak), availability, audit, close; a livello DB: GUC assente ⇒ 0 righe, INSERT/UPDATE cross-tenant rifiutati da RLS.
 - **QA-25 (migrazioni round-trip/upgrade): VERIFICATO** — migratore ufficiale drizzle su DB vuoto (9 tabelle attese, 4 righe journal, constraint `reservations_no_overlap`), seconda esecuzione idempotente, DB fermo a 0003 che riceve **solo** 0004.
 - **Audit append-only: VERIFICATO** — nessuna superficie di mutazione (`PUT/PATCH/DELETE/POST /audit` ⇒ 4xx), righe identiche prima/dopo i tentativi, storico che sopravvive all'annullamento dell'entità.
+- **FR-06 (tariffe, sottoinsieme P1): PARZIALMENTE VERIFICATO** — FR-06-01/02/05 coperti: preventivo deterministico notte per notte (test di uguaglianza su due chiamate), precedenza camera > struttura > priorità, conflitto irrisolto ⇒ 409 `RATE_PLAN_AMBIGUOUS`, clamp min/max, filtro giorni della settimana, fallback alla tariffa base, audit su creazione/ritiro, isolamento cross-tenant. **NON coperti**: FR-06-03 (stop-sell/restrizioni/CTA), FR-06-04 (supplementi/promozioni/imposte), FR-06-06 (batch in calendario), tariffe derivate.
 - **UI base: VERIFICATO** — login page 200; `/` con cookie di sessione ⇒ 307 a `/rooms`; `/rooms`, `/reservations`, `/close`, `/stays` ⇒ 200 con dati reali dell'API; prova manuale (creazione camera, prenotazione confermata, pulizia, apertura soggiorno con check-in/out, chiusura) ora coperta da **5 E2E automatici** (`apps/web/e2e/front-office.spec.ts`) che girano sullo stack completo con tenant sintetico creato per ogni test. **NON verificato**: accessibilità, responsive, browser diversi da Chromium.
 
 ### Difetti trovati e corretti in questo incremento
@@ -107,8 +111,9 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 
 ## Gap residui
 
-### Critici T0
+### Critici T0/T1
 1. **Decisioni bloccanti non confermate** — PSP, channel manager, comms, fiscale, AI restano default proposti (vedi `docs/decisions.md`).
+2. **La prenotazione non memorizza il prezzo** — il preventivo è leggibile ma non ancora agganciato alla prenotazione: senza snapshot tariffario e folio la quadratura (gate T1) non è dimostrabile.
 
 ### Moderati
 2. **Nessun Git remote / nessun push** — repository locale; commit e push richiedono autorizzazione esplicita. La CI è definita ma non ha mai girato su GitHub.
@@ -141,7 +146,8 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 2. **T1 — Core operativo**: tariffe/stagionalità (FR-06) e planning (FR-04) come primo vertical slice sopra le fondamenta T0.
 3. **Commit e push** delle modifiche correnti (richiede autorizzazione esplicita: `.hermes.md` vieta commit/push senza consenso).
 4. **Rate limiting** su `/auth/login` e bootstrap tenant.
-5. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.
-6. **Skill backend nel profilo** (`nestjs-patterns`, `postgres-patterns`, `docker-patterns`) se si vuole indipendenza dal core ECC.
+5. **T1.2**: snapshot del preventivo sulla prenotazione + planning camere/date (FR-04) + folio minimo per la quadratura.
+6. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.
+7. **Skill backend nel profilo** (`nestjs-patterns`, `postgres-patterns`, `docker-patterns`) se si vuole indipendenza dal core ECC.
 
 Aggiornare questo documento solo dopo aver verificato il checkout canonico e aver eseguito i controlli citati. Usare **PASS / FAIL / NON ESEGUITO** senza estendere il risultato oltre la copertura effettiva.

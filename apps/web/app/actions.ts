@@ -146,6 +146,45 @@ export async function updateStayState(formData: FormData): Promise<void> {
   if (res.status >= 400) redirect('/stays?error=transition');
 }
 
+export async function createRatePlan(formData: FormData): Promise<void> {
+  const name = String(formData.get('name') ?? '').trim();
+  const roomId = String(formData.get('roomId') ?? '').trim();
+  const amount = Number(formData.get('amount') ?? '0');
+  const validFrom = String(formData.get('validFrom') ?? '').trim();
+  const validTo = String(formData.get('validTo') ?? '').trim();
+  const priority = Number(formData.get('priority') ?? '0');
+  if (!name || !amount || amount <= 0 || !validFrom || !validTo || validTo < validFrom) {
+    redirect('/rates?error=invalid');
+  }
+
+  const res = await apiFetch('/rates', {
+    method: 'POST',
+    body: JSON.stringify({
+      name,
+      roomId: roomId || null,
+      amount: { amount: Math.round(amount * 100), currency: 'EUR' },
+      validFrom,
+      validTo,
+      priority: Number.isFinite(priority) ? priority : 0
+    })
+  });
+  revalidatePath('/rates');
+  if (res.status > 299) redirect('/rates?error=invalid');
+}
+
+export async function deactivateRate(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!id || !reason) redirect('/rates?error=invalid');
+
+  const res = await apiFetch(`/rates/${encodeURIComponent(id)}/deactivate`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  revalidatePath('/rates');
+  if (res.status > 299) redirect('/rates?error=invalid');
+}
+
 export async function runClose(formData: FormData): Promise<void> {
   const businessDate = String(formData.get('businessDate') ?? '').trim();
   await apiFetch('/close', {

@@ -128,3 +128,40 @@ test('business-date close runs from the UI and advances the property date', asyn
   const after = (await page.locator('header').textContent()) ?? '';
   expect(after).not.toContain(businessDate);
 });
+
+test('rates: create a plan, quote it night by night, deactivate it', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Camera Tariffe');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('100');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+  await expect(page.getByRole('row', { name: /Camera Tariffe/ })).toBeVisible();
+
+  await page.goto('/rates');
+  const planForm = page.locator('form').filter({ has: page.locator('input[name="name"]') }).first();
+  await planForm.locator('input[name="name"]').fill('Maggio');
+  await planForm.locator('input[name="amount"]').fill('120');
+  await planForm.locator('input[name="validFrom"]').fill('2026-05-01');
+  await planForm.locator('input[name="validTo"]').fill('2026-05-31');
+  await planForm.getByRole('button', { name: 'Aggiungi piano' }).click();
+
+  const row = page.getByRole('row', { name: /Maggio/ });
+  await expect(row).toContainText('120.00 EUR');
+  await expect(row).toContainText('Struttura');
+
+  // Quote 2 nights inside the plan + 1 outside (base rate 100).
+  const quoteForm = page.locator('form').filter({ has: page.locator('input[name="from"]') }).first();
+  await quoteForm.locator('input[name="from"]').fill('2026-04-30');
+  await quoteForm.locator('input[name="to"]').fill('2026-05-02');
+  await quoteForm.getByRole('button', { name: 'Calcola' }).click();
+
+  const quoteSection = page.locator('section').filter({ hasText: 'Preventivo notte per notte' });
+  await expect(quoteSection.getByRole('row', { name: /2026-04-30/ })).toContainText('100.00 EUR');
+  await expect(quoteSection.getByRole('row', { name: /^.*2026-05-01/ })).toContainText('120.00 EUR');
+  await expect(quoteSection.getByText('Totale 2 notti: 220.00 EUR')).toBeVisible();
+
+  await row.getByPlaceholder('motivo').fill('fine stagione');
+  await row.getByRole('button', { name: 'Ritira' }).click();
+  await expect(page.getByText('Nessun piano attivo.')).toBeVisible();
+});

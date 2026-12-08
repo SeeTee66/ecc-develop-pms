@@ -10,6 +10,7 @@ const NAV = [
   { href: '/rooms', label: 'Camere' },
   { href: '/reservations', label: 'Prenotazioni' },
   { href: '/stays', label: 'Soggiorni' },
+  { href: '/rates', label: 'Tariffe' },
   { href: '/close', label: 'Chiusura giornata' }
 ];
 

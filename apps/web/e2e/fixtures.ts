@@ -11,6 +11,7 @@ export interface SeededTenant {
   email: string;
   password: string;
   name: string;
+  slug: string; // public booking URL segment
 }
 
 const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:4400';
@@ -39,8 +40,9 @@ export async function seedTenant(): Promise<SeededTenant> {
   if (res.status !== 201) {
     throw new Error(`tenant bootstrap failed: ${res.status} ${await res.text()}`);
   }
+  const created = (await res.json()) as { slug: string };
 
-  return { email: tenant.email, password: tenant.password, name: tenant.name };
+  return { email: tenant.email, password: tenant.password, name: tenant.name, slug: created.slug };
 }
 
 /** Log in through the real form; lands on /rooms. */

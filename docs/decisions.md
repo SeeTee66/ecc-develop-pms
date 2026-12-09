@@ -26,17 +26,22 @@ Stati:
 | ARCH-01 | Isolamento multi-tenant (NFR-01) | Single PostgreSQL + RLS: `tenant_id` su tutte le tabelle, enforcement a livello DB (ruolo app con `SET app.tenant_id`); verificato server-side |
 | ARCH-02 | Hosting | Linux VPS + Docker Compose per API e database; frontend Next.js su Vercel (o stesso VPS) |
 
-## Default proposti — DA CONFERMARE
+## Approvate il 2026-12-09 (sblocco T2)
 
-Le domande sono scadute senza risposta. Sono reversibili (l'interfaccia connettore resta multi-provider) ma vanno confermati **prima di scrivere i primi adapter**.
+| ID | Decisione | Scelta approvata | Note |
+|---|---|---|---|
+| DEC-03a | PSP principale | **Stripe in sandbox**, dietro interfaccia multi-provider | Nessuna chiave reale: adapter sandbox, importi in unità minori, webhook firmati da implementare prima del live |
+| DEC-03b | Channel manager iniziale | **SiteMinder** (aggregatore) | Adapter dietro porta; nessuna credenziale reale in repo |
+| DEC-03c | Comunicazioni | **Solo Resend (email)**; Twilio/SMS rimandati | Inbox nativa, trasporto via provider |
+| DEC-06 | Fiscalità | **Nessun provider fiscale in T2**: solo documenti non fiscali + export per il commercialista | Il prodotto **non è commercializzabile come fiscalmente conforme** finché non si sceglie un provider e si valida la normativa |
+
+## Default proposti — ANCORA DA CONFERMARE
+
+Restano aperti; sono reversibili (l'interfaccia connettore resta multi-provider) ma vanno confermati **prima di scrivere i relativi adapter**.
 
 | ID | Decisione | Default proposto |
 |---|---|---|
-| DEC-03a | PSP principale | Stripe (sandbox; interfaccia multi-provider) |
-| DEC-03b | Channel manager iniziale | SiteMinder (aggregatore; integrazioni dirette OTA solo con ROI verificato) |
-| DEC-03c | Comunicazioni (inbox, messaggistica) | Resend (email) + Twilio (SMS); orchestrazione inbox nativa, trasporto via provider autorizzati |
-| DEC-06 | Provider fiscale | SdW (validazione normativa obbligatoria prima della commercializzazione) |
-| DEC-07b | Provider AI (Resmart AI, default assistivo A1) | OpenAI con elaborazione dati in UE; mai bypass delle regole deterministiche |
+| DEC-07b | Provider AI (Resmart AI, default assistivo A1) | OpenAI con elaborazione dati in UE; mai bypass delle regole deterministiche (serve da T3) |
 
 ## Rimandate alla tranche indicata (non bloccanti per T0)
 

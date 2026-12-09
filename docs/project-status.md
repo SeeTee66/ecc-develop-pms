@@ -13,7 +13,7 @@
 |---|---|
 | **T0 — Fondazioni** | ~98%: backend T0 completo, `apps/web` con camere/prenotazioni/soggiorni/chiusura, QA gate verificati, E2E automatici attivi; restano le decisioni bloccanti sui provider |
 | **T1 — Core operativo** | **Completa (T1.1–T1.6)**: tariffe, snapshot prezzo, planning con blocchi, folio/cassa con quadratura, task/housekeeping, manutenzione. Restano i complementi FR-06-03/04 (restrizioni, supplementi) come estensione non bloccante |
-| **T2 — Distribuzione e CRM** | Non iniziata — richiede la conferma dei provider (PSP, channel manager, fiscale) prima di scrivere adapter reali |
+| **T2 — Base commercializzabile** | In corso — **T2.1 booking engine pubblico** consegnato (slug struttura, disponibilità live, hold 24h, prenotazione idempotente). Decisioni provider prese il 9/12: Stripe (sandbox), SiteMinder, Resend; fiscalità senza provider (export per commercialista) |
 | **T3 — Operations e intelligence** | Non iniziata |
 | **T4 — Automazione e AI avanzata** | Non iniziata |
 
@@ -40,10 +40,11 @@
 | **folio** (T1.4) | Cassa per soggiorno: notti dallo snapshot, incassi/addebiti append-only, chiusura a saldo zero |
 | **tasks** (T1.5) | Coda operativa (pulizia/ispezione/manutenzione) con assegnazione e chiusura; pulizia generata al check-out |
 | **maintenance** (T1.6) | Ticket di guasto con priorità 1–3, ciclo open → in_progress → resolved e risoluzione obbligatoria |
+| **public** (T2.1) | Booking engine anonimo: risoluzione per slug, disponibilità live, hold con preventivo congelato, prenotazione idempotente |
 
 ### Database
-- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets` — RLS fail-closed su tutte le tabelle tenant-scoped
-- 11 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`
+- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets`, `booking_holds`, `booking_idempotency` — RLS fail-closed su tutte le tabelle tenant-scoped
+- 12 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`
 - **Nuovo:** `drizzle/meta/_journal.json` — journal nel formato drizzle-kit, richiesto dal migratore ufficiale (prima assente: QA-25 non era eseguibile)
 
 ### Frontend Next.js (`apps/web`) — nuovo, scaffoldato in questo incremento
@@ -78,6 +79,7 @@
 | `integration/planning.spec.ts` | Integrazione | **T1.3** griglia, blocchi, BLOCK_CONFLICT/OVERLAP, ROOM_BLOCKED, finestra |
 | `integration/folio.spec.ts` | Integrazione | **T1.4** quadratura dallo snapshot, incassi, FOLIO_NOT_BALANCED, append-only |
 | `integration/tasks.spec.ts` | Integrazione | **T1.5** task da check-out, assegnazione, chiusura terminale, isolamento |
+| `integration/booking-engine.spec.ts` | Integrazione | **T2.1** slug, hold, prezzo congelato, idempotenza, scadenza, cross-tenant |
 | `integration/maintenance.spec.ts` | Integrazione | **T1.6** priorità, ciclo di risoluzione, guardie, isolamento |
 | `integration/di-probe.spec.ts` | Integrazione | Dependency injection |
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
@@ -91,12 +93,12 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 |---|---|---|
 | Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 7 file / 73 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 1 file / 1 test |
-| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 17 file / 85 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 18 file / 90 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
-| Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 9 route web compilate |
+| Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 11 route web compilate |
 | UI reale | API su PostgreSQL embedded + `next start`; prova browser su `/rooms`, `/reservations`, `/close`, `/stays` | **PASS** — vedi sotto |
-| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 9 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa, manutenzione) |
+| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 10 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa, manutenzione, booking pubblico) |
 
 ### Dettaglio gate T0
 

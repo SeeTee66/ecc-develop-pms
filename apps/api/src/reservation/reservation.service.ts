@@ -88,6 +88,22 @@ export class ReservationService {
         throw new DomainError('ROOM_BLOCKED', 'room inventory is blocked for the requested dates (FR-03-03)');
       }
 
+      const holds = await db
+        .select({ id: schema.bookingHolds.id })
+        .from(schema.bookingHolds)
+        .where(
+          and(
+            eq(schema.bookingHolds.roomId, body.roomId),
+            eq(schema.bookingHolds.state, 'active'),
+            gt(schema.bookingHolds.expiresAt, new Date()),
+            sql`${schema.bookingHolds.checkIn} < ${body.checkOut}`,
+            sql`${schema.bookingHolds.checkOut} > ${body.checkIn}`
+          )
+        );
+      if (holds.length > 0) {
+        throw new DomainError('ROOM_HELD', 'room is held by a public booking in progress');
+      }
+
       // Price snapshot (T1.2): the quote is computed once, in this transaction, and
       // stored night by night. Later rate changes cannot rewrite what was sold.
       const quote = await loadRoomQuote(db, body.roomId, body.checkIn, body.checkOut);

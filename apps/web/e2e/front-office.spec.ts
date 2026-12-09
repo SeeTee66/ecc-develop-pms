@@ -284,3 +284,31 @@ test('maintenance: report a defect and resolve it with an outcome', async ({ pag
   await row.getByRole('button', { name: 'Risolvi' }).click();
   await expect(page.getByText('Nessun guasto aperto.')).toBeVisible();
 });
+
+test('public booking: a guest sees live availability, holds and books directly', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Doppia Web');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('150');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+  await expect(page.getByRole('row', { name: /Doppia Web/ })).toBeVisible();
+
+  // The public surface is reachable by slug; the session cookie is irrelevant there.
+  await page.goto(`/book/${tenant.slug}?from=${CHECK_IN}&to=${CHECK_OUT}`);
+  await expect(page.getByRole('heading', { name: 'Doppia Web' })).toBeVisible();
+  await expect(page.getByText('300.00 EUR')).toBeVisible(); // 2 nights × 150 from the quote
+
+  const card = page.locator('article').filter({ hasText: 'Doppia Web' });
+  await card.getByLabel('Nome').fill('Ospite Web');
+  await card.getByLabel('Email').fill('web@example.com');
+  await card.getByRole('button', { name: 'Prenota' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Prenotazione registrata');
+
+  // The staff side sees the sale with the price snapshot already attached.
+  await page.goto('/reservations');
+  const row = page.getByRole('row', { name: /Ospite Web/ });
+  await expect(row).toContainText('Provvisoria');
+  await expect(row).toContainText('300.00 EUR');
+});

@@ -40,6 +40,7 @@ export const createTenantRequest = z.object({
 
 export const tenantDto = z.object({
   id: uuid,
+  slug: z.string(), // public booking URL segment
   name: z.string(),
   timezone: z.string(),
   currency: currencyCode,
@@ -181,7 +182,7 @@ export const availabilityDto = z.object({
       roomId: uuid,
       name: z.string(),
       sellable: z.boolean(), // technical axis AND no overlapping inventory-holding reservation
-      reason: z.enum(['out_of_service', 'booked', 'blocked']).nullable() // null when sellable; FR-02-01: restrictions carry a verifiable reason
+      reason: z.enum(['out_of_service', 'booked', 'blocked', 'held']).nullable() // null when sellable; FR-02-01: restrictions carry a verifiable reason
     })
   )
 });
@@ -346,6 +347,70 @@ export const updateMaintenanceTicketRequest = z.object({
   state: maintenanceStateSchema.optional(),
   resolution: z.string().min(1).max(2000).optional(),
   assignedTo: uuid.nullable().optional()
+});
+
+// ---------------------------------------------------------------------------
+// Public booking engine (T2.1, FR-09) — anonymous availability, holds, bookings
+// ---------------------------------------------------------------------------
+
+export const holdStateSchema = z.enum(['active', 'consumed', 'expired', 'released']);
+
+export const publicHotelDto = z.object({
+  slug: z.string(),
+  name: z.string(),
+  timezone: z.string(),
+  currency: currencyCode
+});
+
+export const publicAvailabilityDto = z.object({
+  from: isoDate,
+  to: isoDate,
+  rooms: z.array(
+    z.object({
+      roomId: uuid,
+      name: z.string(),
+      available: z.boolean(),
+      reason: z.enum(['booked', 'blocked', 'held', 'out_of_service']).nullable(),
+      total: moneyDto.nullable(), // quoted total for the whole stay, null when unavailable
+      nights: z.array(z.object({ date: isoDate, amount: moneyDto }))
+    })
+  )
+});
+
+export const createHoldRequest = z
+  .object({
+    roomId: uuid,
+    checkIn: isoDate,
+    checkOut: isoDate,
+    guestName: z.string().min(1).max(200),
+    guestEmail: z.string().email()
+  })
+  .refine((r) => r.checkOut > r.checkIn, { message: 'checkOut must be after checkIn' });
+
+export const bookingHoldDto = z.object({
+  token: z.string(),
+  roomId: uuid,
+  checkIn: isoDate,
+  checkOut: isoDate,
+  expiresAt: isoDateTime,
+  state: holdStateSchema,
+  total: moneyDto
+});
+
+export const createPublicBookingRequest = z.object({
+  holdToken: z.string().min(8).max(200),
+  guestName: z.string().min(1).max(200).optional(),
+  guestEmail: z.string().email().optional()
+});
+
+export const publicBookingDto = z.object({
+  reservationId: uuid,
+  roomId: uuid,
+  guestName: z.string(),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  state: reservationStateSchema,
+  total: moneyDto
 });
 
 // ---------------------------------------------------------------------------
@@ -536,6 +601,13 @@ export type MaintenanceState = z.infer<typeof maintenanceStateSchema>;
 export type MaintenanceTicketDto = z.infer<typeof maintenanceTicketDto>;
 export type CreateMaintenanceTicketRequest = z.input<typeof createMaintenanceTicketRequest>;
 export type UpdateMaintenanceTicketRequest = z.input<typeof updateMaintenanceTicketRequest>;
+export type HoldState = z.infer<typeof holdStateSchema>;
+export type PublicHotelDto = z.infer<typeof publicHotelDto>;
+export type PublicAvailabilityDto = z.infer<typeof publicAvailabilityDto>;
+export type CreateHoldRequest = z.input<typeof createHoldRequest>;
+export type BookingHoldDto = z.infer<typeof bookingHoldDto>;
+export type CreatePublicBookingRequest = z.input<typeof createPublicBookingRequest>;
+export type PublicBookingDto = z.infer<typeof publicBookingDto>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

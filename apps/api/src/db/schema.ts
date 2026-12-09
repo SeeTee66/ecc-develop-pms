@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, date, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 /**
  * Drizzle schema — mirrors drizzle/0001_init.sql and 0002_rbac_events.sql.
@@ -13,6 +13,7 @@ import { bigint, date, index, integer, jsonb, pgTable, smallint, text, timestamp
 
 export const tenants = pgTable('tenants', {
   id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull(), // public booking URL segment; unique index in 0012
   name: text('name').notNull(),
   timezone: text('timezone').notNull().default('Europe/Rome'), // IANA, validated in domain
   currency: text('currency').notNull().default('EUR'), // ISO-4217
@@ -298,6 +299,52 @@ export const maintenanceTickets = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Public booking engine (T2.1, FR-09) — holds and idempotency
+// ---------------------------------------------------------------------------
+
+export const bookingHolds = pgTable(
+  'booking_holds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    checkIn: date('check_in', { mode: 'string' }).notNull(),
+    checkOut: date('check_out', { mode: 'string' }).notNull(),
+    token: text('token').notNull().unique(),
+    guestName: text('guest_name').notNull(),
+    guestEmail: text('guest_email').notNull(),
+    state: text('state').notNull().default('active').$type<import('@resmart/contracts').HoldState>(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    totalMinor: integer('total_minor').notNull(), // price quoted at hold time
+    currency: text('currency').notNull(),
+    quoteNights: jsonb('quote_nights').notNull().$type<{ date: string; amountMinor: number; planId: string | null }[]>(),
+    reservationId: uuid('reservation_id').references(() => reservations.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true })
+  },
+  (t) => [index('booking_holds_lookup_idx').on(t.tenantId, t.roomId, t.state, t.expiresAt)]
+);
+
+export const bookingIdempotency = pgTable(
+  'booking_idempotency',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    idempotencyKey: text('idempotency_key').notNull(),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.idempotencyKey] })]
+);
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only; mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -417,9 +464,10 @@ export type FolioRow = typeof folios.$inferSelect;
 export type FolioMovementRow = typeof folioMovements.$inferSelect;
 export type TaskRow = typeof tasks.$inferSelect;
 export type MaintenanceTicketRow = typeof maintenanceTickets.$inferSelect;
+export type BookingHoldRow = typeof bookingHolds.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

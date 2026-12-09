@@ -15,6 +15,18 @@ function isAdminEmailUniqueViolation(error: unknown): boolean {
   return pgError.code === '23505' && pgError.constraint === 'users_email_unique';
 }
 
+/** Public URL segment: ascii, lowercase, dash-separated, bounded length. */
+export function slugifyTenantName(name: string): string {
+  const base = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return base.length > 0 ? base : 'hotel';
+}
+
 @Injectable()
 export class TenantService {
   constructor(@Inject(TENANT_DB) private readonly tenantDb: TenantDb) {}
@@ -43,16 +55,27 @@ export class TenantService {
           .limit(1);
         if (existingAdmin) throw new DomainError('TENANT_ADMIN_EMAIL_TAKEN', 'admin email is already registered');
 
-        const [tenant] = await db
-          .insert(schema.tenants)
-          .values({
-            name: body.name,
-            timezone: body.timezone,
-            currency: body.currency ?? 'EUR',
-            // Property-local calendar starts at "today" in the tenant's own timezone (FR-03-01/02).
-            businessDate: todayIn(body.timezone).date
-          })
-          .returning();
+        // Slug collision is expected (two "Hotel Bellavista"): retry once with a short suffix.
+        const baseSlug = slugifyTenantName(body.name);
+        const candidates = [baseSlug, `${baseSlug.slice(0, 35)}-${crypto.randomUUID().slice(0, 4)}`];
+        let tenant: typeof schema.tenants.$inferSelect | undefined;
+        for (const candidate of candidates) {
+          const inserted = await db
+            .insert(schema.tenants)
+            .values({
+              slug: candidate,
+              name: body.name,
+              timezone: body.timezone,
+              currency: body.currency ?? 'EUR',
+              // Property-local calendar starts at "today" in the tenant's own timezone (FR-03-01/02).
+              businessDate: todayIn(body.timezone).date
+            })
+            .onConflictDoNothing({ target: schema.tenants.slug })
+            .returning();
+          tenant = inserted[0];
+          if (tenant) break;
+        }
+        if (!tenant) throw new DomainError('TENANT_SLUG_TAKEN', 'could not allocate a unique public slug');
 
         if (!tenant) throw new DomainError('INTERNAL', 'tenant insert returned no row');
 
@@ -65,6 +88,7 @@ export class TenantService {
 
         return {
           id: tenant.id,
+          slug: tenant.slug,
           name: tenant.name,
           timezone: tenant.timezone,
           currency: tenant.currency,
@@ -88,6 +112,7 @@ export class TenantService {
       if (!row) return null;
       return {
         id: row.id,
+        slug: row.slug,
         name: row.name,
         timezone: row.timezone,
         currency: row.currency,

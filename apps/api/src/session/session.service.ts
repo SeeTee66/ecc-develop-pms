@@ -34,6 +34,7 @@ export class SessionService {
       user: { id: user.id, name: user.name, role: user.role },
       tenant: {
         id: tenant.id,
+        slug: tenant.slug,
         name: tenant.name,
         timezone: tenant.timezone,
         currency: tenant.currency,

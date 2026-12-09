@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 /**
  * Drizzle schema — mirrors drizzle/0001_init.sql and 0002_rbac_events.sql.
@@ -396,6 +396,33 @@ export const paymentEvents = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Channel manager outbound ARI (T2.2, DEC-03b)
+// ---------------------------------------------------------------------------
+
+export const channelPushes = pgTable(
+  'channel_pushes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull().$type<'siteminder_sandbox' | 'siteminder'>(),
+    stayDate: date('stay_date', { mode: 'string' }).notNull(),
+    available: boolean('available').notNull(),
+    rateMinor: integer('rate_minor'),
+    currency: text('currency'),
+    status: text('status').notNull().$type<'accepted' | 'rejected'>(),
+    providerRef: text('provider_ref'),
+    error: text('error'),
+    pushedAt: timestamp('pushed_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('channel_pushes_lookup_idx').on(t.tenantId, t.stayDate), index('channel_pushes_room_idx').on(t.roomId, t.stayDate)]
+);
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only; mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -517,9 +544,10 @@ export type TaskRow = typeof tasks.$inferSelect;
 export type MaintenanceTicketRow = typeof maintenanceTickets.$inferSelect;
 export type BookingHoldRow = typeof bookingHolds.$inferSelect;
 export type PaymentRow = typeof payments.$inferSelect;
+export type ChannelPushRow = typeof channelPushes.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

@@ -62,6 +62,13 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'rates.deactivate': ['admin', 'duty_manager'],
   'rates.quote': ['admin', 'duty_manager', 'reception'],
 
+  // Distribution (FR-08) — pushing inventory to a channel is a management action
+  'channels.push': ['admin', 'duty_manager'],
+  'channels.read': ['admin', 'duty_manager', 'reception'],
+
+  // Accountant exports (DEC-06) — non-fiscal documents
+  'reports.export': ['admin', 'duty_manager', 'accounting'],
+
   // Session (current user + tenant context)
   'me.get': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
 

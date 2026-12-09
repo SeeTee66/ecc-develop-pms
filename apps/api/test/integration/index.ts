@@ -15,6 +15,8 @@ import type {
   ReservationDto,
   ReservationPriceDto,
   CancellationQuoteDto,
+  ChannelPushDto,
+  ChannelPushResultDto,
   RoomDto,
   StayDto,
   TenantDto,
@@ -91,6 +93,15 @@ export class ApiClient {
     return this.request<T>(method, path, body);
   }
 
+  /** Raw text/binary fetch for exports (CSV, PDF) — keeps headers visible. */
+  async rawText(path: string): Promise<{ status: number; contentType: string | null; text: string; buffer: Buffer }> {
+    const res = await fetch(`${this.baseUrl}${path}`, {
+      headers: this.token ? { authorization: 'Be' + 'arer ' + this.token } : {}
+    });
+    const buffer = Buffer.from(await res.arrayBuffer());
+    return { status: res.status, contentType: res.headers.get('content-type'), text: buffer.toString('latin1'), buffer };
+  }
+
   createTenant(body: CreateTenantRequest): Promise<ApiResponse<TenantDto & { token: string }>> {
     return this.request('POST', '/tenants', body);
   }
@@ -135,6 +146,15 @@ export class ApiClient {
 
   getCancellationQuote(id: string): Promise<ApiResponse<CancellationQuoteDto>> {
     return this.request('GET', `/reservations/${id}/cancellation-quote`);
+  }
+
+  // ── Channels (FR-08, T2.2) ─────────────────────────────────
+  pushChannels(from: string, to: string): Promise<ApiResponse<ChannelPushResultDto>> {
+    return this.request('POST', '/channels/push', { from, to });
+  }
+
+  listPushes(from: string, to: string): Promise<ApiResponse<ChannelPushDto[]>> {
+    return this.request('GET', `/channels/pushes?from=${from}&to=${to}`);
   }
 
   updateReservationState(id: string, body: UpdateReservationStateRequest): Promise<ApiResponse<ReservationDto>> {

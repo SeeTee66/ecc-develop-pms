@@ -154,6 +154,9 @@ export class FolioService {
         );
       }
 
+      // Movements are booked on the property business date unless explicitly back-dated.
+      const businessDate = body.businessDate ?? (await this.currentBusinessDate(tenantId));
+
       await db.insert(schema.folioMovements).values({
         tenantId,
         folioId,
@@ -163,7 +166,7 @@ export class FolioService {
         amountMinor: body.amount.amount,
         currency: folio.currency,
         stayDate: null,
-        businessDate: body.businessDate ?? null,
+        businessDate,
         createdBy: actorId ?? null
       });
 
@@ -177,6 +180,14 @@ export class FolioService {
 
       return this.build(db, folio);
     });
+  }
+
+  private async currentBusinessDate(tenantId: string): Promise<string | null> {
+    const tenant = await this.tenantDb.withAdmin(async (db) => {
+      const [row] = await db.select({ businessDate: schema.tenants.businessDate }).from(schema.tenants).where(eq(schema.tenants.id, tenantId));
+      return row;
+    });
+    return tenant?.businessDate ?? null;
   }
 
   /** Closing requires an exactly balanced folio: no silent residuals at check-out. */

@@ -12,8 +12,8 @@
 | Tranche | Stato |
 |---|---|
 | **T0 — Fondazioni** | ~98%: backend T0 completo, `apps/web` con camere/prenotazioni/soggiorni/chiusura, QA gate verificati, E2E automatici attivi; restano le decisioni bloccanti sui provider |
-| **T1 — Core operativo** | ~85%: T1.1 tariffe, T1.2 snapshot prezzo, T1.3 planning+blocchi, T1.4 folio/cassa, T1.5 task+housekeeping consegnati e verificati. Resta T1.6 manutenzione base (FR-18) e i complementi FR-06-03/04 |
-| **T2 — Distribuzione e CRM** | Non iniziata |
+| **T1 — Core operativo** | **Completa (T1.1–T1.6)**: tariffe, snapshot prezzo, planning con blocchi, folio/cassa con quadratura, task/housekeeping, manutenzione. Restano i complementi FR-06-03/04 (restrizioni, supplementi) come estensione non bloccante |
+| **T2 — Distribuzione e CRM** | Non iniziata — richiede la conferma dei provider (PSP, channel manager, fiscale) prima di scrivere adapter reali |
 | **T3 — Operations e intelligence** | Non iniziata |
 | **T4 — Automazione e AI avanzata** | Non iniziata |
 
@@ -39,10 +39,11 @@
 | **planning** (T1.3) | Griglia camere × date e blocchi inventario (soft release, audit) |
 | **folio** (T1.4) | Cassa per soggiorno: notti dallo snapshot, incassi/addebiti append-only, chiusura a saldo zero |
 | **tasks** (T1.5) | Coda operativa (pulizia/ispezione/manutenzione) con assegnazione e chiusura; pulizia generata al check-out |
+| **maintenance** (T1.6) | Ticket di guasto con priorità 1–3, ciclo open → in_progress → resolved e risoluzione obbligatoria |
 
 ### Database
-- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks` — RLS fail-closed su tutte le tabelle tenant-scoped
-- 10 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`
+- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets` — RLS fail-closed su tutte le tabelle tenant-scoped
+- 11 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`
 - **Nuovo:** `drizzle/meta/_journal.json` — journal nel formato drizzle-kit, richiesto dal migratore ufficiale (prima assente: QA-25 non era eseguibile)
 
 ### Frontend Next.js (`apps/web`) — nuovo, scaffoldato in questo incremento
@@ -77,6 +78,7 @@
 | `integration/planning.spec.ts` | Integrazione | **T1.3** griglia, blocchi, BLOCK_CONFLICT/OVERLAP, ROOM_BLOCKED, finestra |
 | `integration/folio.spec.ts` | Integrazione | **T1.4** quadratura dallo snapshot, incassi, FOLIO_NOT_BALANCED, append-only |
 | `integration/tasks.spec.ts` | Integrazione | **T1.5** task da check-out, assegnazione, chiusura terminale, isolamento |
+| `integration/maintenance.spec.ts` | Integrazione | **T1.6** priorità, ciclo di risoluzione, guardie, isolamento |
 | `integration/di-probe.spec.ts` | Integrazione | Dependency injection |
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
 | `packages/domain/test/rates.test.ts` | Unitario | Notti, precedenza, ambiguità, clamp, determinismo (13 test) |
@@ -89,12 +91,12 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 |---|---|---|
 | Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 7 file / 73 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 1 file / 1 test |
-| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 16 file / 81 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 17 file / 85 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
 | Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 9 route web compilate |
 | UI reale | API su PostgreSQL embedded + `next start`; prova browser su `/rooms`, `/reservations`, `/close`, `/stays` | **PASS** — vedi sotto |
-| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 8 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa) |
+| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 9 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa, manutenzione) |
 
 ### Dettaglio gate T0
 
@@ -125,7 +127,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 
 ### Critici T0/T1
 1. **Decisioni bloccanti non confermate** — PSP, channel manager, comms, fiscale, AI restano default proposti (vedi `docs/decisions.md`).
-2. **T1.6 manutenzione base (FR-18) non iniziata** — i ticket di manutenzione oggi vivono come task generici: mancano priorità, legame impianto/camera e ciclo di risoluzione dedicato.
+2. **T1 completo, T2 in attesa di decisioni** — booking engine, channel manager, fiscalità, analytics, onboarding e POS richiedono la conferma dei provider (PSP, SiteMinder, SdW) e la validazione normativa prima di scrivere adapter reali.
 3. **Cassa senza adempimenti fiscali** — nessun documento fiscale, nessuna chiusura di cassa per operatore, nessun PSP: richiede DEC-03/DEC-06 e validazione normativa prima del rilascio.
 4. **La prenotazione non memorizza il prezzo** — superato in T1.2 (snapshot notte per notte); resta da esporre lo snapshot nella UI di dettaglio prenotazione.
 
@@ -157,10 +159,10 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 ## Prossimi passi verificabili
 
 1. **Primo run CI su GitHub** — `.github/workflows/ci.yml` copre typecheck → lint → unit → integration → build → E2E, ma non è mai stato eseguito su un runner: richiede remote e push.
-2. **T1 — Core operativo**: fatto T1.1 tariffe, T1.2 snapshot, T1.3 planning, T1.4 cassa, T1.5 task/housekeeping; resta T1.6 manutenzione base (FR-18) e i complementi FR-06-03/04 (restrizioni, supplementi).
+2. **T2 — Base commercializzabile**: sbloccare PSP / channel manager / fiscale (DEC-03a/b/c, DEC-06), poi booking engine, connettore canali, adempimenti, analytics e onboarding.
 3. **Push e primo run CI** (autorizzazione al commit già data; il push richiede remote e credenziale).
 4. **Rate limiting** su `/auth/login` e bootstrap tenant.
-5. **T1.6**: manutenzione base (FR-18) con priorità e legame camera/impianto, poi revisione di tranche.
+5. **Complementi FR-06**: restrizioni CTA/CTD e stop-sell (FR-06-03), supplementi e promozioni (FR-06-04), modifica batch in calendario (FR-06-06).
 6. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.
 7. **Skill backend nel profilo** (`nestjs-patterns`, `postgres-patterns`, `docker-patterns`) se si vuole indipendenza dal core ECC.
 

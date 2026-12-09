@@ -1,6 +1,6 @@
-import { assignTaskToMe, completeTask, createTask } from '@/app/actions';
+import { assignTaskToMe, completeTask, createTask, createTicket, resolveTicket } from '@/app/actions';
 import { apiFetch } from '@/lib/api';
-import type { RoomDto, TaskDto } from '@resmart/contracts';
+import type { MaintenanceTicketDto, RoomDto, TaskDto } from '@resmart/contracts';
 
 const TYPE_LABEL: Record<TaskDto['type'], string> = {
   cleaning: 'Pulizia',
@@ -22,12 +22,14 @@ export default async function HousekeepingPage({
   const sp = await searchParams;
   const state = sp.state === 'pending' || sp.state === 'in_progress' || sp.state === 'done' ? sp.state : undefined;
 
-  const [tasks, rooms] = await Promise.all([
+  const [tasks, rooms, tickets] = await Promise.all([
     apiFetch<TaskDto[]>(`/tasks${state ? `?state=${state}` : ''}`),
-    apiFetch<RoomDto[]>('/rooms')
+    apiFetch<RoomDto[]>('/rooms'),
+    apiFetch<MaintenanceTicketDto[]>('/maintenance')
   ]);
 
   const taskList = tasks.status === 200 ? tasks.data : [];
+  const ticketList = tickets.status === 200 ? tickets.data.filter((t) => t.state !== 'resolved') : [];
   const roomList = rooms.status === 200 ? rooms.data : [];
   const roomName = new Map(roomList.map((r) => [r.id, r.name]));
 
@@ -94,6 +96,89 @@ export default async function HousekeepingPage({
             Crea
           </button>
         </form>
+      </section>
+
+
+      <section className="flex flex-col gap-3">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Guasti e manutenzione</h3>
+        <form action={createTicket} className="flex flex-wrap items-end gap-3 rounded-xl border border-stone-200 bg-white p-4">
+          <label className="flex flex-col gap-1 text-sm">
+            Camera
+            <select name="roomId" defaultValue="" className="min-w-32 rounded-lg border border-stone-300 px-3 py-2">
+              <option value="">Area comune</option>
+              {roomList.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Priorità
+            <select name="priority" defaultValue="2" className="rounded-lg border border-stone-300 px-3 py-2">
+              <option value="1">Urgente</option>
+              <option value="2">Normale</option>
+              <option value="3">Bassa</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Titolo
+            <input name="title" required placeholder="Perdita condizionatore" className="rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Descrizione
+            <input name="description" required placeholder="dettaglio del guasto" className="min-w-56 rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+            Segnala
+          </button>
+        </form>
+
+        <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-stone-200 text-stone-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">Camera</th>
+                <th className="px-4 py-3 font-medium">Guasto</th>
+                <th className="px-4 py-3 font-medium">Priorità</th>
+                <th className="px-4 py-3 font-medium">Stato</th>
+                <th className="px-4 py-3 font-medium">Risoluzione</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ticketList.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-6 text-center text-stone-500">
+                    Nessun guasto aperto.
+                  </td>
+                </tr>
+              ) : (
+                ticketList.map((ticket) => (
+                  <tr key={ticket.id} className="border-b border-stone-100 last:border-0">
+                    <td className="px-4 py-3 font-medium">
+                      {ticket.roomId ? roomName.get(ticket.roomId) ?? ticket.roomId : 'Area comune'}
+                    </td>
+                    <td className="px-4 py-3">
+                      {ticket.title}
+                      <span className="block text-xs text-stone-500">{ticket.description}</span>
+                    </td>
+                    <td className="px-4 py-3">{ticket.priority === 1 ? 'Urgente' : ticket.priority === 2 ? 'Normale' : 'Bassa'}</td>
+                    <td className="px-4 py-3">{ticket.state === 'open' ? 'Aperto' : 'In lavorazione'}</td>
+                    <td className="px-4 py-3">
+                      <form action={resolveTicket} className="flex items-center gap-2">
+                        <input type="hidden" name="id" value={ticket.id} />
+                        <input name="resolution" required placeholder="esito" className="w-32 rounded-lg border border-stone-300 px-2 py-1" />
+                        <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 hover:bg-stone-100">
+                          Risolvi
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="overflow-x-auto rounded-xl border border-stone-200 bg-white">

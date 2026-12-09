@@ -29,6 +29,8 @@ import type {
   AddFolioMovementRequest,
   TaskDto,
   CreateTaskRequest,
+  MaintenanceTicketDto,
+  CreateMaintenanceTicketRequest,
   RoomBlockDto,
   CreateRoomBlockRequest
 } from '@resmart/contracts';
@@ -235,6 +237,19 @@ export class ApiClient {
 
   completeTask(id: string, notes?: string): Promise<ApiResponse<TaskDto>> {
     return this.request('POST', `/tasks/${id}/complete`, notes ? { notes } : {});
+  }
+
+  // ── Maintenance (FR-18) ────────────────────────────────────
+  listTickets(state?: string): Promise<ApiResponse<MaintenanceTicketDto[]>> {
+    return this.request('GET', `/maintenance${state ? `?state=${state}` : ''}`);
+  }
+
+  createTicket(body: CreateMaintenanceTicketRequest): Promise<ApiResponse<MaintenanceTicketDto>> {
+    return this.request('POST', '/maintenance', body);
+  }
+
+  updateTicket(id: string, body: Record<string, unknown>): Promise<ApiResponse<MaintenanceTicketDto>> {
+    return this.request('PATCH', `/maintenance/${id}`, body);
   }
 
   getBusinessDateClose(businessDate?: string): Promise<ApiResponse<CloseRunDto | null>> {

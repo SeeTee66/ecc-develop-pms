@@ -11,6 +11,7 @@
     { "idx": 6, "version": "7", "when": 1796464800000, "tag": "0007_planning_blocks", "breakpoints": true },
     { "idx": 7, "version": "7", "when": 1796465400000, "tag": "0008_folio", "breakpoints": true },
     { "idx": 8, "version": "7", "when": 1796466000000, "tag": "0009_tasks", "breakpoints": true },
-    { "idx": 9, "version": "7", "when": 1796466600000, "tag": "0010_users_column_grant", "breakpoints": true }
+    { "idx": 9, "version": "7", "when": 1796466600000, "tag": "0010_users_column_grant", "breakpoints": true },
+    { "idx": 10, "version": "7", "when": 1796467200000, "tag": "0011_maintenance_tickets", "breakpoints": true }
   ]
 }

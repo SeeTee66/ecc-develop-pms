@@ -314,6 +314,41 @@ export const assignTaskRequest = z.object({ userId: uuid });
 export const completeTaskRequest = z.object({ notes: z.string().max(1000).optional() });
 
 // ---------------------------------------------------------------------------
+// Maintenance tickets (T1.6, FR-18)
+// ---------------------------------------------------------------------------
+
+export const maintenancePrioritySchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+export const maintenanceStateSchema = z.enum(['open', 'in_progress', 'resolved']);
+
+export const maintenanceTicketDto = z.object({
+  id: uuid,
+  roomId: uuid.nullable(),
+  title: z.string(),
+  description: z.string(),
+  priority: maintenancePrioritySchema, // 1 urgent, 2 normal, 3 low
+  state: maintenanceStateSchema,
+  reportedBy: uuid.nullable(),
+  assignedTo: uuid.nullable(),
+  resolution: z.string().nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+  resolvedAt: isoDateTime.nullable()
+});
+
+export const createMaintenanceTicketRequest = z.object({
+  roomId: uuid.nullable().optional(),
+  title: z.string().min(1).max(200),
+  description: z.string().min(1).max(2000),
+  priority: maintenancePrioritySchema.default(2)
+});
+
+export const updateMaintenanceTicketRequest = z.object({
+  state: maintenanceStateSchema.optional(),
+  resolution: z.string().min(1).max(2000).optional(),
+  assignedTo: uuid.nullable().optional()
+});
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only, mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -496,6 +531,11 @@ export type TaskDto = z.infer<typeof taskDto>;
 export type CreateTaskRequest = z.input<typeof createTaskRequest>;
 export type AssignTaskRequest = z.input<typeof assignTaskRequest>;
 export type CompleteTaskRequest = z.input<typeof completeTaskRequest>;
+export type MaintenancePriority = z.infer<typeof maintenancePrioritySchema>;
+export type MaintenanceState = z.infer<typeof maintenanceStateSchema>;
+export type MaintenanceTicketDto = z.infer<typeof maintenanceTicketDto>;
+export type CreateMaintenanceTicketRequest = z.input<typeof createMaintenanceTicketRequest>;
+export type UpdateMaintenanceTicketRequest = z.input<typeof updateMaintenanceTicketRequest>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

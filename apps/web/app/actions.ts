@@ -293,6 +293,34 @@ export async function completeTask(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/housekeeping?error=invalid');
 }
 
+export async function createTicket(formData: FormData): Promise<void> {
+  const roomId = String(formData.get('roomId') ?? '').trim();
+  const title = String(formData.get('title') ?? '').trim();
+  const description = String(formData.get('description') ?? '').trim();
+  const priority = Number(formData.get('priority') ?? '2');
+  if (!title || !description) redirect('/housekeeping?error=invalid');
+
+  const res = await apiFetch('/maintenance', {
+    method: 'POST',
+    body: JSON.stringify({ title, description, priority, ...(roomId ? { roomId } : {}) })
+  });
+  revalidatePath('/housekeeping');
+  if (res.status > 299) redirect('/housekeeping?error=invalid');
+}
+
+export async function resolveTicket(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const resolution = String(formData.get('resolution') ?? '').trim();
+  if (!id || !resolution) redirect('/housekeeping?error=invalid');
+
+  const res = await apiFetch(`/maintenance/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ state: 'resolved', resolution })
+  });
+  revalidatePath('/housekeeping');
+  if (res.status > 299) redirect('/housekeeping?error=invalid');
+}
+
 export async function runClose(formData: FormData): Promise<void> {
   const businessDate = String(formData.get('businessDate') ?? '').trim();
   await apiFetch('/close', {

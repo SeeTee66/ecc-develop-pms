@@ -257,3 +257,30 @@ test('cashiering: folio posts the sold nights, takes a payment and closes at zer
 
   await expect(page.getByRole('row', { name: /Cassa FO/ }).getByText('Chiusa').first()).toBeVisible();
 });
+
+test('maintenance: report a defect and resolve it with an outcome', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Camera Guasti');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('80');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+  await expect(page.getByRole('row', { name: /Camera Guasti/ })).toBeVisible();
+
+  await page.goto('/housekeeping');
+  // The task form also has a `title` field: select by the priority control, unique to tickets.
+  const form = page.locator('form').filter({ has: page.locator('select[name="priority"]') }).first();
+  await form.locator('select[name="roomId"]').selectOption({ label: 'Camera Guasti' });
+  await form.locator('select[name="priority"]').selectOption('1');
+  await form.locator('input[name="title"]').fill('Perdita condizionatore');
+  await form.locator('input[name="description"]').fill('acqua sul pavimento');
+  await form.getByRole('button', { name: 'Segnala' }).click();
+
+  const row = page.getByRole('row', { name: /Perdita condizionatore/ });
+  await expect(row).toContainText('Urgente');
+  await expect(row).toContainText('Aperto');
+
+  await row.getByPlaceholder('esito').fill('guarnizione sostituita');
+  await row.getByRole('button', { name: 'Risolvi' }).click();
+  await expect(page.getByText('Nessun guasto aperto.')).toBeVisible();
+});

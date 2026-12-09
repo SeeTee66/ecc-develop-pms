@@ -269,6 +269,35 @@ export const tasks = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Maintenance tickets (T1.6, FR-18) — defects with priority and a resolution cycle
+// ---------------------------------------------------------------------------
+
+export const maintenanceTickets = pgTable(
+  'maintenance_tickets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id').references(() => rooms.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    priority: smallint('priority').notNull().default(2).$type<1 | 2 | 3>(),
+    state: text('state').notNull().default('open').$type<import('@resmart/contracts').MaintenanceState>(),
+    reportedBy: uuid('reported_by').references(() => users.id, { onDelete: 'set null' }),
+    assignedTo: uuid('assigned_to').references(() => users.id, { onDelete: 'set null' }),
+    resolution: text('resolution'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true })
+  },
+  (t) => [
+    index('maintenance_tickets_tenant_state_idx').on(t.tenantId, t.state, t.priority),
+    index('maintenance_tickets_room_idx').on(t.roomId, t.createdAt)
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only; mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -387,9 +416,10 @@ export type RoomDateBlockRow = typeof roomDateBlocks.$inferSelect;
 export type FolioRow = typeof folios.$inferSelect;
 export type FolioMovementRow = typeof folioMovements.$inferSelect;
 export type TaskRow = typeof tasks.$inferSelect;
+export type MaintenanceTicketRow = typeof maintenanceTickets.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

@@ -64,12 +64,12 @@ ecc-develop-pms/
 L'albero sopra è la **destinazione** (moduli per famiglia FR). L'implementazione T0 attuale è più piccola e diversa nella forma:
 
 ```
-apps/api/src/{tenant,auth,session,db,audit,events,room,stay,reservation,availability,close,rates}/
+apps/api/src/{tenant,auth,session,db,audit,events,room,stay,reservation,availability,close,rates,pricing,planning,folio,tasks}/
 apps/api/src/app.module.ts, main.ts, common/{errors.ts,error-filter.ts}
-apps/api/drizzle/0001..0005 + meta/_journal.json
+apps/api/drizzle/0001..0010 + meta/_journal.json
 apps/api/test/integration/*.spec.ts (testkit: embedded-postgres)
 apps/web/app/{layout.tsx,page.tsx,actions.ts,login-form.tsx}
-apps/web/app/(app)/{layout.tsx,rooms,reservations,close,stays,rates}
+apps/web/app/(app)/{layout.tsx,rooms,planning,reservations,stays,housekeeping,cashiering,rates,close}
 apps/web/lib/api.ts
 apps/web/e2e/*.spec.ts + playwright.config.ts
 scripts/e2e.sh (Postgres embedded → API → web → Playwright)

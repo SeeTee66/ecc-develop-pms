@@ -1,7 +1,7 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 8 dicembre 2026, 13:20 UTC (unit, integrazione, typecheck, lint, build, prova UI) — 13:45 UTC (E2E Playwright) — 14:30 UTC (T1.1 tariffe: dominio, API, UI, 6 E2E)
-**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `9e62319` (T1.1 committato in 4 commit; `main` è 9 commit avanti rispetto all'origine, nessun push eseguito)
+**Verifica:** 9 dicembre 2026, 00:05 UTC — typecheck, lint, unit domain 7 file/73 test, integrazione API 16 file/81 test, E2E 8 test (stack reale), build api+web
+**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `d64cc39`; commit T1.1→T1.5 locali, nessun push eseguito (nessuna credenziale/remote configurato)
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
@@ -12,7 +12,7 @@
 | Tranche | Stato |
 |---|---|
 | **T0 — Fondazioni** | ~98%: backend T0 completo, `apps/web` con camere/prenotazioni/soggiorni/chiusura, QA gate verificati, E2E automatici attivi; restano le decisioni bloccanti sui provider |
-| **T1 — Core operativo** | In corso — **T1.1 tariffe** consegnato (piani, preventivo deterministico, UI, E2E); planning, folio/cashiering, housekeeping, task e manutenzione non iniziati |
+| **T1 — Core operativo** | ~85%: T1.1 tariffe, T1.2 snapshot prezzo, T1.3 planning+blocchi, T1.4 folio/cassa, T1.5 task+housekeeping consegnati e verificati. Resta T1.6 manutenzione base (FR-18) e i complementi FR-06-03/04 |
 | **T2 — Distribuzione e CRM** | Non iniziata |
 | **T3 — Operations e intelligence** | Non iniziata |
 | **T4 — Automazione e AI avanzata** | Non iniziata |
@@ -35,18 +35,22 @@
 | **availability** | Disponibilità per intervallo, sellable/reason |
 | **close** | Chiusura business-date riprendibile (checkpoint per step, pointer difeso) |
 | **rates** (T1.1) | Piani tariffari (periodo, camera o struttura, priorità, min/max, giorni settimana) e preventivo notte per notte deterministico |
+| **pricing** (T1.2) | Loader unico del preventivo, condiviso da `/rates/quote` e dallo snapshot della prenotazione |
+| **planning** (T1.3) | Griglia camere × date e blocchi inventario (soft release, audit) |
+| **folio** (T1.4) | Cassa per soggiorno: notti dallo snapshot, incassi/addebiti append-only, chiusura a saldo zero |
+| **tasks** (T1.5) | Coda operativa (pulizia/ispezione/manutenzione) con assegnazione e chiusura; pulizia generata al check-out |
 
 ### Database
-- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights` — RLS fail-closed su tutte le tabelle tenant-scoped
-- 5 migrazioni SQL: `0001_init.sql`, `0002_rbac_events.sql`, `0003_global_user_email.sql`, `0004_close.sql`, `0005_rate_plans.sql`
+- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks` — RLS fail-closed su tutte le tabelle tenant-scoped
+- 10 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`
 - **Nuovo:** `drizzle/meta/_journal.json` — journal nel formato drizzle-kit, richiesto dal migratore ufficiale (prima assente: QA-25 non era eseguibile)
 
 ### Frontend Next.js (`apps/web`) — nuovo, scaffoldato in questo incremento
 - Next.js **16.5.1** App Router, React 19.3.1, Tailwind CSS 4.3.5
-- Route: `/` login (server action, JWT in cookie httpOnly), `/rooms` (lista, creazione, aggiornamento pulizia), `/reservations` (lista, creazione, cambio stato, verifica disponibilità), `/stays` (apertura soggiorno da prenotazione confermata, check-in, check-out), `/close` (stato, ultima chiusura, esecuzione)
+- Route: `/` login, `/rooms`, `/planning` (griglia + blocchi), `/reservations` (lista, creazione con totale venduto, stati, disponibilità), `/stays` (apertura soggiorno, check-in/out), `/housekeeping` (coda operativa), `/cashiering` (cassa, incassi, chiusura), `/rates` (piani, preventivo, ritiro), `/close`
 - `lib/api.ts`: fetch server-side verso l'API con token dal cookie; nessuna logica di business duplicata
 - Config: `next.config.ts`, `tsconfig.json` (bundler/JSX), `postcss.config.mjs`
-- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 6 test sul flusso front-office T0 + tariffe (login, camera + pulizia, disponibilità, prenotazione → conferma, soggiorno → check-in/out, chiusura giornata)
+- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 8 test sul flusso front-office T0 + T1 (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa)
 
 ### Packages
 - `packages/domain`: business date, business-close, money, reservation, room, stay, errors
@@ -69,6 +73,10 @@
 | `integration/concurrency.spec.ts` | Integrazione | **QA-01** ultima unità venduta una sola volta |
 | `integration/tenancy.spec.ts` | Integrazione | **QA-14** matrice completa isolamento cross-tenant |
 | `integration/rates.spec.ts` | Integrazione | **FR-06** piani, preventivo, precedenza, conflitto, audit, isolamento |
+| `integration/reservation-price.spec.ts` | Integrazione | **T1.2** snapshot immutabile, riprezzatura vietata, grant-level immutability |
+| `integration/planning.spec.ts` | Integrazione | **T1.3** griglia, blocchi, BLOCK_CONFLICT/OVERLAP, ROOM_BLOCKED, finestra |
+| `integration/folio.spec.ts` | Integrazione | **T1.4** quadratura dallo snapshot, incassi, FOLIO_NOT_BALANCED, append-only |
+| `integration/tasks.spec.ts` | Integrazione | **T1.5** task da check-out, assegnazione, chiusura terminale, isolamento |
 | `integration/di-probe.spec.ts` | Integrazione | Dependency injection |
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
 | `packages/domain/test/rates.test.ts` | Unitario | Notti, precedenza, ambiguità, clamp, determinismo (13 test) |
@@ -81,12 +89,12 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 |---|---|---|
 | Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 7 file / 73 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 1 file / 1 test |
-| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 12 file / 60 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 16 file / 81 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
-| Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 6 route web compilate |
+| Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 9 route web compilate |
 | UI reale | API su PostgreSQL embedded + `next start`; prova browser su `/rooms`, `/reservations`, `/close`, `/stays` | **PASS** — vedi sotto |
-| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 6 test, stack reale, dati sintetici |
+| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 8 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa) |
 
 ### Dettaglio gate T0
 
@@ -96,7 +104,11 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 - **QA-25 (migrazioni round-trip/upgrade): VERIFICATO** — migratore ufficiale drizzle su DB vuoto (10 tabelle attese, 5 righe journal, constraint `reservations_no_overlap`), seconda esecuzione idempotente, DB fermo a 0003 che riceve **solo** le migrazioni pendenti, con conteggio atteso derivato dal journal.
 - **Audit append-only: VERIFICATO** — nessuna superficie di mutazione (`PUT/PATCH/DELETE/POST /audit` ⇒ 4xx), righe identiche prima/dopo i tentativi, storico che sopravvive all'annullamento dell'entità.
 - **FR-06 (tariffe, sottoinsieme P1): PARZIALMENTE VERIFICATO** — FR-06-01/02/05 coperti: preventivo deterministico notte per notte (test di uguaglianza su due chiamate), precedenza camera > struttura > priorità, conflitto irrisolto ⇒ 409 `RATE_PLAN_AMBIGUOUS`, clamp min/max, filtro giorni della settimana, fallback alla tariffa base, audit su creazione/ritiro, isolamento cross-tenant. **NON coperti**: FR-06-03 (stop-sell/restrizioni/CTA), FR-06-04 (supplementi/promozioni/imposte), FR-06-06 (batch in calendario), tariffe derivate.
-- **UI base: VERIFICATO** — login page 200; `/` con cookie di sessione ⇒ 307 a `/rooms`; `/rooms`, `/reservations`, `/close`, `/stays` ⇒ 200 con dati reali dell'API; prova manuale (creazione camera, prenotazione confermata, pulizia, apertura soggiorno con check-in/out, chiusura) ora coperta da **6 E2E automatici** (`apps/web/e2e/front-office.spec.ts`) che girano sullo stack completo con tenant sintetico creato per ogni test. **NON verificato**: accessibilità, responsive, browser diversi da Chromium.
+- **T1.2 prezzo venduto: VERIFICATO** — lo snapshot nasce nella stessa transazione della prenotazione, non viene riscritto da un cambio tariffa successivo, sopravvive all'annullamento ed è immutabile anche a livello di grant (UPDATE/DELETE negati al ruolo applicativo).
+- **T1.3 planning: VERIFICATO** — griglia coerente con prenotazioni/blocchi/stato tecnico; blocco rifiutato su notti vendute (`BLOCK_CONFLICT`) o sovrapposto (`BLOCK_OVERLAP`); notte bloccata non vendibile (`ROOM_BLOCKED`, `reason: blocked`); sblocco con motivo; finestra massima 62 giorni; isolamento cross-tenant.
+- **T1.4 quadratura: VERIFICATO** — le notti a cassa sommano esattamente al prezzo venduto; incassi e addebiti append-only; chiusura rifiutata con saldo residuo (`FOLIO_NOT_BALANCED`) e dopo la chiusura (`FOLIO_CLOSED`); E2E porta la cassa a saldo zero.
+- **T1.5 coda operativa: VERIFICATO** — il check-out crea la pulizia nella stessa transazione; l'assegnazione porta a `in_progress`; la chiusura è terminale e auditata.
+- **UI base: VERIFICATO** — login page 200; `/` con cookie di sessione ⇒ 307 a `/rooms`; `/rooms`, `/reservations`, `/close`, `/stays` ⇒ 200 con dati reali dell'API; prova manuale (creazione camera, prenotazione confermata, pulizia, apertura soggiorno con check-in/out, chiusura) ora coperta da **8 E2E automatici** (`apps/web/e2e/front-office.spec.ts`) che girano sullo stack completo con tenant sintetico creato per ogni test. **NON verificato**: accessibilità, responsive, browser diversi da Chromium.
 
 ### Difetti trovati e corretti in questo incremento
 
@@ -113,7 +125,9 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 
 ### Critici T0/T1
 1. **Decisioni bloccanti non confermate** — PSP, channel manager, comms, fiscale, AI restano default proposti (vedi `docs/decisions.md`).
-2. **La prenotazione non memorizza il prezzo** — il preventivo è leggibile ma non ancora agganciato alla prenotazione: senza snapshot tariffario e folio la quadratura (gate T1) non è dimostrabile.
+2. **T1.6 manutenzione base (FR-18) non iniziata** — i ticket di manutenzione oggi vivono come task generici: mancano priorità, legame impianto/camera e ciclo di risoluzione dedicato.
+3. **Cassa senza adempimenti fiscali** — nessun documento fiscale, nessuna chiusura di cassa per operatore, nessun PSP: richiede DEC-03/DEC-06 e validazione normativa prima del rilascio.
+4. **La prenotazione non memorizza il prezzo** — superato in T1.2 (snapshot notte per notte); resta da esporre lo snapshot nella UI di dettaglio prenotazione.
 
 ### Moderati
 3. **Nessun Git remote / nessun push** — repository locale; commit e push richiedono autorizzazione esplicita. La CI è definita ma non ha mai girato su GitHub.
@@ -143,10 +157,10 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 ## Prossimi passi verificabili
 
 1. **Primo run CI su GitHub** — `.github/workflows/ci.yml` copre typecheck → lint → unit → integration → build → E2E, ma non è mai stato eseguito su un runner: richiede remote e push.
-2. **T1 — Core operativo**: T1.1 tariffe fatto; restano planning (FR-03), folio/pagamenti (FR-05), housekeeping (FR-17), task (FR-19), manutenzione (FR-18).
+2. **T1 — Core operativo**: fatto T1.1 tariffe, T1.2 snapshot, T1.3 planning, T1.4 cassa, T1.5 task/housekeeping; resta T1.6 manutenzione base (FR-18) e i complementi FR-06-03/04 (restrizioni, supplementi).
 3. **Push e primo run CI** (autorizzazione al commit già data; il push richiede remote e credenziale).
 4. **Rate limiting** su `/auth/login` e bootstrap tenant.
-5. **T1.2**: snapshot del preventivo sulla prenotazione + planning camere/date (FR-04) + folio minimo per la quadratura.
+5. **T1.6**: manutenzione base (FR-18) con priorità e legame camera/impianto, poi revisione di tranche.
 6. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.
 7. **Skill backend nel profilo** (`nestjs-patterns`, `postgres-patterns`, `docker-patterns`) se si vuole indipendenza dal core ECC.
 

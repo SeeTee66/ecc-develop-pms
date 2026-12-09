@@ -4,7 +4,7 @@ import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/error-filter';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   app.useGlobalFilters(new GlobalExceptionFilter());
   app.enableShutdownHooks();
   const port = Number(process.env.PORT ?? 4000);

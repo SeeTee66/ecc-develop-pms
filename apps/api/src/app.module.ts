@@ -14,10 +14,11 @@ import { FolioModule } from './folio/folio.module';
 import { TaskModule } from './tasks/tasks.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { PublicBookingModule } from './public/public-booking.module';
+import { PaymentsModule } from './payments/payments.module';
 import { SessionModule } from './session/session.module';
 import { EventsModule } from './events/events.module';
 
 @Module({
-  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule, FolioModule, TaskModule, MaintenanceModule, PublicBookingModule]
+  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule, FolioModule, TaskModule, MaintenanceModule, PublicBookingModule, PaymentsModule]
 })
 export class AppModule {}

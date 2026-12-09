@@ -26,12 +26,17 @@ export async function bookRoom(formData: FormData): Promise<void> {
   });
   if (hold.status !== 201) redirect(`${back}&error=unavailable`);
 
-  const booked = await apiFetch<{ reservationId: string }>(`/public/hotels/${encodeURIComponent(slug)}/bookings`, {
+  const booked = await apiFetch<{
+    reservationId: string;
+    deposit: { amount: { amount: number }; balance: { amount: number } } | null;
+  }>(`/public/hotels/${encodeURIComponent(slug)}/bookings`, {
     method: 'POST',
     headers: { 'idempotency-key': crypto.randomUUID() },
     body: JSON.stringify({ holdToken: hold.data.token })
   });
   if (booked.status !== 201) redirect(`${back}&error=unavailable`);
 
-  redirect(`${back}&confirmed=${encodeURIComponent(booked.data.reservationId)}`);
+  const deposit = booked.data.deposit?.amount.amount ?? 0;
+  const balance = booked.data.deposit?.balance.amount ?? 0;
+  redirect(`${back}&confirmed=${encodeURIComponent(booked.data.reservationId)}&deposit=${deposit}&balance=${balance}`);
 }

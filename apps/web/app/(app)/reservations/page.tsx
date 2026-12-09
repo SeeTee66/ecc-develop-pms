@@ -127,13 +127,14 @@ export default async function ReservationsPage({
               <th className="px-4 py-3 font-medium">Date</th>
               <th className="px-4 py-3 font-medium">Stato</th>
               <th className="px-4 py-3 font-medium">Totale</th>
+              <th className="px-4 py-3 font-medium">Pagamento</th>
               <th className="px-4 py-3 font-medium">Azioni</th>
             </tr>
           </thead>
           <tbody>
             {list.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={7} className="px-4 py-6 text-center text-stone-500">
                   Nessuna prenotazione.
                 </td>
               </tr>
@@ -148,6 +149,15 @@ export default async function ReservationsPage({
                   <td className="px-4 py-3">{STATE_LABEL[reservation.state]}</td>
                   <td className="px-4 py-3">
                     {reservation.price ? `${(reservation.price.total.amount / 100).toFixed(2)} ${reservation.price.total.currency}` : '—'}
+                  </td>
+                  <td className="px-4 py-3">
+                    {reservation.payment
+                      ? reservation.payment.status === 'paid'
+                        ? 'Saldato'
+                        : reservation.payment.status === 'partially_paid'
+                          ? `Caparra ${(reservation.payment.paid.amount / 100).toFixed(2)} · resta ${(reservation.payment.due.amount / 100).toFixed(2)}`
+                          : 'Da pagare'
+                      : '—'}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2">

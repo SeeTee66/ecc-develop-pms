@@ -345,6 +345,54 @@ export const bookingIdempotency = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Payments (T2.3, DEC-03a/04) — provider intents mirrored locally
+// ---------------------------------------------------------------------------
+
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull().$type<'sandbox' | 'stripe'>(),
+    providerRef: text('provider_ref').notNull(),
+    kind: text('kind').notNull().$type<'deposit' | 'balance'>(),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull(),
+    status: text('status')
+      .notNull()
+      .default('pending')
+      .$type<import('@resmart/contracts').PaymentStatus>(),
+    clientSecret: text('client_secret'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    paidAt: timestamp('paid_at', { withTimezone: true })
+  },
+  (t) => [
+    unique('payments_provider_ref_unique').on(t.provider, t.providerRef),
+    index('payments_reservation_idx').on(t.reservationId, t.status),
+    index('payments_tenant_idx').on(t.tenantId)
+  ]
+);
+
+export const paymentEvents = pgTable(
+  'payment_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [unique('payment_events_unique').on(t.provider, t.eventId)]
+);
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only; mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -465,9 +513,10 @@ export type FolioMovementRow = typeof folioMovements.$inferSelect;
 export type TaskRow = typeof tasks.$inferSelect;
 export type MaintenanceTicketRow = typeof maintenanceTickets.$inferSelect;
 export type BookingHoldRow = typeof bookingHolds.$inferSelect;
+export type PaymentRow = typeof payments.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

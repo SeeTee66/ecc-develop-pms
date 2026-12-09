@@ -14,7 +14,7 @@ export default async function PublicBookingPage({
   searchParams
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ from?: string; to?: string; confirmed?: string; error?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; confirmed?: string; error?: string; deposit?: string; balance?: string }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -49,7 +49,10 @@ export default async function PublicBookingPage({
 
       {sp.confirmed ? (
         <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          Prenotazione registrata (riserva {sp.confirmed.slice(0, 8)}). Riceverai conferma dalla struttura.
+          Prenotazione registrata (riserva {sp.confirmed.slice(0, 8)}).
+          {sp.deposit && Number(sp.deposit) > 0
+            ? ` Caparra 30%: ${euro(Number(sp.deposit))} EUR da corrispondere online, saldo in struttura ${euro(Number(sp.balance))} EUR.`
+            : ' Riceverai conferma dalla struttura.'}
         </p>
       ) : null}
       {sp.error ? (

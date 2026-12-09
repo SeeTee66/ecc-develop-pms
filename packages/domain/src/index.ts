@@ -6,3 +6,4 @@ export * from './stay';
 export * from './business-close';
 export * from './room';
 export * from './rates';
+export * from './payments';

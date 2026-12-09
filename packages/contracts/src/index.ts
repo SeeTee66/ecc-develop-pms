@@ -124,6 +124,13 @@ export const reservationDto = z.object({
       pricedAt: isoDateTime
     })
     .nullable(), // null only for legacy rows created before T1.2
+  payment: z
+    .object({
+      paid: moneyDto,
+      due: moneyDto,
+      status: z.enum(['unpaid', 'partially_paid', 'paid'])
+    })
+    .nullable(), // null when the reservation has no price snapshot
   createdAt: isoDateTime,
   updatedAt: isoDateTime
 });
@@ -410,7 +417,40 @@ export const publicBookingDto = z.object({
   checkIn: isoDate,
   checkOut: isoDate,
   state: reservationStateSchema,
-  total: moneyDto
+  total: moneyDto,
+  deposit: z
+    .object({
+      paymentId: uuid,
+      amount: moneyDto,
+      balance: moneyDto,
+      status: z.enum(['pending', 'succeeded', 'failed', 'refunded']),
+      clientSecret: z.string().nullable() // sandbox/stripe intent secret
+    })
+    .nullable()
+});
+
+// ---------------------------------------------------------------------------
+// Payments (T2.3, DEC-03a/04) — deposit 30% online, balance at the property
+// ---------------------------------------------------------------------------
+
+export const paymentStatusSchema = z.enum(['pending', 'succeeded', 'failed', 'refunded']);
+export const paymentKindSchema = z.enum(['deposit', 'balance']);
+
+export const paymentDto = z.object({
+  id: uuid,
+  kind: paymentKindSchema,
+  provider: z.enum(['sandbox', 'stripe']),
+  amount: moneyDto,
+  status: paymentStatusSchema,
+  createdAt: isoDateTime,
+  paidAt: isoDateTime.nullable()
+});
+
+/** What the guest still owes: paid vs due, derived from succeeded payments. */
+export const reservationPaymentDto = z.object({
+  paid: moneyDto,
+  due: moneyDto,
+  status: z.enum(['unpaid', 'partially_paid', 'paid'])
 });
 
 // ---------------------------------------------------------------------------
@@ -608,6 +648,9 @@ export type CreateHoldRequest = z.input<typeof createHoldRequest>;
 export type BookingHoldDto = z.infer<typeof bookingHoldDto>;
 export type CreatePublicBookingRequest = z.input<typeof createPublicBookingRequest>;
 export type PublicBookingDto = z.infer<typeof publicBookingDto>;
+export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
+export type PaymentDto = z.infer<typeof paymentDto>;
+export type ReservationPaymentDto = z.infer<typeof reservationPaymentDto>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

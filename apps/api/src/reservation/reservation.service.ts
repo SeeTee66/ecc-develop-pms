@@ -4,9 +4,16 @@ import { and, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import type { ReservationRow } from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
-import type { CreateReservationRequest, ReservationDto, ReservationPriceDto, UpdateReservationStateRequest } from '@resmart/contracts';
+import type {
+  CreateReservationRequest,
+  ReservationDto,
+  ReservationPaymentDto,
+  ReservationPriceDto,
+  UpdateReservationStateRequest
+} from '@resmart/contracts';
 import { assertTransitionReservation } from '@resmart/domain';
 import { loadRoomQuote } from '../pricing/quote';
+import { PaymentsService } from '../payments/payments.service';
 
 /** States that hold room inventory (spec §3.2): provisional blocks the room until confirmed or released. */
 const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
@@ -15,7 +22,21 @@ import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 
 
-export function toReservationDto(row: ReservationRow, roomName: string): ReservationDto {
+function toPaymentDto(totalMinor: number | null, paidMinor: number, currency: string | null): ReservationPaymentDto | null {
+  if (totalMinor === null || !currency) return null;
+  const status = paidMinor <= 0 ? 'unpaid' : paidMinor >= totalMinor ? 'paid' : 'partially_paid';
+  return {
+    paid: { amount: paidMinor, currency },
+    due: { amount: Math.max(totalMinor - paidMinor, 0), currency },
+    status
+  };
+}
+
+export function toReservationDto(
+  row: ReservationRow,
+  roomName: string,
+  payment?: ReservationPaymentDto | null
+): ReservationDto {
   return {
     id: row.id,
     roomId: row.roomId,
@@ -28,6 +49,7 @@ export function toReservationDto(row: ReservationRow, roomName: string): Reserva
       row.totalMinor !== null && row.currency
         ? { total: { amount: row.totalMinor, currency: row.currency }, pricedAt: (row.pricedAt ?? row.createdAt).toISOString() }
         : null,
+    payment: payment ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
   };
@@ -38,7 +60,8 @@ export class ReservationService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
-    private readonly outbox: OutboxService
+    private readonly outbox: OutboxService,
+    private readonly payments: PaymentsService
   ) {}
 
   /**
@@ -151,7 +174,7 @@ export class ReservationService {
         }
       });
 
-      return toReservationDto(row, room.name);
+      return toReservationDto(row, room.name, toPaymentDto(row.totalMinor, 0, row.currency));
     });
   }
 
@@ -184,7 +207,7 @@ export class ReservationService {
       });
 
       const [room] = await db.select().from(schema.rooms).where(eq(schema.rooms.id, updated.roomId));
-      return toReservationDto(updated, room?.name ?? '');
+      return toReservationDto(updated, room?.name ?? '', await this.paymentFor(tenantId, row));
     });
   }
 
@@ -194,8 +217,16 @@ export class ReservationService {
       const roomIds = [...new Set(rows.map((r) => r.roomId))];
       const rooms = roomIds.length ? await db.select().from(schema.rooms).where(inArray(schema.rooms.id, roomIds)) : [];
       const names = new Map(rooms.map((r) => [r.id, r.name]));
-      return rows.map((r) => toReservationDto(r, names.get(r.roomId) ?? ''));
+      const paid = await this.payments.paymentSummary(tenantId, rows.map((r) => r.id));
+      return rows.map((r) =>
+        toReservationDto(r, names.get(r.roomId) ?? '', toPaymentDto(r.totalMinor, paid.get(r.id)?.paidMinor ?? 0, r.currency))
+      );
     });
+  }
+
+  private async paymentFor(tenantId: string, row: ReservationRow): Promise<ReservationPaymentDto | null> {
+    const paid = await this.payments.paymentSummary(tenantId, [row.id]);
+    return toPaymentDto(row.totalMinor, paid.get(row.id)?.paidMinor ?? 0, row.currency);
   }
 
   /** Immutable price snapshot, night by night (T1.2). */
@@ -234,7 +265,7 @@ export class ReservationService {
       const [row] = await db.select().from(schema.reservations).where(eq(schema.reservations.id, id));
       if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: `reservation ${id} not found` });
       const [room] = await db.select().from(schema.rooms).where(eq(schema.rooms.id, row.roomId));
-      return toReservationDto(row, room?.name ?? '');
+      return toReservationDto(row, room?.name ?? '', await this.paymentFor(tenantId, row));
     });
   }
 }

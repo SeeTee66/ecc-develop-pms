@@ -13,6 +13,7 @@ import type {
 import { loadRoomQuote } from '../pricing/quote';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
+import { PaymentsService } from '../payments/payments.service';
 
 const HOLD_MINUTES = 24 * 60; // DEC-04 default; configurable per property later
 const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
@@ -29,7 +30,8 @@ export class PublicBookingService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
-    private readonly outbox: OutboxService
+    private readonly outbox: OutboxService,
+    private readonly payments: PaymentsService
   ) {}
 
   private async resolveTenant(slug: string): Promise<{ id: string; name: string; timezone: string; currency: string }> {
@@ -180,7 +182,10 @@ export class PublicBookingService {
           .select()
           .from(schema.reservations)
           .where(eq(schema.reservations.id, existing.reservationId));
-        if (reservation) return this.toBookingDto(reservation);
+        if (reservation) {
+          const replay: PublicBookingDto = { ...this.toBookingDto(reservation), deposit: null };
+          return replay;
+        }
       }
 
       const [hold] = await db
@@ -245,6 +250,10 @@ export class PublicBookingService {
         reservationId: reservation.id
       });
 
+      // Deposit (30%): the intent is created here, the confirmation happens on the
+      // verified provider webhook — never on the guest's browser.
+      const deposit = await this.payments.createDepositIntent(db, tenant.id, reservation);
+
       await this.audit.log(db, tenant.id, {
         entityType: 'reservation',
         entityId: reservation.id,
@@ -258,11 +267,23 @@ export class PublicBookingService {
         payload: { roomId: reservation.roomId, checkIn: reservation.checkIn, checkOut: reservation.checkOut, state: 'provisional', source: 'public' }
       });
 
-      return this.toBookingDto(reservation);
+      const booking: PublicBookingDto = {
+        ...this.toBookingDto(reservation),
+        deposit: deposit
+          ? {
+              paymentId: deposit.paymentId,
+              amount: { amount: deposit.amountMinor, currency: reservation.currency ?? 'EUR' },
+              balance: { amount: deposit.balanceMinor, currency: reservation.currency ?? 'EUR' },
+              status: deposit.status,
+              clientSecret: deposit.clientSecret
+            }
+          : null
+      };
+      return booking;
     });
   }
 
-  private toBookingDto(row: schema.ReservationRow): PublicBookingDto {
+  private toBookingDto(row: schema.ReservationRow): Omit<PublicBookingDto, 'deposit'> {
     return {
       reservationId: row.id,
       roomId: row.roomId,

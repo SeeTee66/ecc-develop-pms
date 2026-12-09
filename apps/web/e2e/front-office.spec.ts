@@ -210,6 +210,13 @@ test('planning: grid shows the room, a block removes inventory and can be releas
   await blockRow.getByPlaceholder('motivo').fill('riparazione conclusa');
   await blockRow.getByRole('button', { name: 'Sblocca' }).click();
   await expect(page.getByText('Nessun blocco attivo.')).toBeVisible();
+
+  // ARI push to the channel manager (sandbox): one room × one night.
+  const pushForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Invia disponibilità e prezzi' }) }).first();
+  await pushForm.locator('input[name="from"]').fill(CHECK_IN);
+  await pushForm.locator('input[name="to"]').fill(isoDate(15));
+  await pushForm.getByRole('button', { name: 'Invia disponibilità e prezzi' }).click();
+  await expect(page.getByRole('status')).toContainText('Inviati 1 aggiornamenti al channel manager');
 });
 
 test('cashiering: folio posts the sold nights, takes a payment and closes at zero', async ({ page }) => {

@@ -472,6 +472,35 @@ export const reservationPaymentDto = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Channel manager outbound ARI (T2.2, DEC-03b)
+// ---------------------------------------------------------------------------
+
+export const channelPushRequest = z
+  .object({ from: isoDate, to: isoDate }) // exclusive `to`
+  .refine((r) => r.to > r.from, { message: 'to must be after from' });
+
+export const channelPushDto = z.object({
+  id: uuid,
+  roomId: uuid,
+  provider: z.enum(['siteminder_sandbox', 'siteminder']),
+  date: isoDate,
+  available: z.boolean(),
+  rate: moneyDto.nullable(),
+  status: z.enum(['accepted', 'rejected']),
+  error: z.string().nullable(),
+  pushedAt: isoDateTime
+});
+
+export const channelPushResultDto = z.object({
+  from: isoDate,
+  to: isoDate,
+  pushed: z.number().int(),
+  accepted: z.number().int(),
+  rejected: z.number().int(),
+  provider: z.enum(['siteminder_sandbox', 'siteminder'])
+});
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only, mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -670,6 +699,9 @@ export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
 export type PaymentDto = z.infer<typeof paymentDto>;
 export type ReservationPaymentDto = z.infer<typeof reservationPaymentDto>;
 export type CancellationQuoteDto = z.infer<typeof cancellationQuoteDto>;
+export type ChannelPushRequest = z.input<typeof channelPushRequest>;
+export type ChannelPushDto = z.infer<typeof channelPushDto>;
+export type ChannelPushResultDto = z.infer<typeof channelPushResultDto>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

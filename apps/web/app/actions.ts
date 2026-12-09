@@ -321,6 +321,20 @@ export async function resolveTicket(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/housekeeping?error=invalid');
 }
 
+export async function pushChannels(formData: FormData): Promise<void> {
+  const from = String(formData.get('from') ?? '').trim();
+  const to = String(formData.get('to') ?? '').trim();
+  if (!from || !to || to <= from) redirect('/planning?error=invalid');
+
+  const res = await apiFetch<{ pushed: number; accepted: number }>('/channels/push', {
+    method: 'POST',
+    body: JSON.stringify({ from, to })
+  });
+  revalidatePath('/planning');
+  if (res.status > 299) redirect('/planning?error=channel');
+  redirect(`/planning?pushed=${res.data.pushed}&accepted=${res.data.accepted}`);
+}
+
 export async function runClose(formData: FormData): Promise<void> {
   const businessDate = String(formData.get('businessDate') ?? '').trim();
   await apiFetch('/close', {

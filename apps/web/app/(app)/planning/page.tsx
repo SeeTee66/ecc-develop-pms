@@ -1,4 +1,4 @@
-import { createBlock, releaseBlock } from '@/app/actions';
+import { createBlock, pushChannels, releaseBlock } from '@/app/actions';
 import { apiFetch } from '@/lib/api';
 import type { PlanningDto, RoomBlockDto, RoomDto } from '@resmart/contracts';
 
@@ -28,7 +28,7 @@ const CELL_LABEL: Record<string, string> = {
 export default async function PlanningPage({
   searchParams
 }: {
-  searchParams: Promise<{ from?: string; to?: string; error?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; error?: string; pushed?: string; accepted?: string }>;
 }) {
   const sp = await searchParams;
   const from = sp.from ?? isoDay(0);
@@ -53,6 +53,16 @@ export default async function PlanningPage({
           Griglia camere × date. Verde = venduta, ambra = bloccata, grigio = fuori servizio. Un blocco non può coprire
           notti già vendute.
         </p>
+        {sp.pushed ? (
+          <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            Inviati {sp.pushed} aggiornamenti al channel manager ({sp.accepted} accettati).
+          </p>
+        ) : null}
+        {sp.error === 'channel' ? (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            Push al channel manager non riuscito: verifica il periodo e riprova.
+          </p>
+        ) : null}
         {sp.error ? (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {sp.error === 'conflict'
@@ -122,6 +132,26 @@ export default async function PlanningPage({
       ) : (
         <p className="text-sm text-red-700">Griglia non disponibile per il periodo richiesto (massimo 62 giorni).</p>
       )}
+
+      <section className="rounded-xl border border-stone-200 bg-white p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Distribuisci (ARI)</h3>
+        <form action={pushChannels} className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-sm">
+            Dal
+            <input name="from" type="date" required className="rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Al
+            <input name="to" type="date" required className="rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+            Invia disponibilità e prezzi
+          </button>
+        </form>
+        <p className="mt-2 text-xs text-stone-500">
+          Le notti vendute, bloccate o in hold vengono inviate come chiuse, senza prezzo.
+        </p>
+      </section>
 
       <section className="rounded-xl border border-stone-200 bg-white p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Blocca inventario</h3>

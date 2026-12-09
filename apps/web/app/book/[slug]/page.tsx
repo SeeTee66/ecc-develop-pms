@@ -14,7 +14,15 @@ export default async function PublicBookingPage({
   searchParams
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ from?: string; to?: string; confirmed?: string; error?: string; deposit?: string; balance?: string }>;
+  searchParams: Promise<{
+    from?: string;
+    to?: string;
+    confirmed?: string;
+    error?: string;
+    deposit?: string;
+    balance?: string;
+    cancelBy?: string;
+  }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -53,6 +61,7 @@ export default async function PublicBookingPage({
           {sp.deposit && Number(sp.deposit) > 0
             ? ` Caparra 30%: ${euro(Number(sp.deposit))} EUR da corrispondere online, saldo in struttura ${euro(Number(sp.balance))} EUR.`
             : ' Riceverai conferma dalla struttura.'}
+          {sp.cancelBy ? ` Cancellazione gratuita fino al ${sp.cancelBy}.` : ''}
         </p>
       ) : null}
       {sp.error ? (

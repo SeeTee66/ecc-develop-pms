@@ -306,6 +306,8 @@ test('public booking: a guest sees live availability, holds and books directly',
 
   await expect(page.getByRole('status')).toContainText('Prenotazione registrata');
   await expect(page.getByRole('status')).toContainText('Caparra 30%: 90.00 EUR'); // 30% of 300, rounded up
+  // Cancellation policy snapshotted at sale: 7 days before arrival.
+  await expect(page.getByRole('status')).toContainText('Cancellazione gratuita fino al');
 
   // The staff side sees the sale with the price snapshot already attached.
   await page.goto('/reservations');

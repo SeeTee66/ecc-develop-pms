@@ -5,13 +5,14 @@ import * as schema from '../db/schema';
 import type { ReservationRow } from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
 import type {
+  CancellationQuoteDto,
   CreateReservationRequest,
   ReservationDto,
   ReservationPaymentDto,
   ReservationPriceDto,
   UpdateReservationStateRequest
 } from '@resmart/contracts';
-import { assertTransitionReservation } from '@resmart/domain';
+import { assertTransitionReservation, cancellationPenalty, cancellationTerms } from '@resmart/domain';
 import { loadRoomQuote } from '../pricing/quote';
 import { PaymentsService } from '../payments/payments.service';
 
@@ -50,6 +51,14 @@ export function toReservationDto(
         ? { total: { amount: row.totalMinor, currency: row.currency }, pricedAt: (row.pricedAt ?? row.createdAt).toISOString() }
         : null,
     payment: payment ?? null,
+    cancellation:
+      row.cancellationCode && row.cancellationDeadline && row.cancellationPenaltyMinor !== null && row.currency
+        ? {
+            code: row.cancellationCode,
+            deadline: row.cancellationDeadline,
+            penalty: { amount: row.cancellationPenaltyMinor, currency: row.currency }
+          }
+        : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
   };
@@ -131,6 +140,7 @@ export class ReservationService {
       // stored night by night. Later rate changes cannot rewrite what was sold.
       const quote = await loadRoomQuote(db, body.roomId, body.checkIn, body.checkOut);
       const pricedAt = new Date();
+      const terms = cancellationTerms(body.checkIn, quote.nights[0]?.amountMinor ?? 0);
 
       const [row] = await db
         .insert(schema.reservations)
@@ -143,7 +153,10 @@ export class ReservationService {
           state: 'provisional',
           totalMinor: quote.totalMinor,
           currency: quote.currency,
-          pricedAt
+          pricedAt,
+          cancellationCode: terms.code,
+          cancellationDeadline: terms.deadline,
+          cancellationPenaltyMinor: terms.penaltyMinor
         })
         .returning();
 
@@ -222,6 +235,36 @@ export class ReservationService {
         toReservationDto(r, names.get(r.roomId) ?? '', toPaymentDto(r.totalMinor, paid.get(r.id)?.paidMinor ?? 0, r.currency))
       );
     });
+  }
+
+  /**
+   * Cancellation quote (T2): what cancelling TODAY would cost, against the terms
+   * snapshotted on the sale. Read-only — the money movement stays at the provider.
+   */
+  async cancellationQuote(tenantId: string, id: string): Promise<CancellationQuoteDto> {
+    const reservation = await this.get(tenantId, id);
+    if (!reservation.cancellation) {
+      throw new NotFoundException({ code: 'NOT_FOUND', message: `reservation ${id} has no cancellation terms` });
+    }
+
+    const tenant = await this.tenantDb.withAdmin(async (db) => {
+      const [row] = await db.select().from(schema.tenants).where(eq(schema.tenants.id, tenantId));
+      return row;
+    });
+    const today = tenant?.businessDate ?? new Date().toISOString().slice(0, 10);
+
+    const penalty = cancellationPenalty(
+      { code: reservation.cancellation.code, deadline: reservation.cancellation.deadline, penaltyMinor: reservation.cancellation.penalty.amount },
+      today
+    );
+
+    return {
+      reservationId: id,
+      deadline: reservation.cancellation.deadline,
+      penalty: { amount: penalty, currency: reservation.cancellation.penalty.currency },
+      chargeable: penalty > 0,
+      today
+    };
   }
 
   private async paymentFor(tenantId: string, row: ReservationRow): Promise<ReservationPaymentDto | null> {

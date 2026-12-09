@@ -131,11 +131,26 @@ export const reservationDto = z.object({
       status: z.enum(['unpaid', 'partially_paid', 'paid'])
     })
     .nullable(), // null when the reservation has no price snapshot
+  cancellation: z
+    .object({
+      code: z.string(),
+      deadline: isoDate,
+      penalty: moneyDto
+    })
+    .nullable(), // null for legacy rows created before the policy snapshot
   createdAt: isoDateTime,
   updatedAt: isoDateTime
 });
 
 // Reservation price detail (T1.2) — the immutable snapshot, night by night.
+export const cancellationQuoteDto = z.object({
+  reservationId: uuid,
+  deadline: isoDate,
+  penalty: moneyDto,
+  chargeable: z.boolean(), // true when cancelling today costs the penalty
+  today: isoDate
+});
+
 export const reservationPriceDto = z.object({
   reservationId: uuid,
   roomId: uuid,
@@ -418,6 +433,9 @@ export const publicBookingDto = z.object({
   checkOut: isoDate,
   state: reservationStateSchema,
   total: moneyDto,
+  cancellation: z
+    .object({ code: z.string(), deadline: isoDate, penalty: moneyDto })
+    .nullable(),
   deposit: z
     .object({
       paymentId: uuid,
@@ -651,6 +669,7 @@ export type PublicBookingDto = z.infer<typeof publicBookingDto>;
 export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
 export type PaymentDto = z.infer<typeof paymentDto>;
 export type ReservationPaymentDto = z.infer<typeof reservationPaymentDto>;
+export type CancellationQuoteDto = z.infer<typeof cancellationQuoteDto>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

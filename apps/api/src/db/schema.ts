@@ -90,6 +90,9 @@ export const reservations = pgTable(
       .notNull()
       .$type<import('@resmart/contracts').ReservationState>(),
     totalMinor: integer('total_minor'), // price snapshot at creation; immutable afterwards
+    cancellationCode: text('cancellation_code'), // e.g. 'flex7'; snapshotted at sale time
+    cancellationDeadline: date('cancellation_deadline', { mode: 'string' }),
+    cancellationPenaltyMinor: integer('cancellation_penalty_minor'),
     currency: text('currency'), // ISO-4217 of the snapshot
     pricedAt: timestamp('priced_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

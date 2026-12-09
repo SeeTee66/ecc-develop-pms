@@ -2,7 +2,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
-import { DomainError, isSellable } from '@resmart/domain';
+import { DomainError, cancellationTerms, isSellable } from '@resmart/domain';
 import type {
   BookingHoldDto,
   CreateHoldRequest,
@@ -183,7 +183,18 @@ export class PublicBookingService {
           .from(schema.reservations)
           .where(eq(schema.reservations.id, existing.reservationId));
         if (reservation) {
-          const replay: PublicBookingDto = { ...this.toBookingDto(reservation), deposit: null };
+          const replay: PublicBookingDto = {
+            ...this.toBookingDto(reservation),
+            deposit: null,
+            cancellation:
+              reservation.cancellationCode && reservation.cancellationDeadline && reservation.cancellationPenaltyMinor !== null
+                ? {
+                    code: reservation.cancellationCode,
+                    deadline: reservation.cancellationDeadline,
+                    penalty: { amount: reservation.cancellationPenaltyMinor, currency: reservation.currency ?? 'EUR' }
+                  }
+                : null
+          };
           return replay;
         }
       }
@@ -212,6 +223,7 @@ export class PublicBookingService {
       if (conflicts.length > 0) throw new DomainError('room is no longer available', 'ROOM_UNAVAILABLE');
 
       const pricedAt = new Date();
+      const terms = cancellationTerms(hold.checkIn, hold.quoteNights[0]?.amountMinor ?? 0);
       const [reservation] = await db
         .insert(schema.reservations)
         .values({
@@ -223,7 +235,10 @@ export class PublicBookingService {
           state: 'provisional',
           totalMinor: hold.totalMinor, // the price the guest was quoted
           currency: hold.currency,
-          pricedAt
+          pricedAt,
+          cancellationCode: terms.code,
+          cancellationDeadline: terms.deadline,
+          cancellationPenaltyMinor: terms.penaltyMinor
         })
         .returning();
       if (!reservation) throw new DomainError('INTERNAL', 'reservation insert returned no row');
@@ -269,6 +284,11 @@ export class PublicBookingService {
 
       const booking: PublicBookingDto = {
         ...this.toBookingDto(reservation),
+        cancellation: {
+          code: terms.code,
+          deadline: terms.deadline,
+          penalty: { amount: terms.penaltyMinor, currency: hold.currency }
+        },
         deposit: deposit
           ? {
               paymentId: deposit.paymentId,
@@ -283,7 +303,7 @@ export class PublicBookingService {
     });
   }
 
-  private toBookingDto(row: schema.ReservationRow): Omit<PublicBookingDto, 'deposit'> {
+  private toBookingDto(row: schema.ReservationRow): Omit<PublicBookingDto, 'deposit' | 'cancellation'> {
     return {
       reservationId: row.id,
       roomId: row.roomId,

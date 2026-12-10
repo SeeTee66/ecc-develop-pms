@@ -472,6 +472,30 @@ export const reservationPaymentDto = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Analytics (T2.6) — occupancy, ADR, RevPAR
+// ---------------------------------------------------------------------------
+
+export const analyticsDayDto = z.object({
+  date: isoDate,
+  soldNights: z.number().int(),
+  revenue: moneyDto
+});
+
+export const analyticsDto = z.object({
+  from: isoDate,
+  to: isoDate,
+  days: z.number().int(),
+  rooms: z.number().int(),
+  availableNights: z.number().int(),
+  soldNights: z.number().int(),
+  revenue: moneyDto,
+  occupancy: z.number().min(0).max(1), // fraction, formatted by the caller
+  adr: moneyDto,
+  revpar: moneyDto,
+  byDay: z.array(analyticsDayDto)
+});
+
+// ---------------------------------------------------------------------------
 // Channel manager outbound ARI (T2.2, DEC-03b)
 // ---------------------------------------------------------------------------
 
@@ -702,6 +726,8 @@ export type CancellationQuoteDto = z.infer<typeof cancellationQuoteDto>;
 export type ChannelPushRequest = z.input<typeof channelPushRequest>;
 export type ChannelPushDto = z.infer<typeof channelPushDto>;
 export type ChannelPushResultDto = z.infer<typeof channelPushResultDto>;
+export type AnalyticsDto = z.infer<typeof analyticsDto>;
+export type AnalyticsDayDto = z.infer<typeof analyticsDayDto>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

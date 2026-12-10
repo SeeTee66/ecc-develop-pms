@@ -66,6 +66,12 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'channels.push': ['admin', 'duty_manager'],
   'channels.read': ['admin', 'duty_manager', 'reception'],
 
+  // Transactional email log (T2.7)
+  'emails.read': ['admin', 'duty_manager'],
+
+  // Analytics (T2.6) — commercial KPIs
+  'analytics.read': ['admin', 'duty_manager', 'accounting'],
+
   // Accountant exports (DEC-06) — non-fiscal documents
   'reports.export': ['admin', 'duty_manager', 'accounting'],
 

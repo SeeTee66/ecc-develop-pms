@@ -423,6 +423,29 @@ export const channelPushes = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Transactional email log (T2.7, DEC-03c)
+// ---------------------------------------------------------------------------
+
+export const emailLog = pgTable(
+  'email_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    recipient: text('recipient').notNull(),
+    subject: text('subject').notNull(),
+    provider: text('provider').notNull().$type<'sandbox' | 'resend'>(),
+    status: text('status').notNull().$type<'recorded' | 'sent' | 'failed'>(),
+    providerRef: text('provider_ref'),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('email_log_lookup_idx').on(t.tenantId, t.createdAt)]
+);
+
+// ---------------------------------------------------------------------------
 // Audit (spec §3.2) — append-only; mandatory for state changes and financial ops
 // ---------------------------------------------------------------------------
 
@@ -545,9 +568,10 @@ export type MaintenanceTicketRow = typeof maintenanceTickets.$inferSelect;
 export type BookingHoldRow = typeof bookingHolds.$inferSelect;
 export type PaymentRow = typeof payments.$inferSelect;
 export type ChannelPushRow = typeof channelPushes.$inferSelect;
+export type EmailLogRow = typeof emailLog.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

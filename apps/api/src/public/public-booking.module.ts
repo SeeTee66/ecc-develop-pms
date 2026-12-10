@@ -3,11 +3,12 @@ import { AuditModule } from '../audit/audit.module';
 import { DbModule } from '../db/db.module';
 import { EventsModule } from '../events/events.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { EmailsModule } from '../emails/emails.module';
 import { PublicBookingController } from './public-booking.controller';
 import { PublicBookingService } from './public-booking.service';
 
 @Module({
-  imports: [DbModule, AuditModule, EventsModule, PaymentsModule],
+  imports: [DbModule, AuditModule, EventsModule, PaymentsModule, EmailsModule],
   controllers: [PublicBookingController],
   providers: [PublicBookingService]
 })

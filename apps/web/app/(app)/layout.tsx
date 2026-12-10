@@ -14,6 +14,8 @@ const NAV = [
   { href: '/housekeeping', label: 'Housekeeping' },
   { href: '/cashiering', label: 'Cassa' },
   { href: '/rates', label: 'Tariffe' },
+  { href: '/analytics', label: 'Andamento' },
+  { href: '/onboarding', label: 'Avvio' },
   { href: '/close', label: 'Chiusura giornata' }
 ];
 

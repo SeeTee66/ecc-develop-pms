@@ -323,3 +323,29 @@ test('public booking: a guest sees live availability, holds and books directly',
   await expect(row).toContainText('300.00 EUR');
   await expect(row).toContainText('Da pagare'); // deposit intent pending until the provider confirms
 });
+
+test('analytics: occupancy, ADR and RevPAR come from the sold nights', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Camera KPI');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('200');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+  await expect(page.getByRole('row', { name: /Camera KPI/ })).toBeVisible();
+
+  await page.goto('/reservations');
+  await page.locator('select[name="roomId"]').selectOption({ label: 'Camera KPI' });
+  await page.locator('input[name="checkIn"]').fill(CHECK_IN);
+  await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
+  await page.getByLabel('Ospite').fill('Ospite KPI');
+  await page.getByRole('button', { name: 'Prenota' }).click();
+  await expect(page.getByRole('row', { name: /Ospite KPI/ })).toContainText('Provvisoria');
+
+  // One room, two sold nights over a two-day window: 100% occupancy, ADR = RevPAR.
+  await page.goto(`/analytics?from=${CHECK_IN}&to=${CHECK_OUT}`);
+  await expect(page.getByTestId('occupancy')).toHaveText('100.0%');
+  await expect(page.getByTestId('adr')).toHaveText('200.00 EUR');
+  await expect(page.getByTestId('revpar')).toHaveText('200.00 EUR');
+  await expect(page.getByTestId('revenue')).toHaveText('400.00 EUR'); // 2 notti × 200
+  await expect(page.getByText('2 di 2 notti disponibili')).toBeVisible();
+});

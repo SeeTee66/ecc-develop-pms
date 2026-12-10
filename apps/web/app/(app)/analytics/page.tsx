@@ -1,0 +1,145 @@
+import Link from 'next/link';
+
+import { apiFetch } from '@/lib/api';
+
+interface MoneyDto {
+  amount: number;
+  currency: string;
+}
+
+interface AnalyticsDto {
+  from: string;
+  to: string;
+  days: number;
+  rooms: number;
+  availableNights: number;
+  soldNights: number;
+  revenue: MoneyDto;
+  occupancy: number;
+  adr: MoneyDto;
+  revpar: MoneyDto;
+  byDay: { date: string; soldNights: number; revenue: MoneyDto }[];
+}
+
+function iso(offsetDays = 0): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + offsetDays);
+  return date.toISOString().slice(0, 10);
+}
+
+function euro(money: MoneyDto): string {
+  return `${(money.amount / 100).toFixed(2)} ${money.currency}`;
+}
+
+export default async function AnalyticsPage({
+  searchParams
+}: {
+  searchParams: Promise<{ from?: string; to?: string; error?: string }>;
+}) {
+  const sp = await searchParams;
+  const from = sp.from ?? iso(0);
+  const to = sp.to ?? iso(7);
+
+  const res = await apiFetch<AnalyticsDto>(`/analytics/kpis?from=${from}&to=${to}`);
+
+  return (
+    <div className="space-y-6">
+      <header className="space-y-2">
+        <h2 className="text-xl font-semibold">Andamento commerciale</h2>
+        <p className="text-sm text-stone-600">
+          Occupazione, ADR e RevPAR sulle notti vendute (snapshot del prezzo di vendita), non sui listini attuali.
+        </p>
+        <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
+          <label className="flex flex-col gap-1">
+            Dal
+            <input
+              name="from"
+              type="date"
+              defaultValue={from}
+              className="rounded-lg border border-stone-300 px-3 py-2"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            Al
+            <input name="to" type="date" defaultValue={to} className="rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+            Aggiorna
+          </button>
+        </form>
+        {res.status > 299 ? (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            Intervallo non valido: scegli due date con la seconda successiva alla prima.
+          </p>
+        ) : null}
+      </header>
+
+      {res.status <= 299 ? (
+        <>
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <article className="rounded-xl border border-stone-200 bg-white p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Occupazione</h3>
+              <p className="mt-1 text-2xl font-semibold" data-testid="occupancy">
+                {(res.data.occupancy * 100).toFixed(1)}%
+              </p>
+              <p className="text-xs text-stone-500">
+                {res.data.soldNights} di {res.data.availableNights} notti disponibili
+              </p>
+            </article>
+            <article className="rounded-xl border border-stone-200 bg-white p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">ADR</h3>
+              <p className="mt-1 text-2xl font-semibold" data-testid="adr">
+                {euro(res.data.adr)}
+              </p>
+              <p className="text-xs text-stone-500">ricavo medio per notte venduta</p>
+            </article>
+            <article className="rounded-xl border border-stone-200 bg-white p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">RevPAR</h3>
+              <p className="mt-1 text-2xl font-semibold" data-testid="revpar">
+                {euro(res.data.revpar)}
+              </p>
+              <p className="text-xs text-stone-500">ricavo per notte disponibile</p>
+            </article>
+            <article className="rounded-xl border border-stone-200 bg-white p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Ricavo camere</h3>
+              <p className="mt-1 text-2xl font-semibold" data-testid="revenue">
+                {euro(res.data.revenue)}
+              </p>
+              <p className="text-xs text-stone-500">
+                {res.data.rooms} camere · {res.data.days} giorni
+              </p>
+            </article>
+          </section>
+
+          <section className="rounded-xl border border-stone-200 bg-white p-4">
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Dettaglio per giorno</h3>
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-stone-500">
+                <tr>
+                  <th className="py-2">Data</th>
+                  <th className="py-2">Notti vendute</th>
+                  <th className="py-2">Ricavo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {res.data.byDay.map((day) => (
+                  <tr key={day.date} className="border-b border-stone-100 last:border-0">
+                    <td className="py-2">{day.date}</td>
+                    <td className="py-2">{day.soldNights}</td>
+                    <td className="py-2">{euro(day.revenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
+      ) : null}
+
+      <p className="text-sm text-stone-500">
+        <Link className="underline" href="/reservations">
+          Vai alle prenotazioni
+        </Link>
+      </p>
+    </div>
+  );
+}

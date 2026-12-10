@@ -14,6 +14,7 @@ import { loadRoomQuote } from '../pricing/quote';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import { PaymentsService } from '../payments/payments.service';
+import { EmailsService } from '../emails/emails.service';
 
 const HOLD_MINUTES = 24 * 60; // DEC-04 default; configurable per property later
 const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
@@ -31,7 +32,8 @@ export class PublicBookingService {
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
-    private readonly payments: PaymentsService
+    private readonly payments: PaymentsService,
+    private readonly emails: EmailsService
   ) {}
 
   private async resolveTenant(slug: string): Promise<{ id: string; name: string; timezone: string; currency: string }> {
@@ -170,8 +172,9 @@ export class PublicBookingService {
 
   async book(slug: string, idempotencyKey: string, body: { holdToken: string; guestName?: string; guestEmail?: string }): Promise<PublicBookingDto> {
     const tenant = await this.resolveTenant(slug);
+    const created: { row: schema.ReservationRow | null } = { row: null };
 
-    return this.tenantDb.withTenantTx(tenant.id, async (db) => {
+    const result = await this.tenantDb.withTenantTx(tenant.id, async (db) => {
       // Idempotency first: a retry must not create a second reservation.
       const [existing] = await db
         .select()
@@ -299,8 +302,25 @@ export class PublicBookingService {
             }
           : null
       };
+      created.row = reservation;
       return booking;
     });
+
+    // Transactional email (DEC-03c): only for a newly created booking, never on a
+    // replay of the same idempotency key. Sandbox logs it as 'recorded'.
+    if (created.row && body.guestEmail) {
+      await this.emails.sendBookingConfirmation(tenant.id, {
+        to: body.guestEmail,
+        guestName: created.row.guestName,
+        checkIn: created.row.checkIn,
+        checkOut: created.row.checkOut,
+        cancellationDeadline: created.row.cancellationDeadline ?? null,
+        depositMinor: result.deposit?.amount.amount ?? null,
+        currency: created.row.currency ?? 'EUR'
+      });
+    }
+
+    return result;
   }
 
   private toBookingDto(row: schema.ReservationRow): Omit<PublicBookingDto, 'deposit' | 'cancellation'> {

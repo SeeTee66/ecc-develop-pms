@@ -17,6 +17,7 @@ import type {
   CancellationQuoteDto,
   ChannelPushDto,
   ChannelPushResultDto,
+  AnalyticsDto,
   RoomDto,
   StayDto,
   TenantDto,
@@ -151,6 +152,10 @@ export class ApiClient {
   // ── Channels (FR-08, T2.2) ─────────────────────────────────
   pushChannels(from: string, to: string): Promise<ApiResponse<ChannelPushResultDto>> {
     return this.request('POST', '/channels/push', { from, to });
+  }
+
+  getAnalytics(from: string, to: string): Promise<ApiResponse<AnalyticsDto>> {
+    return this.request('GET', `/analytics/kpis?from=${from}&to=${to}`);
   }
 
   listPushes(from: string, to: string): Promise<ApiResponse<ChannelPushDto[]>> {

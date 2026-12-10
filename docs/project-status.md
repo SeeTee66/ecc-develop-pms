@@ -1,7 +1,7 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 9 dicembre 2026, 05:20 UTC — typecheck, lint, unit domain 9 file/80 test, integrazione API 24 file/110 test, E2E 11 test (stack reale), build api+web
-**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `e9dff31`, working tree pulito; 31 commit locali, `origin` configurato ma **nessun push eseguito** (credenziali assenti)
+**Verifica:** 9 dicembre 2026, 06:40 UTC — typecheck, lint, unit domain 9 file/80 test, integrazione API 25 file/115 test, E2E 12 test (stack reale), build api+web
+**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `96450c0`, working tree pulito; 33 commit locali, `origin` configurato ma **nessun push eseguito** (credenziali assenti)
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
@@ -14,12 +14,12 @@
 | **T0 — Fondazioni** | ~98%: backend T0 completo, `apps/web` con camere/prenotazioni/soggiorni/chiusura, QA gate verificati, E2E automatici attivi; restano le decisioni bloccanti sui provider |
 | **T1 — Core operativo** | **Completa (T1.1–T1.6)**: tariffe, snapshot prezzo, planning con blocchi, folio/cassa con quadratura, task/housekeeping, manutenzione. Restano i complementi FR-06-03/04 (restrizioni, supplementi) come estensione non bloccante |
 | **T2 — Base commercializzabile** | In corso — **T2.1 booking engine**, **T2.3 caparra 30% + webhook**, **T2.4 policy cancellazione flex7**, **T2.2 ARI push (sandbox)**, **T2.5 export commercialista**, **T2.6 KPI/analytics**, **T2.7 email transazionali (sandbox)** consegnati. T2 è **completa** sul perimetro implementabile senza credenziali live. Provider decisi il 9/12: Stripe sandbox, SiteMinder, Resend; fiscalità senza provider (export per commercialista). Restano analytics/onboarding e le integrazioni live (SiteMinder/Stripe non eseguite) |
-| **T3 — Operations e intelligence** | Non iniziata — pronto a partire |
+| **T3 — Differenziazione** | In corso — **T3.1 CRM ospiti** consegnato (anagrafica, consensi, cancellazione GDPR). Restano portale ospite, inbox, upselling, report avanzati, sales/gruppi, RMS assistito, AI in lettura |
 | **T4 — Automazione e AI avanzata** | Non iniziata |
 
 ## Implementazione osservata nel checkout canonico
 
-### Backend NestJS (`apps/api/src`) — 24 moduli, ~65 file .ts
+### Backend NestJS (`apps/api/src`) — 25 moduli, ~70 file .ts
 
 | Modulo | Responsabilità |
 |---|---|
@@ -46,18 +46,19 @@
 | **reports** (T2.5) | Export non fiscale: CSV movimenti con totali + PDF riepilogo di cassa |
 | **analytics** (T2.6) | KPI occupazione/ADR/RevPAR dallo snapshot per notte, dettaglio giornaliero |
 | **emails** (T2.7) | Email transazionali su adapter sandbox (log `email_log`) e Resend dietro env, non eseguito |
+| **guests** (T3.1) | Registro ospiti con consenso come evidenza (fonte+data), anonimizzazione GDPR che conserva lo storico |
 
 ### Database
-- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets`, `booking_holds`, `booking_idempotency`, `payments`, `payment_events`, `channel_pushes`, `email_log` — RLS fail-closed su tutte le tabelle tenant-scoped
-- 16 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`, `0013_payments`, `0014_cancellation_terms`, `0015_channel_pushes`, `0016_email_log`
+- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets`, `booking_holds`, `booking_idempotency`, `payments`, `payment_events`, `channel_pushes`, `email_log`, `guests` — RLS fail-closed su tutte le tabelle tenant-scoped
+- 17 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`, `0013_payments`, `0014_cancellation_terms`, `0015_channel_pushes`, `0016_email_log`, `0017_guests`
 - **Nuovo:** `drizzle/meta/_journal.json` — journal nel formato drizzle-kit, richiesto dal migratore ufficiale (prima assente: QA-25 non era eseguibile)
 
 ### Frontend Next.js (`apps/web`) — nuovo, scaffoldato in questo incremento
 - Next.js **16.5.1** App Router, React 19.3.1, Tailwind CSS 4.3.5
-- Route: `/` login, `/book/[slug]` booking pubblico, `/analytics`, `/onboarding`, `/rooms`, `/planning` (griglia + blocchi), `/reservations` (lista, creazione con totale venduto, stati, disponibilità), `/stays` (apertura soggiorno, check-in/out), `/housekeeping` (coda operativa), `/cashiering` (cassa, incassi, chiusura), `/rates` (piani, preventivo, ritiro), `/close`
+- Route: `/` login, `/book/[slug]` booking pubblico, `/analytics`, `/onboarding`, `/guests`, `/rooms`, `/planning` (griglia + blocchi), `/reservations` (lista, creazione con totale venduto, stati, disponibilità), `/stays` (apertura soggiorno, check-in/out), `/housekeeping` (coda operativa), `/cashiering` (cassa, incassi, chiusura), `/rates` (piani, preventivo, ritiro), `/close`
 - `lib/api.ts`: fetch server-side verso l'API con token dal cookie; nessuna logica di business duplicata
 - Config: `next.config.ts`, `tsconfig.json` (bundler/JSX), `postcss.config.mjs`
-- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 11 test sul flusso front-office T0 + T1 + booking pubblico + KPI (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa)
+- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 12 test sul flusso front-office T0 + T1 + booking pubblico + KPI + ospiti (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa)
 
 ### Packages
 - `packages/domain`: business date, business-close, money, reservation, room, stay, errors
@@ -91,6 +92,7 @@
 | `integration/reports.spec.ts` | Integrazione | **T2.5** CSV con totali, PDF valido e leggibile, isolamento tenant |
 | `integration/analytics.spec.ts` | Integrazione | **T2.6** occupazione/ADR/RevPAR, annullamenti esclusi, isolamento |
 | `integration/emails.spec.ts` | Integrazione | **T2.7** email registrata al booking, nessun doppio invio sul replay, log privato |
+| `integration/guests.spec.ts` | Integrazione | **T3.1** anagrafica, email unica, consenso/revoca con audit, link da prenotazione, anonimizzazione GDPR, isolamento |
 | `integration/maintenance.spec.ts` | Integrazione | **T1.6** priorità, ciclo di risoluzione, guardie, isolamento |
 | `integration/di-probe.spec.ts` | Integrazione | Dependency injection |
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
@@ -104,7 +106,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 |---|---|---|
 | Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 9 file / 80 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 1 file / 1 test |
-| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 24 file / 110 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 25 file / 115 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
 | Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 11 route web compilate |

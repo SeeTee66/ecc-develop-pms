@@ -1,7 +1,7 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 9 dicembre 2026, 00:05 UTC — typecheck, lint, unit domain 7 file/73 test, integrazione API 16 file/81 test, E2E 8 test (stack reale), build api+web
-**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `d64cc39`; commit T1.1→T1.5 locali, nessun push eseguito (nessuna credenziale/remote configurato)
+**Verifica:** 9 dicembre 2026, 03:55 UTC — typecheck, lint, unit domain 9 file/80 test, integrazione API 22 file/104 test, E2E 10 test (stack reale), build api+web
+**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `5c436a2`, working tree pulito; 29 commit locali, `origin` configurato ma **nessun push eseguito** (credenziali assenti)
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
@@ -19,7 +19,7 @@
 
 ## Implementazione osservata nel checkout canonico
 
-### Backend NestJS (`apps/api/src`) — 12 moduli, ~35 file .ts
+### Backend NestJS (`apps/api/src`) — 22 moduli, ~60 file .ts
 
 | Modulo | Responsabilità |
 |---|---|
@@ -52,10 +52,10 @@
 
 ### Frontend Next.js (`apps/web`) — nuovo, scaffoldato in questo incremento
 - Next.js **16.5.1** App Router, React 19.3.1, Tailwind CSS 4.3.5
-- Route: `/` login, `/rooms`, `/planning` (griglia + blocchi), `/reservations` (lista, creazione con totale venduto, stati, disponibilità), `/stays` (apertura soggiorno, check-in/out), `/housekeeping` (coda operativa), `/cashiering` (cassa, incassi, chiusura), `/rates` (piani, preventivo, ritiro), `/close`
+- Route: `/` login, `/book/[slug]` booking pubblico, `/rooms`, `/planning` (griglia + blocchi), `/reservations` (lista, creazione con totale venduto, stati, disponibilità), `/stays` (apertura soggiorno, check-in/out), `/housekeeping` (coda operativa), `/cashiering` (cassa, incassi, chiusura), `/rates` (piani, preventivo, ritiro), `/close`
 - `lib/api.ts`: fetch server-side verso l'API con token dal cookie; nessuna logica di business duplicata
 - Config: `next.config.ts`, `tsconfig.json` (bundler/JSX), `postcss.config.mjs`
-- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 8 test sul flusso front-office T0 + T1 (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa)
+- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 10 test sul flusso front-office T0 + T1 + booking pubblico (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa)
 
 ### Packages
 - `packages/domain`: business date, business-close, money, reservation, room, stay, errors

@@ -321,6 +321,41 @@ export async function resolveTicket(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/housekeeping?error=invalid');
 }
 
+export async function createGuest(formData: FormData): Promise<void> {
+  const firstName = String(formData.get('firstName') ?? '').trim();
+  const lastName = String(formData.get('lastName') ?? '').trim();
+  const email = String(formData.get('email') ?? '').trim();
+  const phone = String(formData.get('phone') ?? '').trim();
+  if (!firstName || !lastName) redirect('/guests?error=invalid');
+
+  const res = await apiFetch('/guests', {
+    method: 'POST',
+    body: JSON.stringify({ firstName, lastName, email: email || undefined, phone: phone || undefined })
+  });
+  revalidatePath('/guests');
+  if (res.status > 299) redirect('/guests?error=duplicate');
+  redirect('/guests');
+}
+
+export async function setGuestConsent(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const granted = String(formData.get('granted') ?? 'false') === 'true';
+  if (!id) redirect('/guests?error=invalid');
+
+  await apiFetch(`/guests/${id}/consent`, { method: 'PATCH', body: JSON.stringify({ granted, source: 'reception' }) });
+  revalidatePath('/guests');
+  redirect('/guests');
+}
+
+export async function anonymiseGuest(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  if (!id) redirect('/guests?error=invalid');
+
+  await apiFetch(`/guests/${id}`, { method: 'DELETE' });
+  revalidatePath('/guests');
+  redirect('/guests');
+}
+
 export async function pushChannels(formData: FormData): Promise<void> {
   const from = String(formData.get('from') ?? '').trim();
   const to = String(formData.get('to') ?? '').trim();

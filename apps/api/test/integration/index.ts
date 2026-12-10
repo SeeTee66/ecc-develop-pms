@@ -18,6 +18,7 @@ import type {
   ChannelPushDto,
   ChannelPushResultDto,
   AnalyticsDto,
+  GuestDto,
   RoomDto,
   StayDto,
   TenantDto,
@@ -152,6 +153,22 @@ export class ApiClient {
   // ── Channels (FR-08, T2.2) ─────────────────────────────────
   pushChannels(from: string, to: string): Promise<ApiResponse<ChannelPushResultDto>> {
     return this.request('POST', '/channels/push', { from, to });
+  }
+
+  createGuest(body: { firstName: string; lastName: string; email?: string; phone?: string }): Promise<ApiResponse<GuestDto>> {
+    return this.request('POST', '/guests', body);
+  }
+
+  listGuests(q?: string): Promise<ApiResponse<GuestDto[]>> {
+    return this.request('GET', `/guests${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  }
+
+  setGuestConsent(id: string, granted: boolean): Promise<ApiResponse<GuestDto>> {
+    return this.request('PATCH', `/guests/${id}/consent`, { granted, source: 'reception' });
+  }
+
+  anonymiseGuest(id: string): Promise<ApiResponse<GuestDto>> {
+    return this.request('DELETE', `/guests/${id}`);
   }
 
   getAnalytics(from: string, to: string): Promise<ApiResponse<AnalyticsDto>> {

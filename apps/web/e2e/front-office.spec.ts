@@ -349,3 +349,24 @@ test('analytics: occupancy, ADR and RevPAR come from the sold nights', async ({ 
   await expect(page.getByTestId('revenue')).toHaveText('400.00 EUR'); // 2 notti × 200
   await expect(page.getByText('2 di 2 notti disponibili')).toBeVisible();
 });
+
+test('guests: create a profile, register consent and anonymise it (GDPR)', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.goto('/guests');
+  await page.getByLabel('Nome', { exact: true }).fill('Elena');
+  await page.getByLabel('Cognome').fill('Test');
+  await page.getByLabel('Email').fill('elena.test@example.com');
+  await page.getByRole('button', { name: 'Aggiungi ospite' }).click();
+
+  const row = page.getByRole('row', { name: /Elena Test/ });
+  await expect(row).toContainText('elena.test@example.com');
+  await expect(row).toContainText('Marketing no');
+
+  await row.getByRole('button', { name: 'Registra consenso' }).click();
+  await expect(page.getByRole('row', { name: /Elena Test/ })).toContainText('Marketing sì');
+
+  await page.getByRole('row', { name: /Elena Test/ }).getByRole('button', { name: 'Anonimizza (GDPR)' }).click();
+  await expect(page.getByText('Nessun ospite censito.')).toBeVisible();
+});

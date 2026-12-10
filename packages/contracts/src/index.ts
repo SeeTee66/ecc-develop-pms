@@ -100,6 +100,7 @@ export const createReservationRequest = z
     checkIn: isoDate,
     checkOut: isoDate, // exclusive night boundary; must be after checkIn
     guestName: z.string().min(1).max(300),
+    guestEmail: z.string().email().optional(), // links the stay to the guest registry
     // T1 will add rates/pricing; the slice keeps the commercial minimum.
   })
   .refine((r) => r.checkOut > r.checkIn, { message: 'checkOut must be after checkIn' });
@@ -115,6 +116,7 @@ export const reservationDto = z.object({
   roomId: uuid,
   roomName: z.string(),
   guestName: z.string(),
+  guestId: uuid.nullable(),
   checkIn: isoDate,
   checkOut: isoDate,
   state: reservationStateSchema,
@@ -429,6 +431,7 @@ export const publicBookingDto = z.object({
   reservationId: uuid,
   roomId: uuid,
   guestName: z.string(),
+  guestId: uuid.nullable(),
   checkIn: isoDate,
   checkOut: isoDate,
   state: reservationStateSchema,
@@ -469,6 +472,47 @@ export const reservationPaymentDto = z.object({
   paid: moneyDto,
   due: moneyDto,
   status: z.enum(['unpaid', 'partially_paid', 'paid'])
+});
+
+// ---------------------------------------------------------------------------
+// Guest registry (T3.1, FR-11)
+// ---------------------------------------------------------------------------
+
+export const guestDto = z.object({
+  id: uuid,
+  firstName: z.string(),
+  lastName: z.string(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  language: z.string(),
+  notes: z.string().nullable(),
+  marketingConsent: z.boolean(),
+  consentSource: z.string().nullable(),
+  consentAt: isoDateTime.nullable(),
+  anonymisedAt: isoDateTime.nullable(),
+  createdAt: isoDateTime
+});
+
+export const createGuestRequest = z.object({
+  firstName: z.string().min(1).max(120),
+  lastName: z.string().min(1).max(120),
+  email: z.string().email().optional(),
+  phone: z.string().max(40).optional(),
+  language: z.string().length(2).optional(),
+  notes: z.string().max(2000).optional()
+});
+
+export const updateGuestRequest = z.object({
+  firstName: z.string().min(1).max(120).optional(),
+  lastName: z.string().min(1).max(120).optional(),
+  phone: z.string().max(40).nullable().optional(),
+  language: z.string().length(2).optional(),
+  notes: z.string().max(2000).nullable().optional()
+});
+
+export const setGuestConsentRequest = z.object({
+  granted: z.boolean(),
+  source: z.enum(['reception', 'booking_engine', 'import'])
 });
 
 // ---------------------------------------------------------------------------
@@ -727,6 +771,10 @@ export type ChannelPushRequest = z.input<typeof channelPushRequest>;
 export type ChannelPushDto = z.infer<typeof channelPushDto>;
 export type ChannelPushResultDto = z.infer<typeof channelPushResultDto>;
 export type AnalyticsDto = z.infer<typeof analyticsDto>;
+export type GuestDto = z.infer<typeof guestDto>;
+export type CreateGuestRequest = z.input<typeof createGuestRequest>;
+export type UpdateGuestRequest = z.input<typeof updateGuestRequest>;
+export type SetGuestConsentRequest = z.input<typeof setGuestConsentRequest>;
 export type AnalyticsDayDto = z.infer<typeof analyticsDayDto>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;

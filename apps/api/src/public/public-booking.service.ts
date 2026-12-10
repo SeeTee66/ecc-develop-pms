@@ -15,6 +15,7 @@ import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import { PaymentsService } from '../payments/payments.service';
 import { EmailsService } from '../emails/emails.service';
+import { GuestsService } from '../guests/guests.service';
 
 const HOLD_MINUTES = 24 * 60; // DEC-04 default; configurable per property later
 const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
@@ -33,7 +34,8 @@ export class PublicBookingService {
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly payments: PaymentsService,
-    private readonly emails: EmailsService
+    private readonly emails: EmailsService,
+    private readonly guests: GuestsService
   ) {}
 
   private async resolveTenant(slug: string): Promise<{ id: string; name: string; timezone: string; currency: string }> {
@@ -227,12 +229,14 @@ export class PublicBookingService {
 
       const pricedAt = new Date();
       const terms = cancellationTerms(hold.checkIn, hold.quoteNights[0]?.amountMinor ?? 0);
+      const guestId = await this.guests.ensureFor(db, tenant.id, body.guestEmail ?? hold.guestEmail, hold.guestName, 'booking_engine');
       const [reservation] = await db
         .insert(schema.reservations)
         .values({
           tenantId: tenant.id,
           roomId: hold.roomId,
           guestName: body.guestName?.trim() || hold.guestName,
+          guestId,
           checkIn: hold.checkIn,
           checkOut: hold.checkOut,
           state: 'provisional',
@@ -328,6 +332,7 @@ export class PublicBookingService {
       reservationId: row.id,
       roomId: row.roomId,
       guestName: row.guestName,
+      guestId: row.guestId ?? null,
       checkIn: row.checkIn,
       checkOut: row.checkOut,
       state: row.state,

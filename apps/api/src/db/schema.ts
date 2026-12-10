@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 /**
  * Drizzle schema — mirrors drizzle/0001_init.sql and 0002_rbac_events.sql.
@@ -83,7 +83,8 @@ export const reservations = pgTable(
     roomId: uuid('room_id')
       .notNull()
       .references(() => rooms.id, { onDelete: 'restrict' }),
-    guestName: text('guest_name').notNull(), // PII minimization: no document numbers in T0
+    guestName: text('guest_name').notNull(),
+    guestId: uuid('guest_id'), // PII minimization: no document numbers in T0
     checkIn: date('check_in', { mode: 'string' }).notNull(), // YYYY-MM-DD, property-local
     checkOut: date('check_out', { mode: 'string' }).notNull(), // exclusive night boundary
     state: text('state') // provisional | confirmed | cancelled | no_show | completed
@@ -423,6 +424,37 @@ export const channelPushes = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Guest registry (T3.1, FR-11) — GDPR-aware: anonymisation keeps the stay history
+// but removes the identity.
+// ---------------------------------------------------------------------------
+
+export const guests = pgTable(
+  'guests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    firstName: text('first_name').notNull(),
+    lastName: text('last_name').notNull(),
+    email: text('email'),
+    phone: text('phone'),
+    language: text('language').notNull().default('it'),
+    notes: text('notes'),
+    marketingConsent: boolean('marketing_consent').notNull().default(false),
+    consentSource: text('consent_source'),
+    consentAt: timestamp('consent_at', { withTimezone: true }),
+    anonymisedAt: timestamp('anonymised_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [
+    uniqueIndex('guests_email_uniq').on(t.tenantId, sql`lower(${t.email})`),
+    index('guests_name_idx').on(t.tenantId, t.lastName, t.firstName)
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // Transactional email log (T2.7, DEC-03c)
 // ---------------------------------------------------------------------------
 
@@ -569,9 +601,10 @@ export type BookingHoldRow = typeof bookingHolds.$inferSelect;
 export type PaymentRow = typeof payments.$inferSelect;
 export type ChannelPushRow = typeof channelPushes.$inferSelect;
 export type EmailLogRow = typeof emailLog.$inferSelect;
+export type GuestRow = typeof guests.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

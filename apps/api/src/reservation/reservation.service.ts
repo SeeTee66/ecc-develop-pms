@@ -20,6 +20,7 @@ import { PaymentsService } from '../payments/payments.service';
 const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
 import { DomainError } from '../common/errors';
 import { AuditService } from '../audit/audit.service';
+import { GuestsService } from '../guests/guests.service';
 import { OutboxService } from '../events/outbox.service';
 
 
@@ -43,6 +44,7 @@ export function toReservationDto(
     roomId: row.roomId,
     roomName,
     guestName: row.guestName,
+    guestId: row.guestId ?? null,
     checkIn: row.checkIn,
     checkOut: row.checkOut,
     state: row.state,
@@ -70,7 +72,8 @@ export class ReservationService {
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
-    private readonly payments: PaymentsService
+    private readonly payments: PaymentsService,
+    private readonly guests: GuestsService
   ) {}
 
   /**
@@ -141,6 +144,7 @@ export class ReservationService {
       const quote = await loadRoomQuote(db, body.roomId, body.checkIn, body.checkOut);
       const pricedAt = new Date();
       const terms = cancellationTerms(body.checkIn, quote.nights[0]?.amountMinor ?? 0);
+      const guestId = await this.guests.ensureFor(db, tenantId, body.guestEmail, body.guestName, 'reception');
 
       const [row] = await db
         .insert(schema.reservations)
@@ -148,6 +152,7 @@ export class ReservationService {
           tenantId,
           roomId: body.roomId,
           guestName: body.guestName,
+          guestId,
           checkIn: body.checkIn,
           checkOut: body.checkOut,
           state: 'provisional',

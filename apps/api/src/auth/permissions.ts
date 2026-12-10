@@ -66,6 +66,11 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'channels.push': ['admin', 'duty_manager'],
   'channels.read': ['admin', 'duty_manager', 'reception'],
 
+  // Guest registry (T3.1, FR-11)
+  'guests.read': ['admin', 'duty_manager', 'reception'],
+  'guests.write': ['admin', 'duty_manager', 'reception'],
+  'guests.erase': ['admin', 'duty_manager'],
+
   // Transactional email log (T2.7)
   'emails.read': ['admin', 'duty_manager'],
 

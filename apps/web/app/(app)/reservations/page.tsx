@@ -51,7 +51,9 @@ export default async function ReservationsPage({
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {sp.error === 'conflict'
               ? 'Camera non disponibile per le date richieste.'
-              : 'Dati non validi: verifica camera, date e nome ospite.'}
+              : sp.error === 'restricted'
+                ? 'Soggiorno bloccato da una restrizione (min/max notti, chiusura o anticipo).'
+                : 'Dati non validi: verifica camera, date e nome ospite.'}
           </p>
         ) : null}
 
@@ -79,7 +81,7 @@ export default async function ReservationsPage({
                   key={r.roomId}
                   className={`rounded-full px-3 py-1 ${r.sellable ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-600'}`}
                 >
-                  {r.name}: {r.sellable ? 'vendibile' : r.reason === 'booked' ? 'occupata' : 'fuori servizio'}
+                  {r.name}: {r.sellable ? 'vendibile' : r.reason === 'booked' ? 'occupata' : r.reason === 'restricted' ? 'vincolata' : 'fuori servizio'}
                 </span>
               ))
             )}

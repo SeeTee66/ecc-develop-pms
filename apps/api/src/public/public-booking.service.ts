@@ -2,7 +2,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
-import { DomainError, cancellationTerms, isSellable } from '@resmart/domain';
+import { DomainError, cancellationTerms, evaluateStayRestrictions, isSellable } from '@resmart/domain';
 import type {
   BookingHoldDto,
   CreateHoldRequest,
@@ -16,6 +16,7 @@ import { OutboxService } from '../events/outbox.service';
 import { PaymentsService } from '../payments/payments.service';
 import { EmailsService } from '../emails/emails.service';
 import { GuestsService } from '../guests/guests.service';
+import { RestrictionsService, toDomainRestriction } from '../restrictions/restrictions.service';
 
 const HOLD_MINUTES = 24 * 60; // DEC-04 default; configurable per property later
 const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
@@ -35,7 +36,8 @@ export class PublicBookingService {
     private readonly outbox: OutboxService,
     private readonly payments: PaymentsService,
     private readonly emails: EmailsService,
-    private readonly guests: GuestsService
+    private readonly guests: GuestsService,
+    private readonly restrictions: RestrictionsService
   ) {}
 
   private async resolveTenant(slug: string): Promise<{ id: string; name: string; timezone: string; currency: string }> {
@@ -93,6 +95,19 @@ export class PublicBookingService {
             sql`${schema.bookingHolds.checkOut} > ${from}`
           )
         );
+
+      // Public-channel restrictions (FR-06-03): a channel-specific stop-sell or
+      // an advance rule excludes the room with a verifiable reason.
+      const restrictionRows = (await this.restrictions.rowsFor(db, from, to)).map(toDomainRestriction);
+      const businessDate = await this.restrictions.businessDate(tenant.id);
+      const restricted = (roomId: string): boolean =>
+        evaluateStayRestrictions(restrictionRows, {
+          roomId,
+          checkIn: from,
+          checkOut: to,
+          businessDate,
+          channel: 'booking_engine'
+        }).length > 0;
       const held = new Set(holds.map((h) => h.roomId));
 
       const out = [];
@@ -106,7 +121,9 @@ export class PublicBookingService {
               ? ('blocked' as const)
               : held.has(room.id)
                 ? ('held' as const)
-                : null;
+                : restricted(room.id)
+                  ? ("restricted" as const)
+                  : null;
 
         if (reason) {
           out.push({ roomId: room.id, name: room.name, available: false, reason, total: null, nights: [] });
@@ -137,6 +154,10 @@ export class PublicBookingService {
       if (!isSellable(room.technicalState)) throw new DomainError('room is out of service', 'ROOM_UNAVAILABLE');
 
       await this.assertFree(db, tenant.id, body.roomId, body.checkIn, body.checkOut);
+
+      // Stay restrictions for the public channel (FR-06-03): a channel-specific
+      // stop-sell must not be bypassable through the booking engine.
+      await this.assertRestrictionsFree(db, tenant.id, body.roomId, body.checkIn, body.checkOut);
 
       const quote = await loadRoomQuote(db, body.roomId, body.checkIn, body.checkOut);
       const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60 * 1000);
@@ -225,6 +246,8 @@ export class PublicBookingService {
             sql`${schema.reservations.checkOut} > ${hold.checkIn}`
           )
         );
+
+      await this.assertRestrictionsFree(db, tenant.id, hold.roomId, hold.checkIn, hold.checkOut);
       if (conflicts.length > 0) throw new DomainError('room is no longer available', 'ROOM_UNAVAILABLE');
 
       const pricedAt = new Date();
@@ -341,7 +364,30 @@ export class PublicBookingService {
     };
   }
 
-  /** Inventory guard shared by holds: reservations, blocks and other live holds. */
+  /** Public channel stay restrictions (FR-06-03) — the same rules as the front desk. */
+  private async assertRestrictionsFree(
+    db: Parameters<Parameters<TenantDb['withTenantTx']>[1]>[0],
+    tenantId: string,
+    roomId: string,
+    checkIn: string,
+    checkOut: string
+  ): Promise<void> {
+    const businessDate = await this.restrictions.businessDate(tenantId);
+    const violations = await this.restrictions.evaluate(db, {
+      roomId,
+      checkIn,
+      checkOut,
+      businessDate,
+      channel: 'booking_engine'
+    });
+    if (violations.length > 0) {
+      throw new DomainError(
+        `stay blocked by restrictions: ${violations.map((v) => v.message).join('; ')}`,
+        'STAY_RESTRICTED'
+      );
+    }
+  }
+
   private async assertFree(
     db: Parameters<Parameters<TenantDb['withTenantTx']>[1]>[0],
     tenantId: string,

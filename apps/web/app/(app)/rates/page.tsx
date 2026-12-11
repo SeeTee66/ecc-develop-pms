@@ -131,6 +131,13 @@ export default async function RatesPage({
             <p className="text-sm font-medium">
               Totale {quote.nights.length} notti: {euro(quote.total.amount)} EUR
             </p>
+            {quote.restrictions.sellable ? (
+              <p className="text-sm text-emerald-700">Nessuna restrizione attiva per questo soggiorno.</p>
+            ) : (
+              <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                Offerta non vendibile: {quote.restrictions.violations.map((v) => v.message).join('; ')}
+              </p>
+            )}
           </div>
         ) : sp.roomId ? (
           <p className="mt-4 text-sm text-red-700">Preventivo non disponibile: conflitto di piani o date non valide.</p>

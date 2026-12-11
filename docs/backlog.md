@@ -4,6 +4,10 @@ Ordine deciso dal Product Owner il 2026-12-09. L'agente esegue **il primo item n
 
 Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e build sono verdi e `docs/project-status.md` è aggiornato.
 
+## T1 — Complementi FR-06 (restrizioni di soggiorno)
+
+- [x] FR-06-03 Restrizioni per data/camera/canale — stop-sell, min/max stay, CTA/CTD, anticipo minimo/massimo; precedenza esplicita (camera+canale > camera > struttura+canale > struttura), motivo verificabile su availability interna e pubblica, preventivo e rifiuto `STAY_RESTRICTED` su front desk e booking engine; migrazione `0026_date_restrictions` con RLS, audit e UI `/restrictions`; test `restrictions.spec.ts` (7 integrazione) + 9 unit domain + E2E dedicato
+
 ## T3 — Differenziazione (in corso)
 
 - [x] T3.1 CRM ospiti (anagrafica, consensi, GDPR)

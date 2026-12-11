@@ -30,6 +30,9 @@ import type {
   CreateRatePlanRequest,
   RatePlanDto,
   RateQuoteDto,
+  DateRestrictionDto,
+  DateRestrictionCheckDto,
+  UpsertDateRestrictionRequest,
   PlanningDto,
   FolioDto,
   AddFolioMovementRequest,
@@ -505,6 +508,30 @@ export class ApiClient {
     return this.request('POST', `/integrations/deliveries/${id}/replay`, {});
   }
 
+
+  // ── Stay restrictions (FR-06-03) ───────────────────────────
+  listRestrictions(from: string, to: string, roomId?: string): Promise<ApiResponse<DateRestrictionDto[]>> {
+    const qs = new URLSearchParams({ from, to, ...(roomId ? { roomId } : {}) });
+    return this.request('GET', `/restrictions?${qs.toString()}`);
+  }
+
+  upsertRestriction(body: UpsertDateRestrictionRequest): Promise<ApiResponse<DateRestrictionDto>> {
+    return this.request('PUT', '/restrictions', body);
+  }
+
+  removeRestriction(id: string, reason: string): Promise<ApiResponse<{ id: string; removed: true }>> {
+    return this.request('DELETE', `/restrictions/${encodeURIComponent(id)}`, { reason });
+  }
+
+  checkRestrictions(
+    roomId: string,
+    checkIn: string,
+    checkOut: string,
+    channel: 'all' | 'direct' | 'booking_engine' = 'direct'
+  ): Promise<ApiResponse<DateRestrictionCheckDto>> {
+    const qs = new URLSearchParams({ roomId, checkIn, checkOut, channel });
+    return this.request('GET', `/restrictions/check?${qs.toString()}`);
+  }
   /** Cast an error response body to the standard shape for assertions. */
   static errorOf<T = ApiError>(res: ApiResponse<unknown>): T {
     return res.data as T;

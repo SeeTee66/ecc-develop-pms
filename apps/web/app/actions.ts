@@ -100,12 +100,20 @@ export async function createReservation(formData: FormData): Promise<void> {
     redirect('/reservations?error=invalid');
   }
 
-  const res = await apiFetch('/reservations', {
+  const res = await apiFetch<{ code?: string }>('/reservations', {
     method: 'POST',
     body: JSON.stringify({ roomId, checkIn, checkOut, guestName, guestEmail: guestEmail || undefined })
   });
   revalidatePath('/reservations');
-  if (res.status !== 201) redirect('/reservations?error=' + (res.status === 409 ? 'conflict' : 'invalid'));
+  if (res.status !== 201) {
+    const error =
+      res.data?.code === 'STAY_RESTRICTED'
+        ? 'restricted'
+        : res.status === 409
+          ? 'conflict'
+          : 'invalid';
+    redirect('/reservations?error=' + error);
+  }
 }
 
 export async function updateReservationState(formData: FormData): Promise<void> {
@@ -653,4 +661,51 @@ export async function replayWebhookDeliveryAction(formData: FormData): Promise<v
   });
   revalidatePath('/integrations');
   if (res.status >= 300) redirect('/integrations?error=replay');
+}
+
+// ── Stay restrictions (FR-06-03) ────────────────────────────────────────────
+
+function integerOrNull(value: FormDataEntryValue | null): number | null {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? Math.trunc(parsed) : null;
+}
+
+export async function upsertRestriction(formData: FormData): Promise<void> {
+  const stayDate = String(formData.get('stayDate') ?? '');
+  const roomId = String(formData.get('roomId') ?? '');
+  const channel = String(formData.get('channel') ?? 'all');
+  if (!stayDate) redirect('/restrictions?error=invalid');
+
+  const res = await apiFetch('/restrictions', {
+    method: 'PUT',
+    body: JSON.stringify({
+      stayDate,
+      roomId: roomId || null,
+      channel,
+      stopSell: formData.get('stopSell') === 'on',
+      minStay: integerOrNull(formData.get('minStay')),
+      maxStay: integerOrNull(formData.get('maxStay')),
+      closedToArrival: formData.get('closedToArrival') === 'on',
+      closedToDeparture: formData.get('closedToDeparture') === 'on',
+      minAdvanceDays: integerOrNull(formData.get('minAdvanceDays')),
+      maxAdvanceDays: integerOrNull(formData.get('maxAdvanceDays'))
+    })
+  });
+  revalidatePath('/restrictions');
+  if (res.status !== 200) redirect('/restrictions?error=' + (res.status === 422 ? 'invalid' : 'save'));
+}
+
+export async function removeRestriction(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!id || !reason) redirect('/restrictions?error=invalid');
+
+  const res = await apiFetch(`/restrictions/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ reason })
+  });
+  revalidatePath('/restrictions');
+  if (res.status !== 200) redirect('/restrictions?error=remove');
 }

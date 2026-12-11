@@ -15,6 +15,7 @@ import type {
 import { assertTransitionReservation, cancellationPenalty, cancellationTerms } from '@resmart/domain';
 import { loadRoomQuote } from '../pricing/quote';
 import { PaymentsService } from '../payments/payments.service';
+import { RestrictionsService } from '../restrictions/restrictions.service';
 
 /** States that hold room inventory (spec §3.2): provisional blocks the room until confirmed or released. */
 const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
@@ -74,7 +75,8 @@ export class ReservationService {
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly payments: PaymentsService,
-    private readonly guests: GuestsService
+    private readonly guests: GuestsService,
+    private readonly restrictions: RestrictionsService
   ) {}
 
   /**
@@ -138,6 +140,24 @@ export class ReservationService {
         );
       if (holds.length > 0) {
         throw new DomainError('ROOM_HELD', 'room is held by a public booking in progress');
+      }
+
+      // Stay restrictions (FR-06-03): stop-sell, min/max stay, CTA/CTD and
+      // advance rules are checked inside the same transaction that writes the
+      // booking, so a rule set concurrently cannot be bypassed by a race.
+      const businessDate = await this.restrictions.businessDate(tenantId);
+      const restrictionViolations = await this.restrictions.evaluate(db, {
+        roomId: body.roomId,
+        checkIn: body.checkIn,
+        checkOut: body.checkOut,
+        businessDate,
+        channel: 'direct'
+      });
+      if (restrictionViolations.length > 0) {
+        throw new DomainError(
+          'STAY_RESTRICTED',
+          `stay blocked by restrictions: ${restrictionViolations.map((v) => v.message).join('; ')}`
+        );
       }
 
       // Price snapshot (T1.2): the quote is computed once, in this transaction, and

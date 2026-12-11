@@ -62,6 +62,10 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'rates.deactivate': ['admin', 'duty_manager'],
   'rates.quote': ['admin', 'duty_manager', 'reception'],
 
+  // Stay restrictions (FR-06-03) — revenue decisions are a management call
+  'restrictions.read': ['admin', 'duty_manager', 'reception'],
+  'restrictions.manage': ['admin', 'duty_manager'],
+
   // Distribution (FR-08) — pushing inventory to a channel is a management action
   'channels.push': ['admin', 'duty_manager'],
   'channels.read': ['admin', 'duty_manager', 'reception'],

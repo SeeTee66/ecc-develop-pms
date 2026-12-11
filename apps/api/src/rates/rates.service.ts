@@ -7,6 +7,7 @@ import type { CreateRatePlanRequest, RatePlanDto, RateQuoteDto } from '@resmart/
 import { DomainError, assertRatePlan } from '@resmart/domain';
 import { AuditService } from '../audit/audit.service';
 import { loadRoomQuote } from '../pricing/quote';
+import { RestrictionsService } from '../restrictions/restrictions.service';
 
 export function toRatePlanDto(row: RatePlanRow): RatePlanDto {
   return {
@@ -33,7 +34,8 @@ export function toRatePlanDto(row: RatePlanRow): RatePlanDto {
 export class RatesService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
-    private readonly audit: AuditService
+    private readonly audit: AuditService,
+    private readonly restrictions: RestrictionsService
   ) {}
 
   async create(tenantId: string, actorId: string | undefined, body: CreateRatePlanRequest): Promise<RatePlanDto> {
@@ -121,8 +123,18 @@ export class RatesService {
    * Night-by-night quote for a room and a date range (spec §4.06).
    */
   async quote(tenantId: string, roomId: string, checkIn: string, checkOut: string): Promise<RateQuoteDto> {
+    const businessDate = await this.restrictions.businessDate(tenantId);
     return this.tenantDb.withTenant(tenantId, async (db) => {
       const quote = await loadRoomQuote(db, roomId, checkIn, checkOut);
+      // The quote and its restrictions come from the same snapshot, so a price
+      // is never returned as "available" while a rule forbids the stay.
+      const violations = await this.restrictions.evaluate(db, {
+        roomId,
+        checkIn,
+        checkOut,
+        businessDate,
+        channel: 'direct'
+      });
 
       return {
         roomId,
@@ -133,6 +145,10 @@ export class RatesService {
           amount: { amount: n.amountMinor, currency: quote.currency },
           planId: n.planId
         })),
+        restrictions: {
+          sellable: violations.length === 0,
+          violations: violations.map((v) => ({ code: v.code, date: v.date, message: v.message }))
+        },
         total: { amount: quote.totalMinor, currency: quote.currency }
       };
     });

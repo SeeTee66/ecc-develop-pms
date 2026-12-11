@@ -207,7 +207,7 @@ export const availabilityDto = z.object({
       roomId: uuid,
       name: z.string(),
       sellable: z.boolean(), // technical axis AND no overlapping inventory-holding reservation
-      reason: z.enum(['out_of_service', 'booked', 'blocked', 'held']).nullable() // null when sellable; FR-02-01: restrictions carry a verifiable reason
+      reason: z.enum(['out_of_service', 'booked', 'blocked', 'held', 'restricted']).nullable() // null when sellable; FR-02-01/06-03: restrictions carry a verifiable reason
     })
   )
 });
@@ -395,7 +395,7 @@ export const publicAvailabilityDto = z.object({
       roomId: uuid,
       name: z.string(),
       available: z.boolean(),
-      reason: z.enum(['booked', 'blocked', 'held', 'out_of_service']).nullable(),
+      reason: z.enum(['booked', 'blocked', 'held', 'out_of_service', 'restricted']).nullable(),
       total: moneyDto.nullable(), // quoted total for the whole stay, null when unavailable
       nights: z.array(z.object({ date: isoDate, amount: moneyDto }))
     })
@@ -795,6 +795,67 @@ export const eventDto = z.object({
 // Rates (spec §4.06, FR-06-01/02/05) — deterministic nightly pricing
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Stay restrictions (FR-06-03, FR-06-05) — stop-sell, min/max stay, CTA/CTD,
+// advance booking, channel scope. One row per stay date + room scope
+// (null = property) + channel; the most specific applicable row wins whole.
+// ---------------------------------------------------------------------------
+export const restrictionChannelSchema = z.enum(['all', 'direct', 'booking_engine']);
+
+export const restrictionCodeSchema = z.enum([
+  'STOP_SELL',
+  'CLOSED_TO_ARRIVAL',
+  'CLOSED_TO_DEPARTURE',
+  'MIN_STAY',
+  'MAX_STAY',
+  'MIN_ADVANCE',
+  'MAX_ADVANCE'
+]);
+
+export const restrictionViolationDto = z.object({
+  code: restrictionCodeSchema,
+  date: isoDate,
+  message: z.string()
+});
+
+export const dateRestrictionDto = z.object({
+  id: uuid,
+  stayDate: isoDate,
+  roomId: uuid.nullable(), // null = whole property
+  channel: restrictionChannelSchema,
+  stopSell: z.boolean(),
+  minStay: z.number().int().nullable(),
+  maxStay: z.number().int().nullable(),
+  closedToArrival: z.boolean(),
+  closedToDeparture: z.boolean(),
+  minAdvanceDays: z.number().int().nullable(),
+  maxAdvanceDays: z.number().int().nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime
+});
+
+export const upsertDateRestrictionRequest = z.object({
+  stayDate: isoDate,
+  roomId: uuid.nullable().optional(),
+  channel: restrictionChannelSchema.optional(),
+  stopSell: z.boolean().optional(),
+  minStay: z.number().int().nullable().optional(),
+  maxStay: z.number().int().nullable().optional(),
+  closedToArrival: z.boolean().optional(),
+  closedToDeparture: z.boolean().optional(),
+  minAdvanceDays: z.number().int().nullable().optional(),
+  maxAdvanceDays: z.number().int().nullable().optional()
+});
+
+export const dateRestrictionCheckDto = z.object({
+  roomId: uuid,
+  checkIn: isoDate,
+  checkOut: isoDate,
+  channel: restrictionChannelSchema,
+  sellable: z.boolean(),
+  violations: z.array(restrictionViolationDto)
+});
+// ---------------------------------------------------------------------------
 export const ratePlanDto = z.object({
   id: uuid,
   roomId: uuid.nullable(), // null = whole property
@@ -838,6 +899,10 @@ export const rateQuoteDto = z.object({
   checkIn: isoDate,
   checkOut: isoDate,
   nights: z.array(rateQuoteNightDto),
+  restrictions: z.object({
+    sellable: z.boolean(),
+    violations: z.array(restrictionViolationDto)
+  }),
   total: moneyDto
 });
 
@@ -1331,3 +1396,10 @@ export type UpdateWebhookEndpointRequest = z.input<typeof updateWebhookEndpointR
 export type WebhookSecretDto = z.infer<typeof webhookSecretDto>;
 export type WebhookDeliveryDto = z.infer<typeof webhookDeliveryDto>;
 export type WebhookDispatchResultDto = z.infer<typeof webhookDispatchResultDto>;
+
+export type RestrictionChannel = z.infer<typeof restrictionChannelSchema>;
+export type RestrictionCode = z.infer<typeof restrictionCodeSchema>;
+export type RestrictionViolationDto = z.infer<typeof restrictionViolationDto>;
+export type DateRestrictionDto = z.infer<typeof dateRestrictionDto>;
+export type UpsertDateRestrictionRequest = z.input<typeof upsertDateRestrictionRequest>;
+export type DateRestrictionCheckDto = z.infer<typeof dateRestrictionCheckDto>;

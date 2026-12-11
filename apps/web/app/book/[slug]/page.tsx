@@ -108,7 +108,7 @@ export default async function PublicBookingPage({
                     <span className="font-semibold">{euro(room.total.amount)} {room.total.currency}</span>
                   ) : (
                     <span className="text-stone-500">
-                      {room.reason === 'booked' ? 'occupata' : room.reason === 'held' ? 'in prenotazione' : 'non disponibile'}
+                      {room.reason === 'booked' ? 'occupata' : room.reason === 'held' ? 'in prenotazione' : room.reason === 'restricted' ? 'non vendibile per restrizioni' : 'non disponibile'}
                     </span>
                   )}
                 </p>

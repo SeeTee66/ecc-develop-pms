@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { createReservation, updateReservationState } from '@/app/actions';
 import { apiFetch } from '@/lib/api';
 import type { AvailabilityDto, ReservationDto, RoomDto } from '@resmart/contracts';
@@ -147,7 +148,7 @@ export default async function ReservationsPage({
             ) : (
               list.map((reservation) => (
                 <tr key={reservation.id} className="border-b border-stone-100 last:border-0">
-                  <td className="px-4 py-3 font-medium">{reservation.guestName}</td>
+                  <td className="px-4 py-3 font-medium"><Link href={"/reservations/" + reservation.id} className="underline">{reservation.guestName}</Link></td>
                   <td className="px-4 py-3">{reservation.roomName}</td>
                   <td className="px-4 py-3">
                     {reservation.checkIn} → {reservation.checkOut}

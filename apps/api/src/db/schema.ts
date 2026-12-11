@@ -707,6 +707,7 @@ export type AiSuggestionRow = typeof aiSuggestions.$inferSelect;
 export type UpsellOfferRow = typeof upsellOffers.$inferSelect;
 export type UpsellSaleRow = typeof upsellSales.$inferSelect;
 export type GroupBlockRow = typeof groupBlocks.$inferSelect;
+export type PricingSuggestionRow = typeof pricingSuggestions.$inferSelect;
 
 // ---------------------------------------------------------------------------
 // Group blocks / allotment (T3.7, FR-10-04) — a contract that holds inventory
@@ -742,8 +743,47 @@ export const groupBlocks = pgTable(
   (t) => [index("group_blocks_tenant_idx").on(t.tenantId, t.checkIn), index("group_blocks_status_idx").on(t.tenantId, t.status)]
 );
 
+// ---------------------------------------------------------------------------
+// Assisted RMS (T3.8, FR-07-01/03/04) — read-only price recommendations
+// ---------------------------------------------------------------------------
+// A suggestion is a stored, explainable recommendation. Nothing applies it:
+// there is no endpoint that writes a rate from a suggestion (DEC-07b/DEC-08).
+
+export const pricingSuggestions = pgTable(
+  "pricing_suggestions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    stayDate: date("stay_date", { mode: "string" }).notNull(),
+    currentRateMinor: integer("current_rate_minor").notNull(),
+    suggestedRateMinor: integer("suggested_rate_minor").notNull(),
+    floorMinor: integer("floor_minor").notNull(),
+    ceilingMinor: integer("ceiling_minor").notNull(),
+    currency: text("currency").notNull(),
+    occupancy: integer("occupancy_pct").notNull(),
+    pickupNights: integer("pickup_nights").notNull(),
+    rationale: text("rationale").notNull(),
+    status: text("status").notNull().$type<"open" | "dismissed">(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    dismissedBy: uuid("dismissed_by").references(() => users.id, { onDelete: "set null" })
+  },
+  (t) => [
+    uniqueIndex("pricing_suggestions_open_uniq")
+      .on(t.tenantId, t.roomId, t.stayDate)
+      .where(sql`status = $$open$$`),
+    index("pricing_suggestions_window_idx").on(t.tenantId, t.stayDate)
+  ]
+);
+
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

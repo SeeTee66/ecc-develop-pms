@@ -13,7 +13,7 @@ Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e 
 - [x] T3.5 AI in sola lettura (riassunti/bozze, fallback, audit)
 - [x] T3.6 Upselling su folio (catalogo offerte, vendita → addebito in cassa, audit)
 - [x] T3.7 Sales e gruppi (blocchi camere multipli, allotment, contratto gruppo)
-- [ ] T3.8 RMS assistito (suggerimenti prezzo in sola raccomandazione, nessuna applicazione)
+- [x] T3.8 RMS assistito (suggerimenti prezzo in sola raccomandazione, nessuna applicazione)
 - [ ] T3.9 Report operativi (performance housekeeping, forecast, segmenti)
 
 ## T4 — Intelligenza avanzata (ordine DEC-16)

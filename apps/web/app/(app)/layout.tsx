@@ -13,6 +13,7 @@ const NAV = [
   { href: '/stays', label: 'Soggiorni' },
   { href: '/guests', label: 'Ospiti' },
   { href: '/groups', label: 'Gruppi' },
+  { href: '/revenue', label: 'Revenue' },
   { href: '/messages', label: 'Messaggi' },
   { href: '/housekeeping', label: 'Housekeeping' },
   { href: '/cashiering', label: 'Cassa' },

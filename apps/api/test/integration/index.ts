@@ -42,6 +42,7 @@ import type {
   CreateGroupBlockRequest,
   GroupPickupRequest,
   GroupPickupResultDto,
+  RevenueSuggestionDto,
   CreateRoomBlockRequest
 } from '@resmart/contracts';
 
@@ -214,6 +215,19 @@ export class ApiClient {
     const qs = new URLSearchParams({ from, to });
     if (roomId) qs.set('roomId', roomId);
     return this.request('GET', `/availability?${qs.toString()}`);
+  }
+
+  // ── Assisted RMS (T3.8, FR-07) ──────────────────────────────
+  generateRevenueSuggestions(from: string, to: string): Promise<ApiResponse<RevenueSuggestionDto[]>> {
+    return this.request("POST", "/revenue/suggestions", { from, to });
+  }
+
+  listRevenueSuggestions(from: string, to: string, status = "open"): Promise<ApiResponse<RevenueSuggestionDto[]>> {
+    return this.request("GET", `/revenue/suggestions?from=${from}&to=${to}&status=${status}`);
+  }
+
+  dismissRevenueSuggestion(id: string): Promise<ApiResponse<RevenueSuggestionDto>> {
+    return this.request("PATCH", `/revenue/suggestions/${id}/dismiss`, {});
   }
 
   // ── Group blocks / allotment (T3.7, FR-10-04) ───────────────

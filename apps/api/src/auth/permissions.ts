@@ -81,6 +81,10 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   "groups.manage": ["admin", "duty_manager"],
   "groups.pickup": ["admin", "duty_manager", "reception"],
 
+  // Assisted RMS (T3.8, FR-07) — recommendations are read-only, never applied
+  "revenue.read": ["admin", "duty_manager", "accounting"],
+  "revenue.dismiss": ["admin", "duty_manager"],
+
   // Read-only AI (T3.5, DEC-07b/DEC-08)
   'ai.read': ['admin', 'duty_manager', 'reception'],
   'ai.use': ['admin', 'duty_manager', 'reception'],

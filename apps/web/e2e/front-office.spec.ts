@@ -510,3 +510,42 @@ test("groups: contract holds rooms, a pickup becomes a reservation and the resid
   await expect(released.getByTestId("group-room-nights")).toHaveText("0");
   await expect(released.getByTestId("group-pickup-nights")).toHaveText("2");
 });
+
+test("revenue: suggestions follow occupancy and are never applied automatically", async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel("Nome").fill("Camera Revenue");
+  await page.getByLabel("Tariffa base (EUR/notte)").fill("100");
+  await page.getByRole("button", { name: "Aggiungi camera" }).click();
+  await expect(page.getByRole("row", { name: /Camera Revenue/ })).toBeVisible();
+
+  const from = isoDate(80);
+  const to = isoDate(82);
+  await page.goto(`/book/${tenant.slug}?from=${from}&to=${isoDate(81)}`);
+  const card = page.locator("article").filter({ hasText: "Camera Revenue" });
+  await card.getByLabel("Nome").fill("Ospite Revenue");
+  await card.getByLabel("Email").fill("revenue.guest@example.com");
+  await card.getByRole("button", { name: "Prenota" }).click();
+  await expect(page.getByRole("status")).toContainText("Prenotazione registrata");
+
+  await page.goto("/revenue");
+  const generate = page.locator("form").filter({ has: page.getByRole("button", { name: "Genera suggerimenti" }) });
+  await generate.locator("input[name=from]").fill(from);
+  await generate.locator("input[name=to]").fill(to);
+  await generate.getByRole("button", { name: "Genera suggerimenti" }).click();
+
+  const rows = page.getByTestId("revenue-row");
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("revenue-delta").filter({ hasText: "+15%" })).toHaveCount(1);
+  await expect(page.getByTestId("revenue-delta").filter({ hasText: "-15%" })).toHaveCount(1);
+  await expect(rows.first()).toContainText("nessuna applicazione automatica");
+
+  // Dismissing removes it from the open list; nothing changes on the room price.
+  await rows.first().getByRole("button", { name: "Ignora" }).click();
+  await expect(page.getByTestId("revenue-row")).toHaveCount(1);
+
+  // The base rate is untouched: the suggestion was advice only.
+  await page.goto("/rooms");
+  await expect(page.getByRole("row", { name: /Camera Revenue/ })).toContainText("100.00 EUR");
+});

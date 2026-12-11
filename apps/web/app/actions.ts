@@ -476,3 +476,31 @@ export async function releaseGroupBlock(formData: FormData): Promise<void> {
   revalidatePath("/groups");
   if (res.status > 299) redirect("/groups?error=conflict");
 }
+
+/** Assisted RMS (T3.8): generate read-only price recommendations for a window. */
+export async function generateRevenueSuggestions(formData: FormData): Promise<void> {
+  const from = String(formData.get("from") ?? "").trim();
+  const to = String(formData.get("to") ?? "").trim();
+  if (!from || !to || to <= from) redirect("/revenue?error=invalid");
+
+  const res = await apiFetch("/revenue/suggestions", {
+    method: "POST",
+    body: JSON.stringify({ from, to })
+  });
+  revalidatePath("/revenue");
+  if (res.status > 299) redirect("/revenue?error=invalid");
+  redirect(`/revenue?from=${from}&to=${to}`);
+}
+
+/** Dismiss a suggestion. There is no apply action: rates are never written from here. */
+export async function dismissRevenueSuggestion(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  const from = String(formData.get("from") ?? "").trim();
+  const to = String(formData.get("to") ?? "").trim();
+  if (!id) redirect("/revenue?error=invalid");
+
+  const res = await apiFetch(`/revenue/suggestions/${encodeURIComponent(id)}/dismiss`, { method: "PATCH", body: "{}" });
+  revalidatePath("/revenue");
+  if (res.status > 299) redirect("/revenue?error=invalid");
+  redirect(from && to ? `/revenue?from=${from}&to=${to}` : "/revenue");
+}

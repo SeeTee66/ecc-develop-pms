@@ -918,6 +918,30 @@ export const groupPickupResultDto = z.object({
 export const releaseGroupBlockRequest = z.object({ reason: z.string().min(1).max(500) });
 
 // ---------------------------------------------------------------------------
+// Assisted RMS (T3.8, FR-07-01/03/04) — recommendations only, never applied
+// ---------------------------------------------------------------------------
+export const generateRevenueSuggestionsRequest = z
+  .object({ from: isoDate, to: isoDate })
+  .refine((r) => r.to > r.from, { message: "to must be after from" });
+
+export const revenueSuggestionDto = z.object({
+  id: uuid,
+  roomId: uuid,
+  roomName: z.string(),
+  date: isoDate,
+  currentRate: moneyDto,
+  suggestedRate: moneyDto,
+  deltaPct: z.number().int(), // signed: +10 = proposed 10% above the current rate
+  floor: moneyDto,
+  ceiling: moneyDto,
+  occupancy: z.number().min(0).max(1),
+  pickupNights: z.number().int(),
+  rationale: z.string(), // why, in plain language, with the inputs used
+  status: z.enum(["open", "dismissed"]),
+  createdAt: isoDateTime
+});
+
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Inferred types (imported by the API and, later, the frontend)
@@ -1021,3 +1045,6 @@ export type GroupPickupRequest = z.input<typeof groupPickupRequest>;
 export type GroupRoomingListRequest = z.input<typeof groupRoomingListRequest>;
 export type GroupPickupResultDto = z.infer<typeof groupPickupResultDto>;
 export type ReleaseGroupBlockRequest = z.input<typeof releaseGroupBlockRequest>;
+
+export type GenerateRevenueSuggestionsRequest = z.input<typeof generateRevenueSuggestionsRequest>;
+export type RevenueSuggestionDto = z.infer<typeof revenueSuggestionDto>;

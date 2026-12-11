@@ -21,6 +21,7 @@ Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e 
 - [x] T3.7 Sales e gruppi (blocchi camere multipli, allotment, contratto gruppo)
 - [x] T3.8 RMS assistito (suggerimenti prezzo in sola raccomandazione, nessuna applicazione)
 - [x] T3.9 Report operativi (performance housekeeping, forecast, segmenti)
+- [x] T3.10 UI upselling da reception (FR-15-03/FR-15-04) — pagina `/upsells` con catalogo (prezzo, stato), creazione e ritiro offerta, vendita solo a soggiorni in casa con cassa aperta; addebito unico sul folio (`source: upsell`) e seconda vendita rifiutata con motivo; voce di navigazione. E2E `upsells.spec.ts` (1) sul flusso reale: 25,00 EUR su cassa a 100,00 → 125,00 EUR. Restano fuori booking engine/portale e registro email (solo API).
 
 ## T4 — Intelligenza avanzata (ordine DEC-16)
 

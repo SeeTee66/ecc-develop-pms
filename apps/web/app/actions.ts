@@ -804,3 +804,55 @@ export async function deactivateRateAdjustment(formData: FormData): Promise<void
   revalidatePath('/rates');
   if (res.status > 299) redirect('/rates?error=invalid');
 }
+
+/**
+ * Upselling from the reception desk (T3.6, FR-15-03/04): offers are catalogued
+ * with an explicit price, an offer can be retired, and selling it posts one
+ * charge on the in-house stay's open folio. The API enforces the invariants;
+ * the UI only surfaces the resulting code.
+ */
+export async function createUpsellOffer(formData: FormData): Promise<void> {
+  const name = String(formData.get('name') ?? '').trim();
+  const description = String(formData.get('description') ?? '').trim();
+  const price = Number(formData.get('price') ?? '0');
+  if (!name || !Number.isFinite(price) || price <= 0) redirect('/upsells?error=invalid');
+
+  const res = await apiFetch<{ code?: string }>('/upsells', {
+    method: 'POST',
+    body: JSON.stringify({
+      name,
+      price: { amount: Math.round(price * 100), currency: 'EUR' },
+      ...(description ? { description } : {})
+    })
+  });
+  revalidatePath('/upsells');
+  if (res.status > 299) redirect(`/upsells?error=${res.data?.code === 'OFFER_EXISTS' ? 'exists' : 'invalid'}`);
+}
+
+export async function deactivateUpsellOffer(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  if (!id) redirect('/upsells?error=invalid');
+
+  const res = await apiFetch(`/upsells/${encodeURIComponent(id)}/deactivate`, { method: 'PATCH' });
+  revalidatePath('/upsells');
+  if (res.status > 299) redirect('/upsells?error=invalid');
+}
+
+export async function sellUpsell(formData: FormData): Promise<void> {
+  const stayId = String(formData.get('stayId') ?? '');
+  const offerId = String(formData.get('offerId') ?? '');
+  if (!stayId || !offerId) redirect('/upsells?error=invalid');
+
+  const res = await apiFetch<{ code?: string }>('/upsells/sell', {
+    method: 'POST',
+    body: JSON.stringify({ stayId, offerId })
+  });
+  revalidatePath('/upsells');
+  revalidatePath('/cashiering');
+  if (res.status > 299) {
+    const code = res.data?.code;
+    const mapped = code === 'OFFER_ALREADY_SOLD' ? 'sold' : code === 'FOLIO_REQUIRED' || code === 'FOLIO_CLOSED' ? 'folio' : 'invalid';
+    redirect(`/upsells?error=${mapped}`);
+  }
+  redirect('/upsells?sold=1');
+}

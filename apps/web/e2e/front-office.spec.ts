@@ -549,3 +549,43 @@ test("revenue: suggestions follow occupancy and are never applied automatically"
   await page.goto("/rooms");
   await expect(page.getByRole("row", { name: /Camera Revenue/ })).toContainText("100.00 EUR");
 });
+
+test("operations: housekeeping performance, forecast and segments in one report", async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel("Nome").fill("Camera Report");
+  await page.getByLabel("Tariffa base (EUR/notte)").fill("100");
+  await page.getByRole("button", { name: "Aggiungi camera" }).click();
+  await expect(page.getByRole("row", { name: /Camera Report/ })).toBeVisible();
+
+  const today = isoDate(0);
+  const to = isoDate(3);
+  await page.goto(`/reservations?from=${today}&to=${to}`);
+  await page.locator("select[name=roomId]").selectOption({ label: "Camera Report" });
+  await page.locator("input[name=checkIn]").fill(isoDate(1));
+  await page.locator("input[name=checkOut]").fill(isoDate(3));
+  await page.getByLabel("Ospite", { exact: true }).fill("Ospite Report");
+  await page.getByRole("button", { name: "Prenota" }).click();
+  const reservationRow = page.getByRole("row", { name: /Ospite Report/ });
+  await expect(reservationRow).toBeVisible();
+  await reservationRow.getByRole("button", { name: "Conferma" }).click();
+  await expect(page.getByRole("row", { name: /Ospite Report/ })).toContainText("Confermata");
+
+  await page.goto("/housekeeping");
+  const taskForm = page.locator("form").filter({ has: page.locator("select[name=type]") });
+  await taskForm.getByLabel("Camera").selectOption({ label: "Camera Report" });
+  await taskForm.getByLabel("Titolo").fill("Ispezione report");
+  await page.getByRole("button", { name: "Crea" }).click();
+  const taskRow = page.getByRole("row", { name: /Ispezione report/ });
+  await expect(taskRow).toBeVisible();
+  await taskRow.getByRole("button", { name: "Completa" }).click();
+  await expect(page.getByRole("row", { name: /Ispezione report/ })).toContainText("Completato");
+
+  await page.goto(`/operations?from=${today}&to=${to}`);
+  await expect(page.getByTestId("operations-hk-done")).toHaveText("1");
+  await expect(page.getByTestId("operations-forecast-booked")).toHaveText("2");
+  const direct = page.getByTestId("operations-segment-direct");
+  await expect(direct).toContainText("Diretta");
+  await expect(direct).toContainText("200.00 EUR");
+});

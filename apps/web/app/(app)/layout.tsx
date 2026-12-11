@@ -14,6 +14,7 @@ const NAV = [
   { href: '/guests', label: 'Ospiti' },
   { href: '/groups', label: 'Gruppi' },
   { href: '/revenue', label: 'Revenue' },
+  { href: '/operations', label: 'Report' },
   { href: '/messages', label: 'Messaggi' },
   { href: '/housekeeping', label: 'Housekeeping' },
   { href: '/cashiering', label: 'Cassa' },

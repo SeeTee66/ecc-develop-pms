@@ -1048,3 +1048,47 @@ export type ReleaseGroupBlockRequest = z.input<typeof releaseGroupBlockRequest>;
 
 export type GenerateRevenueSuggestionsRequest = z.input<typeof generateRevenueSuggestionsRequest>;
 export type RevenueSuggestionDto = z.infer<typeof revenueSuggestionDto>;
+
+// ---------------------------------------------------------------------------
+// Operational reports (T3.9, FR-17/22) — housekeeping, forecast, segments
+// ---------------------------------------------------------------------------
+export const operationsReportDto = z.object({
+  from: isoDate,
+  to: isoDate,
+  housekeeping: z.object({
+    total: z.number().int(),
+    pending: z.number().int(),
+    inProgress: z.number().int(),
+    done: z.number().int(),
+    avgCompletionHours: z.number().nullable(), // null when nothing was completed in the window
+    byAssignee: z.array(z.object({ userId: uuid.nullable(), name: z.string(), done: z.number().int() }))
+  }),
+  forecast: z.object({
+    horizonDays: z.number().int(),
+    bookedNights: z.number().int(),
+    projectedNightsLow: z.number().int(),
+    projectedNightsHigh: z.number().int(),
+    availableNights: z.number().int(),
+    method: z.string(), // how the estimate was derived; on-the-books vs estimated are separate
+    generatedAt: isoDateTime,
+    byDay: z.array(
+      z.object({
+        date: isoDate,
+        bookedNights: z.number().int(),
+        lowNights: z.number().int(),
+        highNights: z.number().int(),
+        availableNights: z.number().int()
+      })
+    )
+  }),
+  segments: z.array(
+    z.object({
+      segment: z.enum(["direct", "booking_engine", "group"]),
+      reservations: z.number().int(),
+      roomNights: z.number().int(),
+      revenue: moneyDto
+    })
+  )
+});
+
+export type OperationsReportDto = z.infer<typeof operationsReportDto>;

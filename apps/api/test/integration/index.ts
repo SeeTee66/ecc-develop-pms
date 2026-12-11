@@ -43,6 +43,7 @@ import type {
   GroupPickupRequest,
   GroupPickupResultDto,
   RevenueSuggestionDto,
+  OperationsReportDto,
   CreateRoomBlockRequest
 } from '@resmart/contracts';
 
@@ -229,6 +230,11 @@ export class ApiClient {
   dismissRevenueSuggestion(id: string): Promise<ApiResponse<RevenueSuggestionDto>> {
     return this.request("PATCH", `/revenue/suggestions/${id}/dismiss`, {});
   }
+  // ── Operational reports (T3.9, FR-17/22) ────────────────────
+  getOperationsReport(from: string, to: string): Promise<ApiResponse<OperationsReportDto>> {
+    return this.request("GET", `/operations/reports?from=${from}&to=${to}`);
+  }
+
 
   // ── Group blocks / allotment (T3.7, FR-10-04) ───────────────
   listGroups(): Promise<ApiResponse<GroupBlockDto[]>> {

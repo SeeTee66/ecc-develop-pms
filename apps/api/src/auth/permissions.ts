@@ -85,6 +85,9 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   "revenue.read": ["admin", "duty_manager", "accounting"],
   "revenue.dismiss": ["admin", "duty_manager"],
 
+  // Operational reports (T3.9, FR-17/22)
+  "reports.operations": ["admin", "duty_manager", "accounting", "reception"],
+
   // Read-only AI (T3.5, DEC-07b/DEC-08)
   'ai.read': ['admin', 'duty_manager', 'reception'],
   'ai.use': ['admin', 'duty_manager', 'reception'],

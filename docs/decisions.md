@@ -58,3 +58,5 @@ Stati:
 | DEC-12 | Strategia migrazione e continuità | T2/T3 | E2E-15: import da PMS legacy senza downtime operativo |
 | DEC-14 | KPI e baseline di valore | T3 | Analytics |
 | DEC-15 | Policy provider offline | T2/T4 | Degradazione esplicita, mai silenzio |
+
+**Richieste di decisione aperte:** T4.3 multi-proprietà → `docs/decision-request-T4.3.md` (proposte DEC-19…DEC-22). Non sono decisioni approvate: nessuna implementazione prima della risposta del Product Owner.

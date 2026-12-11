@@ -58,6 +58,7 @@ ecc-develop-pms/
 │   ├── decisions.md                # registro DEC/ARCH con stati
 │   ├── runbook-backup-restore.md    # X.1: backup, restore, DR, drill
 │   ├── security-review.md           # X.2: threat model, OWASP, remediation, rischi
+│   ├── nfr-calibration.md           # X.3: carico misurato, RTO, RPO, limiti
 │   └── repo-structure.md           # questo documento
 └── .github/workflows/ci.yml        # typecheck → lint → unit → integration (docker postgres) → build
 ```

@@ -2,7 +2,7 @@
 
 **Verifica:** 11 dicembre 2026, 14:45 UTC — typecheck, lint, unit domain 9 file/80 test + unit API 1/1, integrazione API 36 file/176 test, E2E 20 test (stack reale), build api+web
 **Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, working tree pulito; `origin` configurato ma **nessun push eseguito** (credenziali assenti). Il conteggio commit e l'hash HEAD si leggono da `git log`, non da questo documento.
-**Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`
+**Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`; calibrazione NFR in `docs/nfr-calibration.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
 > Lo stato del codice si riferisce solo al checkout canonico. Il vecchio checkout sotto `/opt/data/profiles/ecc-develop/cache/scratch/ecc-develop-pms` (HEAD `157e45d`) è divergente e non è una fonte valida per il codice corrente.
@@ -16,7 +16,7 @@
 | **T2 — Base commercializzabile** | In corso — **T2.1 booking engine**, **T2.3 caparra 30% + webhook**, **T2.4 policy cancellazione flex7**, **T2.2 ARI push (sandbox)**, **T2.5 export commercialista**, **T2.6 KPI/analytics**, **T2.7 email transazionali (sandbox)** consegnati. T2 è **completa** sul perimetro implementabile senza credenziali live. Provider decisi il 9/12: Stripe sandbox, SiteMinder, Resend; fiscalità senza provider (export per commercialista). Restano analytics/onboarding e le integrazioni live (SiteMinder/Stripe non eseguite) |
 | **T3 — Differenziazione** | In corso — **T3.1 CRM ospiti**, **T3.2 pace/pickup**, **T3.3 portale ospite**, **T3.4 inbox ospiti**, **T3.5 AI in sola lettura**, **T3.6 upselling**, **T3.7 sales e gruppi**, **T3.8 revenue assistito**, **T3.9 report operativi** consegnati. T3 è completa sul perimetro implementabile senza dati/provider esterni |
 | **T4 — Automazione e AI avanzata** | In corso — **T4.1 automation engine deterministico** consegnato (regole su eventi, azioni solo task, ledger idempotente, simulazione, kill switch). **T4.2 API pubblica + webhook firmati** consegnata (API `/v1` con chiavi a scope, paginazione e idempotenza; webhook HMAC con retry, log, replay e segreti ruotabili). Resta T4.3 multi-proprietà |
-| **X — Trasversali pre go-live** | In corso — **X.1 backup/restore + procedura DR** consegnato (backup logico firmato e cifrabile, timer systemd 6h con retention, restore provato con RLS, sequence, FK e journal delle migrazioni; runbook in `docs/runbook-backup-restore.md`). **X.2 security review** consegnata (`docs/security-review.md`): guard SSRF webhook, rate limit login, anti formula-injection CSV, security headers API/web, audit dipendenze 25→7 con drizzle 0.45.4. Restano X.3 calibrazione NFR, X.4 migrazione legacy, X.5 documentazione utente |
+| **X — Trasversali pre go-live** | In corso — **X.1 backup/restore + procedura DR** consegnato (backup logico firmato e cifrabile, timer systemd 6h con retention, restore provato con RLS, sequence, FK e journal delle migrazioni; runbook in `docs/runbook-backup-restore.md`). **X.2 security review** consegnata (`docs/security-review.md`): guard SSRF webhook, rate limit login, anti formula-injection CSV, security headers API/web, audit dipendenze 25→7 con drizzle 0.45.4. **X.3 calibrazione NFR** consegnata (`docs/nfr-calibration.md`, evidenze in `docs/evidence/`): p95 48–50 ms su 10 worker con 0 errori, restore di 508k righe in 7,5 s. Restano X.4 migrazione legacy (serve un campione/formato legacy) e X.5 documentazione utente; RPO resta una decisione PO (DEC-09) |
 
 ## Implementazione osservata nel checkout canonico
 
@@ -65,6 +65,13 @@
 - `apps/web/next.config.ts` — header di sicurezza e `poweredByHeader: false` per la UI.
 - `apps/api/src/reports/reports.service.ts` — neutralizzazione delle formule nei CSV esportati.
 - `docs/security-review.md` — threat model, OWASP, remediation, audit dipendenze, rischi residui.
+### Prestazioni e calibrazione (X.3)
+- `apps/api/scripts/bench-seed.mjs` — dataset sintetico via SQL (camere, prenotazioni, soggiorni, folios, movimenti) per misure riproducibili.
+- `apps/api/scripts/load-test.mjs` — sonda di carico autenticata con percentili p50/p95/p99, error rate e req/s per endpoint; non dichiara SLO.
+- `apps/api/scripts/pg-create-db.mjs` — database vuoto per drill di restore (rifiuta un nome esistente).
+- `docs/nfr-calibration.md` + `docs/evidence/nfr-benchmark-2026-12-11/` — misure reali e JSON grezzi (26k e 508k righe).
+
+- **X.3 carico e RTO: MISURATO (ambiente locale, non produzione)** — dataset A 26.102 righe e B 508.204 righe (600 camere, 1.200 prenotazioni, 504.000 movimenti). 10 worker per 20 s su `/rooms`, `/reservations`, `/availability`, `/planning`, `/analytics/kpis`: 8.491 richieste (A) e 8.275 (B), **0 errori**, p95 aggregato 48,6 / 50,3 ms, ~413–424 req/s aggregati. Backup B 10,9 s (185 MB), restore completo su DB vuoto 7,5 s con 36 tabelle e conteggi verificati. **Limiti**: stesso host, PostgreSQL embedded, nessun TLS/proxy, nessun carico in scrittura, nessuna prova su `/v1`; RPO resta 6 h contro il target proposto di 15 min (decisione PO in `docs/nfr-calibration.md` §4).
 ### Strumenti operativi (X.1)
 
 - `apps/api/scripts/pg-backup-lib.mjs` — primitive condivise: discovery tabelle/colonne/PK, ordine di dipendenza FK, impronta schema, manifest e SHA-256, cifratura AES-256-GCM (scrypt), retention.
@@ -218,13 +225,14 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 
 ## Prossimi passi verificabili
 
-1. **X.3 — Test di carico e calibrazione NFR** (prossimo item del backlog): misurare p95/RPO/RTO su dataset e concorrenza dichiarati, decidere con il Product Owner la strategia RPO (PITR/WAL o backup ogni 15 min) e la copia off-site cifrata dei backup. Oggi i target NFR-05/06/08 restano proposte, non SLO.
-2. **T4.3 Multi-proprietà / catene — BLOCCATO da una decisione del Product Owner.** Oggi `tenant` coincide con la proprietà (ARCH-01). Opzioni: (a) organizzazione sopra i tenant con membership; (b) tabella `property_grants` platform-level con approvazione del tenant destinatario; (c) rimandare T4.3 e completare X.3–X.5. Nessuna opzione può essere scelta dall'agente: modifica un invariante di sicurezza approvato.
-3. **X.4/X.5**: migrazione PMS legacy senza downtime (E2E-15) e documentazione utente/runbook operativo (esistono già i runbook backup/DR e security review).
-4. **Security follow-up** (da `docs/security-review.md` §5): upgrade major zod 4 / Nest 11 / vitest 4 con suite verde, MFA per ruoli privilegiati, revoca JWT, rate limit su `/v1` e bootstrap, CSP sulla web app, secret manager.
-5. **Sblocchi esterni**: credenziale GitHub per push e CI (DEC-18, oggi bloccato), chiavi Stripe/SiteMinder/Resend per le prove live.
-6. **T4.2 limiti operativi**: scheduler per il drain dei webhook (oggi invocato da UI/endpoint).
-7. **Complementi FR-06**: restrizioni CTA/CTD e stop-sell (FR-06-03), supplementi e promozioni (FR-06-04), modifica batch in calendario (FR-06-06).
-8. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.
+1. **X.4 — Migrazione PMS legacy (E2E-15) senza downtime — BLOCCATO da un dato esterno.** Serve un campione di export del PMS legacy (formato, campi, volumi), la mappa dei codici (camere, tariffe, stati) e la policy di cutover del Product Owner. Senza il formato reale non si può scrivere un import verificabile: qualsiasi parser sarebbe inventato. Sblocco: il Product Owner fornisce l'export e nomina il referente del vecchio gestionale.
+2. **X.5 — Documentazione utente e runbook operativo**: manuale per ruolo (reception, housekeeping, cassa) e runbook di esercizio. Eseguibile dall'agente; i runbook tecnici di backup/DR e security esistono già.
+3. **T4.3 Multi-proprietà / catene — BLOCCATO da una decisione del Product Owner.** Oggi `tenant` coincide con la proprietà (ARCH-01). Opzioni: (a) organizzazione sopra i tenant con membership; (b) tabella `property_grants` platform-level con approvazione del tenant destinatario; (c) rimandare T4.3. Nessuna opzione può essere scelta dall'agente.
+4. **NFR/RPO (DEC-09)**: approvare il profilo di carico e scegliere tra PITR, backup ogni 15 min o RPO 6 h dichiarato; poi copia off-site cifrata e misure su staging (vedi `docs/nfr-calibration.md` §4).
+5. **Security follow-up** (`docs/security-review.md` §5): major zod/Nest/vitest, MFA, revoca JWT, rate limit `/v1` e bootstrap, CSP, secret manager.
+6. **Sblocchi esterni**: credenziale GitHub per push e CI (DEC-18, oggi bloccato), chiavi Stripe/SiteMinder/Resend per le prove live.
+7. **T4.2 limiti operativi**: scheduler per il drain dei webhook e rate limit per chiave API.
+8. **Complementi FR-06**: restrizioni CTA/CTD e stop-sell (FR-06-03), supplementi e promozioni (FR-06-04), modifica batch in calendario (FR-06-06).
+9. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.
 
 Aggiornare questo documento solo dopo aver verificato il checkout canonico e aver eseguito i controlli citati. Usare **PASS / FAIL / NON ESEGUITO** senza estendere il risultato oltre la copertura effettiva.

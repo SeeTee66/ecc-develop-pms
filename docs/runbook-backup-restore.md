@@ -88,7 +88,9 @@ un job che raggiunge `db:5432`; montare `/var/backups/resmart` su un volume **se
    `node apps/api/scripts/pg-restore.mjs --dir <backup> --verify-only` (con
    `BACKUP_ENCRYPTION_KEY` se cifrato). Un checksum errato interrompe qui.
 2. **Provisionare PostgreSQL vuoto** della stessa versione maggiore del backup (il tool rifiuta un
-   server più vecchio).
+   server più vecchio). Per un drill il database vuoto si crea con
+   `node apps/api/scripts/pg-create-db.mjs --url "$ADMIN_URL" --name resmart_drill` (rifiuta un nome
+   già esistente: il drill non è mai distruttivo).
 3. **Creare il ruolo applicativo** dal secret store — non è nel backup:
    `CREATE ROLE resmart_app LOGIN PASSWORD '<dal secret store>';`
    Se manca, il restore si ferma con un messaggio esplicito prima di applicare le migrazioni.

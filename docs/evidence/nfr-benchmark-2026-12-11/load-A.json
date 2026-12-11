@@ -1,0 +1,62 @@
+{
+  "base": "http://127.0.0.1:4401",
+  "concurrency": 10,
+  "durationSec": 20,
+  "requests": 8491,
+  "wallMs": 20023,
+  "endpoints": {
+    "rooms": {
+      "samples": 1700,
+      "failures": 0,
+      "p50": 13.5,
+      "p95": 36.6,
+      "p99": 45.9,
+      "max": 53.4,
+      "rps": 84.9
+    },
+    "reservations": {
+      "samples": 1702,
+      "failures": 0,
+      "p50": 34.2,
+      "p95": 60.3,
+      "p99": 68.8,
+      "max": 76.2,
+      "rps": 85
+    },
+    "availability": {
+      "samples": 1695,
+      "failures": 0,
+      "p50": 20.6,
+      "p95": 43.6,
+      "p99": 52.1,
+      "max": 62.2,
+      "rps": 84.65
+    },
+    "planning": {
+      "samples": 1696,
+      "failures": 0,
+      "p50": 19.8,
+      "p95": 44.7,
+      "p99": 52.1,
+      "max": 62.4,
+      "rps": 84.7
+    },
+    "analytics": {
+      "samples": 1698,
+      "failures": 0,
+      "p50": 16.4,
+      "p95": 39.3,
+      "p99": 50.4,
+      "max": 61.3,
+      "rps": 84.8
+    }
+  },
+  "overall": {
+    "samples": 8491,
+    "failures": 0,
+    "p50": 20.1,
+    "p95": 48.6,
+    "p99": 60.8,
+    "rps": 424.06
+  }
+}

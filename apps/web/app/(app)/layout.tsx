@@ -22,6 +22,7 @@ const NAV = [
   { href: '/cashiering', label: 'Cassa' },
   { href: '/rates', label: 'Tariffe' },
   { href: '/upsells', label: 'Upselling' },
+  { href: '/emails', label: 'Email' },
   { href: '/calendar', label: 'Calendario prezzi' },
   { href: '/restrictions', label: 'Restrizioni' },
   { href: '/analytics', label: 'Andamento' },

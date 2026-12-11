@@ -34,7 +34,7 @@ export async function bookRoom(formData: FormData): Promise<void> {
   }>(`/public/hotels/${encodeURIComponent(slug)}/bookings`, {
     method: 'POST',
     headers: { 'idempotency-key': crypto.randomUUID() },
-    body: JSON.stringify({ holdToken: hold.data.token })
+    body: JSON.stringify({ holdToken: hold.data.token, guestEmail })
   });
   if (booked.status !== 201) redirect(`${back}&error=unavailable`);
 

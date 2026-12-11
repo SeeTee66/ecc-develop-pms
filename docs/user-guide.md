@@ -1,0 +1,134 @@
+# Manuale utente — RESMART PMS
+
+**Perimetro:** funzioni effettivamente disponibili nel checkout canonico `apps/web` + API, verificate dai test E2E del 2026-12-11 (20 scenari) e di integrazione (36 file). Non descrive moduli pianificati ma non implementati; le assenze rilevanti sono elencate in fondo.
+
+Il PMS è una console web per il personale della struttura (`/`), più due superfici pubbliche: il booking engine (`/book/<slug>`) e il portale ospite (`/stay/<token>`).
+
+## 1. Accesso e ruoli
+
+- Login con email e password su `/`. La sessione è un cookie httpOnly di 8 ore; **Esci** la chiude.
+- I ruoli sono un modello configurabile e **ogni azione è verificata dal server** (spec §2.2). Ruoli iniziali: `admin`, `duty_manager`, `reception`, `housekeeping`, `accounting`.
+- La barra di navigazione mostra tutte le sezioni: non è ancora filtrata per ruolo. Se il ruolo non ha il permesso, la pagina mostra l'errore restituito dall'API (403) invece di nascondere la voce. Non condividere credenziali amministrative con ruoli operativi.
+
+Permessi per area (estratto di `apps/api/src/auth/permissions.ts`):
+
+| Area | admin | duty_manager | reception | housekeeping | accounting |
+|---|---|---|---|---|---|
+| Camere: creare | ✓ | ✓ | – | – | – |
+| Camere: stato pulizia | ✓ | – | – | ✓ | – |
+| Camere: stato tecnico | ✓ | ✓ | – | – | – |
+| Prenotazioni: creare/modificare stato | ✓ | ✓ | ✓ | – | sola lettura |
+| Soggiorni: check-in/out | ✓ | ✓ | ✓ | sola lettura | – |
+| Planning: bloccare inventario | ✓ | ✓ | sola lettura | sola lettura | – |
+| Tariffe: creare/preventivare | ✓ | ✓ | solo preventivo | – | – |
+| Cassa: aprire/postare | ✓ | ✓ | ✓ | – | ✓ |
+| Cassa: chiudere folio | ✓ | ✓ | – | – | ✓ |
+| Chiusura giornata | ✓ | ✓ | sola lettura | sola lettura | ✓ |
+| Ospiti: anonimizzare | ✓ | ✓ | – | – | – |
+| Integrazioni: gestire chiavi/webhook | ✓ | ✓ | – | – | sola lettura |
+| AI, messaggi, richieste ospite | ✓ | ✓ | ✓ | – | – |
+
+La tabella completa è nel file citato; modificarla è un cambio di configurazione applicativa, non di UI.
+
+## 2. Avvio struttura (`/onboarding`)
+
+Checklist non bloccante: struttura configurata, camere censite, tariffe attive, canale di distribuzione. Indica quanti passi sono completati e collega alle pagine. Il canale reale resta da attivare (contratto SiteMinder), quindi il passo resta aperto.
+
+## 3. Camere (`/rooms`)
+
+- **Nuova camera**: nome, capienza, tariffa base.
+- Due assi di stato indipendenti: **pulizia** (sporca → in pulizia → pulita → ispezionata) e **tecnica** (disponibile / fuori servizio / fuori inventario). Le transizioni non valide sono rifiutate dal dominio e l'errore è mostrato.
+
+## 4. Prenotazioni (`/reservations`)
+
+- **Nuova prenotazione**: camera, date, ospite, email (facoltativa); il totale venduto è calcolato dallo snapshot notte per notte.
+- Stati: provvisoria, confermata, annullata, no-show, completata. L'occupazione dell'inventario dipende dallo stato; due richieste concorrenti sull'ultima unità non vengono entrambe confermate (QA-01).
+- Dalla conferma si apre il soggiorno in `/stays`.
+
+## 5. Planning (`/planning`)
+
+- Griglia camere × date con prenotazioni e blocchi.
+- **Blocca inventario**: intervallo + motivo; il blocco toglie vendibilità. Il rilascio è tracciato.
+- **Distribuisci (ARI)**: invia disponibilità e prezzo per camera/notte all'adapter canale. In assenza di credenziali resta l'adapter **sandbox**: l'invio è registrato ma non raggiunge un OTA reale.
+
+## 6. Front office e soggiorni (`/stays`)
+
+- **Apri soggiorno** da una prenotazione confermata; poi **check-in** e **check-out**. Il check-out genera l'attività di pulizia.
+- **Richieste ospiti**: arrivi dal portale (orario di arrivo, richieste pre-soggiorno) si gestiscono da qui, con risoluzione esplicita.
+- La cassa del soggiorno si apre da `/cashiering` selezionando il soggiorno ("Apri cassa").
+
+## 7. Cassa (`/cashiering`)
+
+- Movimenti append-only: addebiti (notti dallo snapshot) e incassi. Nessun movimento si modifica o cancella.
+- Il folio si chiude **solo a saldo zero** (`FOLIO_NOT_BALANCED`).
+- Metodi di pagamento e incassi sono registrati a mano o tramite provider sandbox; nessun documento fiscale viene emesso (DEC-06).
+
+## 8. Chiusura giornata (`/close`)
+
+- Posta le notti soggiornate, riconcilia e **avanza la data aziendale una sola volta**; se interrotta è riprendibile senza duplicare addebiti (QA-10).
+- Dopo la chiusura la pagina mostra la data corrente e l'ultima chiusura registrata.
+- È un'operazione finanziaria: permessa ad admin, duty manager e accounting.
+
+## 9. Tariffe (`/rates`)
+
+- **Nuovo piano**: nome, periodo, camera o struttura, priorità, minimo/massimo, giorni della settimana.
+- **Preventivo notte per notte** per verificare il prezzo applicato prima di vendere.
+- **Ritiro** (disattivazione) del piano. Le prenotazioni già confermate mantengono lo snapshot acquisito.
+
+## 10. Housekeeping e manutenzione (`/housekeeping`)
+
+- Coda attività: creazione manuale, presa in carico, completamento. Le attività di pulizia nascono dal check-out.
+- **Guasti e manutenzione**: ticket con priorità 1–3, ciclo aperto → in corso → risolto; la risoluzione richiede un esito.
+
+## 11. Ospiti (`/guests`)
+
+- Anagrafica con creazione profilo e **consenso registrato come evidenza** (fonte + data).
+- **Anonimizzazione GDPR**: cancella i dati identificativi conservando lo storico di prenotazioni e conti. Operazione riservata ad admin/duty manager e tracciata.
+
+## 12. Messaggi e portale ospite (`/messages`, `/stay/<token>`)
+
+- `/messages` elenca le conversazioni per prenotazione; il messaggio staff→ospite è registrato e visibile nel portale. Il link al portale usa il token della prenotazione.
+- Il portale ospite (nessun login: il token è la credenziale) permette di dichiarare l'orario di arrivo, inviare richieste e leggere i messaggi. Token non valido = 404.
+
+## 13. Gruppi e allotment (`/groups`)
+
+- **Nuovo contratto di gruppo**: nome, date, camere bloccate, cutoff.
+- **Pickup**: converte una camera del blocco in prenotazione senza doppio consumo; **rilascio** restituisce l'inventario residuo. Ogni passaggio è tracciato.
+
+## 14. Revenue assistito (`/revenue`)
+
+- Suggerimenti di prezzo deterministici e spiegati (occupazione, pickup) con floor/ceiling.
+- **Nessun pulsante applica il prezzo**: le raccomandazioni si possono solo leggere o archiviare (autonomia A1). L'applicazione resta manuale in `/rates`.
+
+## 15. Report (`/operations`, `/analytics`)
+
+- `/operations`: performance housekeeping (stati, tempo medio, assegnatari), forecast con prenotato e stimato **separati**, segmenti da legami reali.
+- `/analytics`: occupazione, ADR, RevPAR e ricavo camere dallo snapshot per notte, con dettaglio giornaliero. Denominatori a zero producono N/D, non numeri inventati.
+- Export non fiscale per il commercialista (CSV movimenti + PDF di cassa) tramite API `reports`; nessuna fattura elettronica.
+
+## 16. Automazioni (`/automation`)
+
+- Regole deterministiche su eventi (es. prenotazione confermata → crea task), con registro esecuzioni idempotente: una causa produce un solo effetto.
+- Le azioni sono limitate a **task operativi**: nessuna spesa, nessun pagamento, nessuna modifica di prezzo.
+- **Pausa/kill switch** per tenant; la simulazione non scrive nulla. Il drain delle regole si invoca dalla pagina.
+
+## 17. Integrazioni (`/integrations`)
+
+- **Chiavi API**: creazione con scope (`rooms:read`, `reservations:read`, `reservations:write`, `availability:read`). La chiave completa è mostrata una sola volta; la revoca è immediata.
+- **Webhook**: endpoint scelto dall'hotel, eventi selezionati, segreto mostrato una volta e ruotabile, firma HMAC-SHA256. Registro consegne con retry, replay entro 30 giorni e disattivazione.
+- Il **dispatch** è manuale (pulsante/endpoint): non esiste uno scheduler automatico.
+- Dettagli e firma in [`docs/api-public.md`](api-public.md).
+
+## 18. Booking engine pubblico (`/book/<slug>`)
+
+- Ricerca per date su disponibilità live, selezione camera, hold con preventivo congelato e prenotazione idempotente (chiave di idempotenza obbligatoria).
+- Nessun pagamento online reale: la caparra usa il provider sandbox finché non arrivano le chiavi Stripe.
+
+## 19. Cosa il sistema non fa (dichiarato)
+
+- **Nessun documento fiscale** né fatturazione elettronica: solo documenti non fiscali ed export (DEC-06). Il prodotto non è dichiarato fiscalmente conforme.
+- **Nessuna integrazione live**: SiteMinder, Stripe, Resend e OpenAI restano sandbox o dietro flag finché non esistono credenziali; le prove live non sono eseguite.
+- **Nessun invio automatico di webhook** senza dispatch; nessun rate limit per chiave API.
+- **Upselling e registro email non hanno ancora una pagina web**: le funzioni esistono solo via API (`/upsells`, `/emails`).
+- **Alloggiati Web, statistica turistica e imposta di soggiorno** non sono automatizzati: la normativa va validata prima del rilascio (spec §6.3).
+- **Navigazione non filtrata per ruolo** (vedi §1) e **un solo browser E2E** (Chromium).

@@ -1,8 +1,8 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 11 dicembre 2026, 14:45 UTC — typecheck, lint, unit domain 9 file/80 test + unit API 1/1, integrazione API 36 file/176 test, E2E 20 test (stack reale), build api+web
+**Verifica:** 11 dicembre 2026, 15:30 UTC — typecheck, lint, unit domain 9 file/80 test + unit API 1/1, integrazione API 36 file/176 test, E2E 20 test (stack reale), build api+web
 **Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, working tree pulito; `origin` configurato ma **nessun push eseguito** (credenziali assenti). Il conteggio commit e l'hash HEAD si leggono da `git log`, non da questo documento.
-**Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`; calibrazione NFR in `docs/nfr-calibration.md`
+**Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`; calibrazione NFR in `docs/nfr-calibration.md`; manuale utente in `docs/user-guide.md`, configurazione in `docs/configuration.md`, runbook di esercizio in `docs/runbook-operations.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
 > Lo stato del codice si riferisce solo al checkout canonico. Il vecchio checkout sotto `/opt/data/profiles/ecc-develop/cache/scratch/ecc-develop-pms` (HEAD `157e45d`) è divergente e non è una fonte valida per il codice corrente.
@@ -16,7 +16,7 @@
 | **T2 — Base commercializzabile** | In corso — **T2.1 booking engine**, **T2.3 caparra 30% + webhook**, **T2.4 policy cancellazione flex7**, **T2.2 ARI push (sandbox)**, **T2.5 export commercialista**, **T2.6 KPI/analytics**, **T2.7 email transazionali (sandbox)** consegnati. T2 è **completa** sul perimetro implementabile senza credenziali live. Provider decisi il 9/12: Stripe sandbox, SiteMinder, Resend; fiscalità senza provider (export per commercialista). Restano analytics/onboarding e le integrazioni live (SiteMinder/Stripe non eseguite) |
 | **T3 — Differenziazione** | In corso — **T3.1 CRM ospiti**, **T3.2 pace/pickup**, **T3.3 portale ospite**, **T3.4 inbox ospiti**, **T3.5 AI in sola lettura**, **T3.6 upselling**, **T3.7 sales e gruppi**, **T3.8 revenue assistito**, **T3.9 report operativi** consegnati. T3 è completa sul perimetro implementabile senza dati/provider esterni |
 | **T4 — Automazione e AI avanzata** | In corso — **T4.1 automation engine deterministico** consegnato (regole su eventi, azioni solo task, ledger idempotente, simulazione, kill switch). **T4.2 API pubblica + webhook firmati** consegnata (API `/v1` con chiavi a scope, paginazione e idempotenza; webhook HMAC con retry, log, replay e segreti ruotabili). Resta T4.3 multi-proprietà |
-| **X — Trasversali pre go-live** | In corso — **X.1 backup/restore + procedura DR** consegnato (backup logico firmato e cifrabile, timer systemd 6h con retention, restore provato con RLS, sequence, FK e journal delle migrazioni; runbook in `docs/runbook-backup-restore.md`). **X.2 security review** consegnata (`docs/security-review.md`): guard SSRF webhook, rate limit login, anti formula-injection CSV, security headers API/web, audit dipendenze 25→7 con drizzle 0.45.4. **X.3 calibrazione NFR** consegnata (`docs/nfr-calibration.md`, evidenze in `docs/evidence/`): p95 48–50 ms su 10 worker con 0 errori, restore di 508k righe in 7,5 s. Restano X.4 migrazione legacy (serve un campione/formato legacy) e X.5 documentazione utente; RPO resta una decisione PO (DEC-09) |
+| **X — Trasversali pre go-live** | In corso — **X.1 backup/restore + procedura DR** consegnato (backup logico firmato e cifrabile, timer systemd 6h con retention, restore provato con RLS, sequence, FK e journal delle migrazioni; runbook in `docs/runbook-backup-restore.md`). **X.2 security review** consegnata (`docs/security-review.md`): guard SSRF webhook, rate limit login, anti formula-injection CSV, security headers API/web, audit dipendenze 25→7 con drizzle 0.45.4. **X.3 calibrazione NFR** consegnata (`docs/nfr-calibration.md`, evidenze in `docs/evidence/`): p95 48–50 ms su 10 worker con 0 errori, restore di 508k righe in 7,5 s. **X.5 documentazione** consegnata: manuale utente per ruolo, configurazione, runbook operativo, README e struttura del repository allineata al codice. Resta X.4 migrazione legacy (serve un campione/formato legacy); RPO resta una decisione PO (DEC-09) |
 
 ## Implementazione osservata nel checkout canonico
 
@@ -197,17 +197,20 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 4. **La prenotazione non memorizza il prezzo** — superato in T1.2 (snapshot notte per notte); resta da esporre lo snapshot nella UI di dettaglio prenotazione.
 
 ### Moderati
-5. **Rate limiting solo sul login** — `/auth/login` è protetto (in-memory, per istanza); `/v1` con chiavi API e il bootstrap tenant restano senza quota. Da chiudere prima dell'esposizione pubblica (security review §5).
-4. **Nessun `.env` reale** — solo `.env.example`.
-5. **Nessun rate limiting** sugli endpoint pubblici (login/bootstrap).
-6. **Nessun caching/Redis**, non previsto per T0.
-10. **Major vulnerabili residue** — `zod` 3, `@nestjs/core` 10 e `vitest` 3 hanno advisory con fix solo in major successive; `pnpm audit --audit-level=high` esce non-zero. Piano di upgrade con suite completa verde prima del go-live. Mancano inoltre MFA, revoca JWT e CSP (owner e condizioni in `docs/security-review.md`).
-7. **ESLint senza plugin Next** — `apps/web` è lintata con le regole TS generiche, non con `eslint-config-next`.
-8. **E2E solo Chromium** — Playwright copre un solo browser; Firefox/WebKit non configurati.
-9. **Backup senza PITR né copia off-site** — X.1 fornisce backup logici verificati e un restore provato, ma l’RPO è l’intervallo del timer (6 h) e non esiste replica fuori host: da chiudere in X.3 e con l’infrastruttura reale. Le tabelle sono lette interamente in memoria in restore (accettabile per proprietà piccole).
+1. **Rate limiting solo sul login** — `/auth/login` è protetto (in-memory, per istanza); `/v1` con chiavi API e il bootstrap tenant restano senza quota. Da chiudere prima dell'esposizione pubblica (security review §5).
+2. **Nessun `.env` reale** — solo `.env.example`; nessun secret manager (NFR-02 parziale).
+3. **Nessun caching/Redis**, non previsto per T0.
+4. **Major vulnerabili residue** — `zod` 3, `@nestjs/core` 10 e `vitest` 3 hanno advisory con fix solo in major successive; `pnpm audit --audit-level=high` esce non-zero. Piano di upgrade con suite completa verde prima del go-live. Mancano inoltre MFA, revoca JWT e CSP (owner e condizioni in `docs/security-review.md`).
+5. **ESLint senza plugin Next** — `apps/web` è lintata con le regole TS generiche, non con `eslint-config-next`.
+6. **E2E solo Chromium** — Playwright copre un solo browser; Firefox/WebKit non configurati.
+7. **Backup senza PITR né copia off-site** — X.1 fornisce backup logici verificati e un restore provato, ma l'RPO è l'intervallo del timer (6 h) e non esiste replica fuori host: da chiudere con l'infrastruttura reale. Le tabelle sono lette interamente in memoria in restore (accettabile per proprietà piccole).
+8. **Nessun comando `db:migrate`** — le migrazioni si applicano con il migratore Drizzle o il restore E2E; serve uno script di primo livello testato prima del go-live.
+9. **Nessun Dockerfile per API/web** — `docker-compose.yml` avvia solo PostgreSQL; mancano immagini applicative e reverse proxy TLS.
+10. **UI incompleta su due moduli T3** — upselling e registro email esistono solo via API; la navigazione non è filtrata per ruolo (le voci senza permesso rispondono 403).
 
 ### Minori
-9. **Password sintetiche nei test** (`supersecret1`, `test-password`) — accettabili per ambienti embedded isolati, da non riusare in staging.
+1. **Password sintetiche nei test** (`supersecret1`, `test-password`) — accettabili per ambienti embedded isolati, da non riusare in staging.
+2. **Localizzazione solo italiana** — testi UI in italiano; non esiste ancora un dizionario EN (NFR-14 parziale).
 
 ## Decisioni e contesto ECC
 
@@ -226,7 +229,7 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 ## Prossimi passi verificabili
 
 1. **X.4 — Migrazione PMS legacy (E2E-15) senza downtime — BLOCCATO da un dato esterno.** Serve un campione di export del PMS legacy (formato, campi, volumi), la mappa dei codici (camere, tariffe, stati) e la policy di cutover del Product Owner. Senza il formato reale non si può scrivere un import verificabile: qualsiasi parser sarebbe inventato. Sblocco: il Product Owner fornisce l'export e nomina il referente del vecchio gestionale.
-2. **X.5 — Documentazione utente e runbook operativo**: manuale per ruolo (reception, housekeeping, cassa) e runbook di esercizio. Eseguibile dall'agente; i runbook tecnici di backup/DR e security esistono già.
+2. **X.5 — Documentazione utente e runbook operativo: CONSEGNATA** (`docs/user-guide.md`, `docs/configuration.md`, `docs/runbook-operations.md`, `README.md`, `docs/repo-structure.md`). Con X.5 il backlog non bloccato è esaurito: i prossimi item richiedono input esterni.
 3. **T4.3 Multi-proprietà / catene — BLOCCATO da una decisione del Product Owner.** Oggi `tenant` coincide con la proprietà (ARCH-01). Opzioni: (a) organizzazione sopra i tenant con membership; (b) tabella `property_grants` platform-level con approvazione del tenant destinatario; (c) rimandare T4.3. Nessuna opzione può essere scelta dall'agente.
 4. **NFR/RPO (DEC-09)**: approvare il profilo di carico e scegliere tra PITR, backup ogni 15 min o RPO 6 h dichiarato; poi copia off-site cifrata e misure su staging (vedi `docs/nfr-calibration.md` §4).
 5. **Security follow-up** (`docs/security-review.md` §5): major zod/Nest/vitest, MFA, revoca JWT, rate limit `/v1` e bootstrap, CSP, secret manager.

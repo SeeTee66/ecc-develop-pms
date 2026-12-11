@@ -1,120 +1,64 @@
-# Struttura del repository — Resmart PMS
+# Struttura del repository — RESMART PMS
 
-Formalizzato il 2026-12-05.
-Stack: TypeScript, NestJS + Drizzle ORM (API), Next.js + Tailwind (web), PostgreSQL, Docker.
-Decisioni di riferimento: `docs/decisions.md` — DEC-02 (monorepo pnpm), ARCH-01 (Postgres + RLS), ARCH-02 (VPS Docker Compose).
+**Verificato:** 2026-12-11 sul checkout canonico `/opt/data/ecc-develop-pms`.
+**Stack:** TypeScript, pnpm 12, NestJS 10 + Drizzle ORM, PostgreSQL 16, Next.js 16 App Router, React 19, Tailwind 4.
+**Decisioni:** DEC-02 (monorepo pnpm), ARCH-01 (Postgres unico + RLS), ARCH-02 (VPS Docker Compose; web su Vercel possibile).
 
-## Albero del monorepo (pnpm workspace)
+La versione precedente di questo documento elencava una struttura di piano (`tenant`/`properties`/`inventory` al plurale, `docker/` con Dockerfile) che **non corrisponde** al codice: è stata sostituita con l'albero reale.
+
+## Albero
 
 ```
 ecc-develop-pms/
-├── pnpm-workspace.yaml           # apps/*, packages/*
-├── package.json                  # root: script (build/test/lint/typecheck), dev tooling
-├── tsconfig.base.json            # config TS condivisa (strict)
-├── .env.example                  # variabili d'ambiente documentate
-├── docker/
-│   ├── Dockerfile.api
-│   ├── Dockerfile.web
-│   └── docker-compose.yml        # api + web + postgres (+ pgadmin opzionale) — target VPS
+├── pnpm-workspace.yaml            # apps/*, packages/*
+├── package.json                   # script root: build, typecheck, lint, test:unit/integration/e2e
+├── .env.example                   # variabili d'ambiente documentate (docs/configuration.md)
+├── docker-compose.yml             # solo PostgreSQL 16 (API/web non containerizzati: gap)
+├── .github/workflows/ci.yml       # typecheck, lint, unit, integration, build, E2E
+├── scripts/e2e.sh                 # stack E2E: PG embedded → API → Next → Playwright
+├── ops/backup/                    # systemd service + timer 6h, backup.env.example
 ├── apps/
-│   ├── api/                      # NestJS modular monolith
+│   ├── api/
 │   │   ├── src/
-│   │   │   ├── main.ts
-│   │   │   ├── app.module.ts
-│   │   │   └── modules/
-│   │   │       ├── tenants/          # multi-tenancy, RBAC, contesto RLS
-│   │   │       ├── properties/       # FR-01 configurazione struttura e anagrafiche
-│   │   │       ├── inventory/        # FR-02 (stati camere, housekeeping)
-│   │   │       ├── reservations/     # FR-03 reservation management
-│   │   │       ├── planning/         # FR-04 planning interattivo
-│   │   │       ├── front-office/     # FR-04/FR-06 check-in/out, folio
-│   │   │       ├── cashiering/       # FR-05 pagamenti, fiscalità di soggiorno
-│   │   │       ├── rates/            # FR-06 rate management
-│   │   │       ├── revenue/          # FR-07 RMS (Smart Revenue)
-│   │   │       ├── distribution/     # FR-08 channel manager, FR-09 booking engine
-│   │   │       ├── sales/            # FR-10 preventivi, gruppi, MICE
-│   │   │       ├── crm/              # FR-11..13 CRM, journey, guest portal
-│   │   │       ├── comms/            # FR-14 omnicanale, FR-15 upselling
-│   │   │       ├── marketing/        # FR-16 reputation e automation
-│   │   │       ├── operations/       # FR-17..20 housekeeping, maintenance, workflow, POS
-│   │   │       ├── energy/           # FR-21 energy e smart room
-│   │   │       ├── analytics/        # FR-22 BI (Smart Intelligence)
-│   │   │       ├── automation/       # FR-23 smart automation engine, FR-24 RESMART AI
-│   │   │       └── platform/         # FR-25 platform management e open ecosystem
-│   │   ├── drizzle/                # migrazioni SQL (ogni tabella: tenant_id + RLS)
-│   │   └── test/                   # integration (Postgres reale in Docker), e2e API
-│   └── web/                        # Next.js App Router + Tailwind
-│       ├── src/app/                # superfici: command-center, planning, front-office, rates, crm, analytics, platform
-│       └── src/components/         # UI condivisa (nessuna logica di business)
-├── packages/
-│   ├── domain/                     # regole deterministiche pure (zero framework)
-│   │   └── src/{reservations,inventory,rates,fiscal,money,business-date}/
-│   ├── contracts/                  # single source of truth: schemi zod (DTO API, eventi outbox, payload provider)
-│   ├── config/                     # preset eslint / prettier / tsconfig
-│   └── testkit/                    # factory dati sintetici + fake provider (sandbox)
-├── ops/backup/                    # systemd timer + unità di backup/verifica (X.1)
-├── docs/
-│   ├── specifica-resmart-pms.md     # la specifica (fonte di verità)
-│   ├── decisions.md                # registro DEC/ARCH con stati
-│   ├── runbook-backup-restore.md    # X.1: backup, restore, DR, drill
-│   ├── security-review.md           # X.2: threat model, OWASP, remediation, rischi
-│   ├── nfr-calibration.md           # X.3: carico misurato, RTO, RPO, limiti
-│   └── repo-structure.md           # questo documento
-└── .github/workflows/ci.yml        # typecheck → lint → unit → integration (docker postgres) → build
+│   │   │   ├── main.ts, app.module.ts
+│   │   │   ├── common/            # errori, filtro eccezioni, security headers
+│   │   │   ├── db/                # schema Drizzle, pool admin/app, withTenant/withAdmin, RLS
+│   │   │   ├── auth/              # login, guard JWT, RBAC per permesso, rate limiter
+│   │   │   ├── session/, tenant/, audit/, events/
+│   │   │   ├── room/, stay/, reservation/, availability/, close/
+│   │   │   ├── rates/, pricing/ (loader preventivo condiviso), planning/
+│   │   │   ├── folio/, tasks/, maintenance/, reports/, analytics/
+│   │   │   ├── public/ (booking engine), payments/, channels/, emails/
+│   │   │   ├── guests/, portal/ (portale ospite + messaggi), messages/, ai/, upsells/
+│   │   │   ├── groups/, revenue/, operations/ (report)
+│   │   │   ├── automation/ (regole deterministiche)
+│   │   │   └── integrations/ (API /v1, webhook, segreti cifrati)
+│   │   ├── drizzle/               # 0001…0025 migrazioni SQL + meta/_journal.json
+│   │   ├── scripts/               # e2e-db, pg-backup, pg-restore, bench-seed, load-test
+│   │   └── test/                  # unit (vitest) + test/integration/*.spec.ts
+│   └── web/
+│       ├── app/
+│       │   ├── page.tsx           # login
+│       │   ├── book/[slug]/       # booking engine pubblico
+│       │   ├── stay/[token]/      # portale ospite
+│       │   └── (app)/             # console staff: rooms, planning, reservations, stays,
+│       │                          # guests, groups, revenue, operations, automation,
+│       │                          # integrations, messages, housekeeping, cashiering,
+│       │                          # rates, analytics, onboarding, close
+│       ├── lib/api.ts             # fetch server-side con token da cookie
+│       ├── e2e/                   # Playwright: front-office, integrations, security
+│       └── playwright.config.ts
+└── packages/
+    ├── domain/      # regole pure: business date/close, money, reservation, room, stay, rates, payments
+    ├── contracts/   # schemi zod + DTO
+    ├── config/      # ESLint + tsconfig base
+    └── testkit/     # utility e fixture di test
 ```
 
-## Stato attuale (verificato 8 dicembre 2026)
+## Note di manutenzione
 
-L'albero sopra è la **destinazione** (moduli per famiglia FR). L'implementazione T0 attuale è più piccola e diversa nella forma:
-
-```
-apps/api/src/{tenant,auth,session,db,audit,events,room,stay,reservation,availability,close,rates,pricing,planning,folio,tasks}/
-apps/api/src/app.module.ts, main.ts, common/{errors.ts,error-filter.ts}
-apps/api/drizzle/0001..0010 + meta/_journal.json
-apps/api/test/integration/*.spec.ts (testkit: embedded-postgres)
-apps/web/app/{layout.tsx,page.tsx,actions.ts,login-form.tsx}
-apps/web/app/(app)/{layout.tsx,rooms,planning,reservations,stays,housekeeping,cashiering,rates,close}
-apps/web/lib/api.ts
-apps/web/e2e/*.spec.ts + playwright.config.ts
-scripts/e2e.sh (Postgres embedded → API → web → Playwright)
-.github/workflows/ci.yml (typecheck → lint → unit → integration → build → E2E)
-packages/{domain,contracts,config,testkit}
-docker-compose.yml (solo PostgreSQL) — nessun docker/ con Dockerfile api/web
-```
-
-Mancano ancora rispetto a questo documento: cartelle `docker/` con Dockerfile API/Web (compose attuale ha solo il DB), cartella `apps/web/src/`.
-
-## Convenzioni
-
-### `packages/domain` — regole deterministiche pure
-- Zero dipendenze da framework: solo TypeScript + stdlib.
-- Ogni invariante `BR-xx` esiste qui come funzione pura testabile (es. `canTransition(reservation, to)`, `applyNoShow(folio, policy)`).
-- Nessuna I/O: input e output immutabili; gli effetti (DB, provider) restano nei moduli API.
-- Prima di toccare un modulo: verificare che le regole `BR`/`NFR` rilevanti esistano qui e siano testate.
-
-### `packages/contracts` — single source of truth
-- Schemi zod per DTO API, eventi di dominio (outbox) e payload provider.
-- `apps/api` e `apps/web` importano da qui; mai tipi duplicati.
-
-### `packages/testkit`
-- Factory di dati sintetici (proprietà, camere, prenotazioni) e fake dei provider (PSP, channel manager, fiscale in sandbox).
-- I test non toccano mai API reali di provider.
-
-### `apps/api` — NestJS modular monolith
-- Un modulo per famiglia FR (mappatura nell'albero sopra).
-- `shared/`: audit append-only, eventi outbox (pattern transazione + outbox), money (integer minor units, mai float), business-date.
-- Drizzle: migrazioni in `apps/api/drizzle`; **ogni tabella ha `tenant_id`** e policy RLS.
-- Client DB tenant-scoped: a ogni request `SET app.tenant_id` (enforcement RLS, ARCH-01).
-
-### `apps/web` — Next.js App Router + Tailwind
-- Superfici: Command Center, Planning, Front Office, Rate/Revenue, CRM, Analytics, Platform.
-- Solo dati da API: mai logica di business duplicata (le regole vivono in `packages/domain`).
-
-### `docker/`
-- Target VPS (ARCH-02): `docker-compose.yml` con api + web + postgres.
-- Il frontend può andare su Vercel in produzione; il compose resta il riferimento di sviluppo.
-
-## Qualità e CI
-- Pipeline: typecheck → lint → unit (domain) → integration (API + Postgres reale in Docker) → build.
-- E2E: Playwright contro lo stack completo; ogni scenario `QA-xx` ha uno spec e2e tracciabile.
-- Definition of Done: §9.3 della specifica (invarianti, audit, permessi, stati, errori, dati sintetici).
+- 31 moduli Nest con `*.module.ts` in `apps/api/src`; `pricing` è un loader condiviso senza modulo.
+- 20 route web (`page.tsx`), di cui 17 nella console `(app)`, più login, booking e portale.
+- Le migrazioni sono SQL scritte a mano: ogni nuovo file deve avere una voce nel journal, altrimenti il migratore non lo esegue.
+- Non esistono `docker/Dockerfile.*`: API e web si avviano con Node/Next. Aggiornare questo documento se si aggiungono.
+- Il vecchio checkout sotto `/opt/data/profiles/ecc-develop/cache/scratch/` è divergente e non va usato come fonte.

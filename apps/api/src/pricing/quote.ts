@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../db/schema';
 import { DomainError, quoteStay, type RatePlan } from '@resmart/domain';
@@ -10,6 +10,8 @@ export interface QuoteNight {
   date: string;
   amountMinor: number;
   planId: string | null;
+  source: 'base' | 'plan' | 'calendar';
+  calendarScope: 'room' | 'property' | null;
 }
 
 export interface LoadedQuote {
@@ -68,7 +70,36 @@ export async function loadRoomQuote(
     };
   });
 
-  const quote = quoteStay(plans, { roomId, checkIn, checkOut, baseRateMinor: room.baseRateMinor });
+  // Calendar layer (FR-06-06): explicit per-night prices for this room or the
+  // whole property, loaded from the same snapshot as the plans.
+  const overrides = await db
+    .select({
+      id: schema.dateRates.id,
+      roomId: schema.dateRates.roomId,
+      stayDate: schema.dateRates.stayDate,
+      amountMinor: schema.dateRates.amountMinor
+    })
+    .from(schema.dateRates)
+    .where(
+      and(
+        gte(schema.dateRates.stayDate, checkIn),
+        lte(schema.dateRates.stayDate, checkOut),
+        or(isNull(schema.dateRates.roomId), eq(schema.dateRates.roomId, roomId))
+      )
+    );
+
+  const quote = quoteStay(plans, {
+    roomId,
+    checkIn,
+    checkOut,
+    baseRateMinor: room.baseRateMinor,
+    calendarRates: overrides.map((row) => ({
+      id: row.id,
+      roomId: row.roomId,
+      stayDate: row.stayDate,
+      amountMinor: row.amountMinor
+    }))
+  });
 
   return {
     roomId,

@@ -28,7 +28,23 @@ export interface RatePlan {
 export interface QuoteNight {
   date: string;
   amountMinor: number;
-  planId: string | null; // null = fell back to the room base rate
+  planId: string | null; // null = no plan applied (calendar override or base rate)
+  // Which layer produced the amount. A calendar override (FR-06-06) is an
+  // explicit per-night price and always wins over plans, so the quote can
+  // explain itself night by night.
+  source: 'base' | 'plan' | 'calendar';
+  calendarScope: 'room' | 'property' | null;
+}
+
+/**
+ * Explicit per-night price (FR-06-06). `roomId` null = whole property. It is a
+ * calendar layer, not a plan: one row per date and scope, edited in batch.
+ */
+export interface CalendarRate {
+  id: string;
+  roomId: string | null;
+  stayDate: string;
+  amountMinor: number;
 }
 
 export interface Quote {
@@ -142,13 +158,34 @@ function clamp(amount: number, plan: RatePlan): number {
 }
 
 /**
+ * Calendar layer for one night: a room-scoped override beats a property-scoped
+ * one, mirroring the plan precedence (room-specific beats property-wide).
+ */
+export function selectCalendarRate(
+  rates: readonly CalendarRate[],
+  roomId: string,
+  iso: string
+): CalendarRate | null {
+  const forDate = rates.filter((r) => r.stayDate === iso);
+  const roomRate = forDate.find((r) => r.roomId === roomId);
+  if (roomRate) return roomRate;
+  return forDate.find((r) => r.roomId === null) ?? null;
+}
+
+/**
  * Quote a stay night by night. The same inputs always produce the same output
  * (FR-06-01); a night with no matching plan falls back to the room base rate,
  * explicitly marked with planId = null.
  */
 export function quoteStay(
   plans: readonly RatePlan[],
-  input: { roomId: string; checkIn: string; checkOut: string; baseRateMinor: number }
+  input: {
+    roomId: string;
+    checkIn: string;
+    checkOut: string;
+    baseRateMinor: number;
+    calendarRates?: readonly CalendarRate[];
+  }
 ): Quote {
   assertRatePlan({
     amountMinor: input.baseRateMinor,
@@ -156,10 +193,29 @@ export function quoteStay(
     validTo: input.checkIn
   });
 
+  const overrides = input.calendarRates ?? [];
   const nights = stayNights(input.checkIn, input.checkOut).map((date) => {
+    const override = selectCalendarRate(overrides, input.roomId, date);
+    if (override) {
+      return {
+        date,
+        amountMinor: override.amountMinor,
+        planId: null,
+        source: 'calendar' as const,
+        calendarScope: override.roomId === null ? ('property' as const) : ('room' as const)
+      };
+    }
     const plan = selectPlan(plans, input.roomId, date);
-    if (!plan) return { date, amountMinor: input.baseRateMinor, planId: null };
-    return { date, amountMinor: clamp(plan.amountMinor, plan), planId: plan.id };
+    if (!plan) {
+      return { date, amountMinor: input.baseRateMinor, planId: null, source: 'base' as const, calendarScope: null };
+    }
+    return {
+      date,
+      amountMinor: clamp(plan.amountMinor, plan),
+      planId: plan.id,
+      source: 'plan' as const,
+      calendarScope: null
+    };
   });
 
   return { nights, totalMinor: nights.reduce((sum, n) => sum + n.amountMinor, 0) };

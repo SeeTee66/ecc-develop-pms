@@ -143,7 +143,9 @@ export class RatesService {
         nights: quote.nights.map((n) => ({
           date: n.date,
           amount: { amount: n.amountMinor, currency: quote.currency },
-          planId: n.planId
+          planId: n.planId,
+          source: n.source,
+          calendarScope: n.calendarScope
         })),
         restrictions: {
           sellable: violations.length === 0,

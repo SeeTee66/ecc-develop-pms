@@ -7,6 +7,7 @@ Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e 
 ## T1 — Complementi FR-06 (restrizioni di soggiorno)
 
 - [x] FR-06-03 Restrizioni per data/camera/canale — stop-sell, min/max stay, CTA/CTD, anticipo minimo/massimo; precedenza esplicita (camera+canale > camera > struttura+canale > struttura), motivo verificabile su availability interna e pubblica, preventivo e rifiuto `STAY_RESTRICTED` su front desk e booking engine; migrazione `0026_date_restrictions` con RLS, audit e UI `/restrictions`; test `restrictions.spec.ts` (7 integrazione) + 9 unit domain + E2E dedicato
+- [x] FR-06-06 Modifica batch in calendario — tabella `date_rates` (migrazione 0027, RLS) come livello esplicito notte per notte (camera calendario > struttura calendario > piano), `POST /calendar/preview` in sola lettura con confronto per data, totale variazione ed esiti create/update/remove/unchanged/skipped, `POST /calendar/apply` vincolato al token (`PREVIEW_STALE`), batch anche per restrizioni per canale; UI `/calendar`; test `calendar.spec.ts` (8 integrazione) + 17 unit domain + 3 E2E. Limite dichiarato: nessun invio ARI, `externalSynced: false`.
 
 ## T3 — Differenziazione (in corso)
 

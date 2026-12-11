@@ -124,9 +124,9 @@ describe('quoteStay', () => {
     const quote = quoteStay(plans, { roomId: ROOM, checkIn: '2026-05-01', checkOut: '2026-05-04', baseRateMinor: 10000 });
 
     expect(quote.nights).toEqual([
-      { date: '2026-05-01', amountMinor: 10000, planId: null },
-      { date: '2026-05-02', amountMinor: 12000, planId: 'may' },
-      { date: '2026-05-03', amountMinor: 12000, planId: 'may' }
+      { date: '2026-05-01', amountMinor: 10000, planId: null, source: 'base', calendarScope: null },
+      { date: '2026-05-02', amountMinor: 12000, planId: 'may', source: 'plan', calendarScope: null },
+      { date: '2026-05-03', amountMinor: 12000, planId: 'may', source: 'plan', calendarScope: null }
     ]);
     expect(quote.totalMinor).toBe(34000);
   });

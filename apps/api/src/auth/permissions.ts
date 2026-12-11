@@ -66,6 +66,10 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'restrictions.read': ['admin', 'duty_manager', 'reception'],
   'restrictions.manage': ['admin', 'duty_manager'],
 
+  // Calendar batch editing (FR-06-06) — a bulk revenue change is a management call
+  'calendar.read': ['admin', 'duty_manager', 'reception'],
+  'calendar.manage': ['admin', 'duty_manager'],
+
   // Distribution (FR-08) — pushing inventory to a channel is a management action
   'channels.push': ['admin', 'duty_manager'],
   'channels.read': ['admin', 'duty_manager', 'reception'],

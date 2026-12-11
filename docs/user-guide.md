@@ -75,6 +75,21 @@ Checklist non bloccante: struttura configurata, camere censite, tariffe attive, 
 - **Preventivo notte per notte** per verificare il prezzo applicato prima di vendere.
 - **Ritiro** (disattivazione) del piano. Le prenotazioni già confermate mantengono lo snapshot acquisito.
 
+### 9.1 Calendario prezzi e restrizioni in blocco (`/calendar`)
+
+- **Anteprima**: scegli camera o struttura, intervallo, tipo di modifica (prezzo assoluto, variazione
+  percentuale, rimozione del prezzo esplicito, aggiunta/rimozione restrizioni) e premi *Anteprima*.
+  La pagina mostra notte per notte il prezzo attuale, quello proposto, la differenza e l'esito previsto
+  (crea/aggiorna/rimuove/invariato/saltato), più il totale della variazione.
+- **Applica** richiede un motivo e usa il token dell'anteprima: se il calendario cambia nel frattempo
+  l'operazione viene rifiutata (`PREVIEW_STALE`) e va ricaricato il confronto, così non si scrive mai un
+  risultato diverso da quello visto.
+- **Precedenza del prezzo esplicito**: camera (calendario) > struttura (calendario) > piano tariffario
+  camera > piano struttura > tariffa base della camera. Rimuovere il prezzo esplicito riporta la notte al
+  piano. La variazione percentuale è ammessa solo su una camera: sulla struttura serve un prezzo assoluto.
+- **Limiti dichiarati**: intervallo massimo 92 giorni; il batch aggiorna solo le regole interne del PMS e
+  **non** dichiara sincronizzato alcun canale esterno (l'invio ARI è un'operazione separata, T2.2).
+
 ## 10. Housekeeping e manutenzione (`/housekeeping`)
 
 - Coda attività: creazione manuale, presa in carico, completamento. Le attività di pulizia nascono dal check-out.

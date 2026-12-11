@@ -33,6 +33,12 @@ import type {
   DateRestrictionDto,
   DateRestrictionCheckDto,
   UpsertDateRestrictionRequest,
+  CalendarBatchRequest,
+  CalendarBatchPayload,
+  CalendarApplyPayload,
+  CalendarPreviewDto,
+  CalendarApplyResultDto,
+  DateRateDto,
   PlanningDto,
   FolioDto,
   AddFolioMovementRequest,
@@ -532,6 +538,31 @@ export class ApiClient {
     const qs = new URLSearchParams({ roomId, checkIn, checkOut, channel });
     return this.request('GET', `/restrictions/check?${qs.toString()}`);
   }
+  // ── Calendar batch editing (FR-06-06) ──────────────────────
+  listCalendarRates(from: string, to: string, roomId?: string | null): Promise<ApiResponse<DateRateDto[]>> {
+    const qs = new URLSearchParams({ from, to, ...(roomId ? { roomId } : {}) });
+    return this.request('GET', `/calendar?${qs.toString()}`);
+  }
+
+  previewCalendar(body: CalendarBatchRequest): Promise<ApiResponse<CalendarPreviewDto>> {
+    return this.request('POST', '/calendar/preview', body);
+  }
+
+  applyCalendar(body: CalendarApplyPayload): Promise<ApiResponse<CalendarApplyResultDto>> {
+    return this.request('POST', '/calendar/apply', body);
+  }
+
+  /** Preview then apply with the returned token, remembering the intermediate step. */
+  async applyCalendarFromPreview(
+    body: CalendarBatchPayload,
+    reason: string
+  ): Promise<{ preview: ApiResponse<CalendarPreviewDto>; applied: ApiResponse<CalendarApplyResultDto> | null }> {
+    const preview = await this.previewCalendar(body);
+    if (preview.status !== 200) return { preview, applied: null };
+    const applied = await this.applyCalendar({ ...body, previewToken: preview.data.previewToken, reason } as CalendarApplyPayload);
+    return { preview, applied };
+  }
+
   /** Cast an error response body to the standard shape for assertions. */
   static errorOf<T = ApiError>(res: ApiResponse<unknown>): T {
     return res.data as T;

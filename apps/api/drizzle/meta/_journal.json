@@ -27,6 +27,7 @@
     { "idx": 22, "version": "7", "when": 1796474400000, "tag": "0023_pricing_suggestions", "breakpoints": true },
     { "idx": 23, "version": "7", "when": 1796475000000, "tag": "0024_automation", "breakpoints": true },
     { "idx": 24, "version": "7", "when": 1796475600000, "tag": "0025_public_api_webhooks", "breakpoints": true },
-    { "idx": 25, "version": "7", "when": 1796476200000, "tag": "0026_date_restrictions", "breakpoints": true }
+    { "idx": 25, "version": "7", "when": 1796476200000, "tag": "0026_date_restrictions", "breakpoints": true },
+    { "idx": 26, "version": "7", "when": 1796476800000, "tag": "0027_date_rates", "breakpoints": true }
   ]
 }

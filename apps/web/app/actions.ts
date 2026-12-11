@@ -6,6 +6,8 @@ import { redirect } from 'next/navigation';
 
 import type { LoginResponse } from '@resmart/contracts';
 
+import { buildBatchPayload, fieldsFromFormData, queryString } from '@/lib/calendar-batch';
+
 import { API_URL, apiFetch, TOKEN_COOKIE } from '@/lib/api';
 
 const MAX_AGE_SECONDS = 60 * 60 * 8;
@@ -708,4 +710,39 @@ export async function removeRestriction(formData: FormData): Promise<void> {
   });
   revalidatePath('/restrictions');
   if (res.status !== 200) redirect('/restrictions?error=remove');
+}
+
+// ── Calendar batch editing (FR-06-06) ───────────────────────────────────────
+
+/**
+ * Apply a batch that the operator already previewed. The preview token is
+ * mandatory: if the calendar moved in between, the API answers PREVIEW_STALE and
+ * the operator is sent back to the comparison instead of writing a different
+ * result than the one shown.
+ */
+export async function applyCalendarBatch(formData: FormData): Promise<void> {
+  const fields = fieldsFromFormData(formData);
+  const previewToken = String(formData.get('previewToken') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  const back = `/calendar?${queryString(fields)}`;
+
+  const built = buildBatchPayload(fields);
+  if (!built.ok) redirect(`${back}&error=invalid`);
+  if (!previewToken || !reason) redirect(`${back}&error=invalid`);
+
+  const res = await apiFetch<{ code?: string; preview?: { price?: { nights: unknown[] }; restrictions?: { rows: unknown[] } } }>(
+    '/calendar/apply',
+    {
+      method: 'POST',
+      body: JSON.stringify({ ...built.body, previewToken, reason })
+    }
+  );
+
+  revalidatePath('/calendar');
+  if (res.status !== 200) {
+    redirect(`${back}&error=${res.status === 409 && res.data?.code === 'PREVIEW_STALE' ? 'stale' : 'apply'}`);
+  }
+  const nights = res.data?.preview?.price?.nights?.length ?? 0;
+  const rows = res.data?.preview?.restrictions?.rows?.length ?? 0;
+  redirect(`${back}&applied=${nights + rows}`);
 }

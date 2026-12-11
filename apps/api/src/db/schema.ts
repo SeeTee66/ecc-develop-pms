@@ -678,6 +678,38 @@ export const ratePlans = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Calendar rates (FR-06-06) — explicit per-night price edited in batch.
+// A calendar row is a layer above plans, not a plan: one row per stay date and
+// scope (null room = whole property); a room row beats a property row, and both
+// beat any plan. That keeps "why does this night cost X" answerable.
+// ---------------------------------------------------------------------------
+
+export const dateRates = pgTable(
+  'date_rates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id').references(() => rooms.id, { onDelete: 'cascade' }), // null = whole property
+    stayDate: date('stay_date', { mode: 'string' }).notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull().default('EUR'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [
+    uniqueIndex('date_rates_scope_uniq').on(
+      t.tenantId,
+      t.stayDate,
+      sql`coalesce(${t.roomId}, '00000000-0000-0000-0000-000000000000'::uuid)`
+    ),
+    index('date_rates_tenant_date_idx').on(t.tenantId, t.stayDate)
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // Stay restrictions (FR-06-03/05) — one row per stay date + room scope
 // (null = property) + channel; the most specific applicable row wins whole.
 // The coalesce-based unique index makes "one row per scope/date/channel" true
@@ -749,6 +781,7 @@ export type AiSuggestionRow = typeof aiSuggestions.$inferSelect;
 export type UpsellOfferRow = typeof upsellOffers.$inferSelect;
 export type UpsellSaleRow = typeof upsellSales.$inferSelect;
 export type DateRestrictionRow = typeof dateRestrictions.$inferSelect;
+export type DateRateRow = typeof dateRates.$inferSelect;
 export type GroupBlockRow = typeof groupBlocks.$inferSelect;
 export type PricingSuggestionRow = typeof pricingSuggestions.$inferSelect;
 export type AutomationRuleRow = typeof automationRules.$inferSelect;
@@ -992,7 +1025,7 @@ export const apiIdempotency = pgTable(
 );
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions, dateRates] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

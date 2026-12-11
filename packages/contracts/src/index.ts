@@ -891,7 +891,9 @@ export const createRatePlanRequest = z
 export const rateQuoteNightDto = z.object({
   date: isoDate,
   amount: moneyDto,
-  planId: uuid.nullable() // null = room base rate fallback
+  planId: uuid.nullable(), // null = no plan applied (calendar override or base rate)
+  source: z.enum(['base', 'plan', 'calendar']), // which layer produced the amount
+  calendarScope: z.enum(['room', 'property']).nullable() // scope of the calendar override
 });
 
 export const rateQuoteDto = z.object({
@@ -904,6 +906,148 @@ export const rateQuoteDto = z.object({
     violations: z.array(restrictionViolationDto)
   }),
   total: moneyDto
+});
+
+// ---------------------------------------------------------------------------
+// Calendar batch editing (FR-06-06) — change prices and restrictions over a
+// date range with a preview, a before/after comparison and per-night outcomes.
+// ---------------------------------------------------------------------------
+
+/** Explicit per-night price row (the calendar layer above plans). */
+export const dateRateDto = z.object({
+  id: uuid,
+  roomId: uuid.nullable(), // null = whole property
+  stayDate: isoDate,
+  amount: moneyDto
+});
+
+export const calendarBatchActionSchema = z.enum(['create', 'update', 'remove', 'unchanged', 'skipped']);
+
+export const calendarPriceChangeRequest = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('set'), amount: moneyDto }),
+  z.object({ kind: z.literal('percent'), deltaPct: z.number().int().min(-95).max(500) }),
+  z.object({ kind: z.literal('remove') })
+]);
+
+const restrictionPatchShape = {
+  channel: restrictionChannelSchema.default('all'),
+  stopSell: z.boolean().optional(),
+  minStay: z.number().int().min(1).max(365).nullable().optional(),
+  maxStay: z.number().int().min(1).max(365).nullable().optional(),
+  closedToArrival: z.boolean().optional(),
+  closedToDeparture: z.boolean().optional(),
+  minAdvanceDays: z.number().int().min(0).max(730).nullable().optional(),
+  maxAdvanceDays: z.number().int().min(0).max(730).nullable().optional()
+};
+
+export const calendarRestrictionChangeRequest = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('set'), ...restrictionPatchShape }),
+  z.object({ kind: z.literal('remove'), channel: restrictionChannelSchema.default('all') })
+]);
+
+export const calendarBatchRequest = z
+  .object({
+    roomId: uuid.nullable().optional(), // null/absent = whole property
+    dateFrom: isoDate,
+    dateTo: isoDate,
+    daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional(),
+    price: calendarPriceChangeRequest.optional(),
+    restrictions: calendarRestrictionChangeRequest.optional()
+  })
+  .refine((r) => r.dateTo >= r.dateFrom, { message: 'dateTo must not precede dateFrom' })
+  .refine((r) => Boolean(r.price ?? r.restrictions), { message: 'at least one of price or restrictions is required' });
+
+export const calendarApplyRequest = calendarBatchRequest.and(
+  z.object({
+    previewToken: z.string().min(16).max(200),
+    reason: z.string().trim().min(1).max(500) // every bulk write states why (spec §3.2)
+  })
+);
+
+export const calendarPriceNightDto = z.object({
+  date: isoDate,
+  /** Effective price before the batch (what a guest would be quoted). */
+  currentAmount: moneyDto.nullable(),
+  /** True when the property scope has different effective prices across rooms. */
+  mixedPrices: z.boolean(),
+  /** Value of the calendar layer at the batch scope before and after. */
+  overrideBefore: moneyDto.nullable(),
+  overrideAfter: moneyDto.nullable(),
+  action: calendarBatchActionSchema,
+  delta: moneyDto.nullable(),
+  reason: z.string().nullable()
+});
+
+export const restrictionSnapshotDto = z.object({
+  stopSell: z.boolean(),
+  minStay: z.number().int().nullable(),
+  maxStay: z.number().int().nullable(),
+  closedToArrival: z.boolean(),
+  closedToDeparture: z.boolean(),
+  minAdvanceDays: z.number().int().nullable(),
+  maxAdvanceDays: z.number().int().nullable()
+});
+
+export const calendarRestrictionOutcomeDto = z.object({
+  date: isoDate,
+  channel: restrictionChannelSchema,
+  action: calendarBatchActionSchema,
+  before: restrictionSnapshotDto.nullable(),
+  after: restrictionSnapshotDto.nullable(),
+  reason: z.string().nullable()
+});
+
+export const calendarBatchSummaryDto = z.object({
+  create: z.number().int(),
+  update: z.number().int(),
+  remove: z.number().int(),
+  unchanged: z.number().int(),
+  skipped: z.number().int()
+});
+
+export const calendarPreviewDto = z.object({
+  scope: z.object({
+    roomId: uuid.nullable(),
+    label: z.string(),
+    roomsAffected: z.number().int() // 1 for a room scope, N for the property
+  }),
+  span: z.object({ from: isoDate, to: isoDate, days: z.number().int() }),
+  currency: currencyCode,
+  price: z
+    .object({
+      operation: z.enum(['set', 'percent', 'remove']),
+      nights: z.array(calendarPriceNightDto),
+      summary: calendarBatchSummaryDto,
+      totalDelta: moneyDto // sum of the per-night deltas (may be negative)
+    })
+    .nullable(),
+  restrictions: z
+    .object({
+      operation: z.enum(['set', 'remove']),
+      rows: z.array(calendarRestrictionOutcomeDto),
+      summary: calendarBatchSummaryDto
+    })
+    .nullable(),
+  /**
+   * A batch writes PMS data only. External distribution channels are not
+   * synchronised by this call (that is an ARI push, T2.2), so the response
+   * never claims they were updated.
+   */
+  channels: z.object({
+    applied: z.array(z.string()), // channels whose internal rules changed
+    externalSynced: z.boolean(),
+    note: z.string()
+  }),
+  previewToken: z.string(),
+  generatedAt: isoDateTime
+});
+
+export const calendarApplyResultDto = z.object({
+  preview: calendarPreviewDto,
+  appliedAt: isoDateTime,
+  auditEntityIds: z.array(uuid),
+  priceRowsWritten: z.number().int(),
+  restrictionRowsWritten: z.number().int()
 });
 
 // Group blocks / allotment (T3.7, FR-10-03/04) — contract, pickup, rooming list
@@ -1100,6 +1244,19 @@ export type CloseRunDto = z.infer<typeof closeRunDto>;
 export type MeDto = z.infer<typeof meDto>;
 export type CreateRatePlanRequest = z.input<typeof createRatePlanRequest>;
 export type RatePlanDto = z.infer<typeof ratePlanDto>;
+export type DateRateDto = z.infer<typeof dateRateDto>;
+export type CalendarPriceChangeRequest = z.input<typeof calendarPriceChangeRequest>;
+export type CalendarRestrictionChangeRequest = z.input<typeof calendarRestrictionChangeRequest>;
+export type CalendarBatchRequest = z.input<typeof calendarBatchRequest>;
+export type CalendarBatchPayload = z.infer<typeof calendarBatchRequest>;
+export type CalendarApplyRequest = z.input<typeof calendarApplyRequest>;
+export type CalendarApplyPayload = z.infer<typeof calendarApplyRequest>;
+export type CalendarBatchAction = z.infer<typeof calendarBatchActionSchema>;
+export type CalendarPriceNightDto = z.infer<typeof calendarPriceNightDto>;
+export type CalendarRestrictionOutcomeDto = z.infer<typeof calendarRestrictionOutcomeDto>;
+export type CalendarBatchSummaryDto = z.infer<typeof calendarBatchSummaryDto>;
+export type CalendarPreviewDto = z.infer<typeof calendarPreviewDto>;
+export type CalendarApplyResultDto = z.infer<typeof calendarApplyResultDto>;
 export type RateQuoteNightDto = z.infer<typeof rateQuoteNightDto>;
 export type RateQuoteDto = z.infer<typeof rateQuoteDto>;
 export type GroupBlockStatus = z.infer<typeof groupBlockStatusSchema>;

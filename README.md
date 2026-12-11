@@ -29,7 +29,7 @@ pnpm --filter @resmart/api start:dev           # compila con tsc e avvia dist/ma
 API_URL=http://127.0.0.1:4000 pnpm --filter @resmart/web dev   # Next su :3000
 ```
 
-Le migrazioni non hanno ancora uno script `db:migrate` dedicato: il riferimento eseguibile è il bootstrap E2E (`apps/api/scripts/e2e-db.mjs`) e il restore (`apps/api/scripts/pg-restore.mjs --migrations-dir apps/api/drizzle`). Applicare i file `.sql` in ordine lessicografico. È un gap di tooling dichiarato, non un flusso certificato per la produzione.
+Le migrazioni si applicano con `pnpm db:migrate` (`apps/api/scripts/db-migrate.mjs`, migratore drizzle ufficiale, `DATABASE_URL` con diritti DDL). Il comando è idempotente (`applied 0 migration(s)` alla seconda esecuzione) ed è coperto da `test/integration/migrations.spec.ts`; il bootstrap E2E (`apps/api/scripts/e2e-db.mjs`) e il restore (`pg-restore.mjs --migrations-dir apps/api/drizzle`) restano percorsi separati. Prima di un upgrade in produzione: backup verificato (X.1).
 
 ## Documentazione
 

@@ -1,6 +1,6 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 11 dicembre 2026, 17:10 UTC — typecheck, lint, unit domain 9 file/80 test + unit API 1/1, integrazione API 37 file/179 test, E2E 20 test (stack reale), build api+web — tutti PASS nel checkout canonico
+**Verifica:** 11 dicembre 2026, 17:10 UTC — typecheck, lint, unit domain 9 file/80 test + unit API 1/1, integrazione API 37 file/180 test, E2E 20 test (stack reale), build api+web — tutti PASS nel checkout canonico
 **Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, working tree pulito; `origin` configurato ma **nessun push eseguito** (credenziali assenti). Il conteggio commit e l'hash HEAD si leggono da `git log`, non da questo documento.
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`; calibrazione NFR in `docs/nfr-calibration.md`; manuale utente in `docs/user-guide.md`, configurazione in `docs/configuration.md`, runbook di esercizio in `docs/runbook-operations.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
@@ -84,6 +84,7 @@
 ### Database
 - `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets`, `booking_holds`, `booking_idempotency`, `payments`, `payment_events`, `channel_pushes`, `email_log`, `guests`, `guest_requests`, `ai_suggestions`, `upsell_offers`, `upsell_sales`, `group_blocks`, `pricing_suggestions`, `automation_rules`, `automation_runs`, `automation_settings`, `api_keys`, `webhook_endpoints`, `webhook_deliveries`, `api_idempotency` — RLS fail-closed su tutte le tabelle tenant-scoped
 - 25 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`, `0013_payments`, `0014_cancellation_terms`, `0015_channel_pushes`, `0016_email_log`, `0017_guests`, `0018_guest_portal`, `0019_guest_messages`, `0020_ai_suggestions`, `0021_upselling`, `0022_group_blocks`, `0023_pricing_suggestions`, `0024_automation`, `0025_public_api_webhooks`
+- `pnpm db:migrate` (`apps/api/scripts/db-migrate.mjs`): migrazioni con il migratore drizzle ufficiale, idempotente; script `db:migrate` in root e `apps/api`.
 - **Nuovo:** `drizzle/meta/_journal.json` — journal nel formato drizzle-kit, richiesto dal migratore ufficiale (prima assente: QA-25 non era eseguibile)
 
 ### Frontend Next.js (`apps/web`) — nuovo, scaffoldato in questo incremento
@@ -110,7 +111,7 @@
 | `integration/availability.spec.ts` | Integrazione | Disponibilità |
 | `integration/close.spec.ts` | Integrazione | Chiusura giornaliera (QA-10) |
 | `integration/audit.spec.ts` | Integrazione | Audit append-only (API + DB) |
-| `integration/migrations.spec.ts` | Integrazione | **QA-25** round-trip + upgrade con migratore ufficiale |
+| `integration/migrations.spec.ts` | Integrazione | **QA-25** round-trip + upgrade con migratore ufficiale; comando `pnpm db:migrate` da DB vuoto (journal completo) e seconda esecuzione idempotente (`applied 0`) |
 | `integration/concurrency.spec.ts` | Integrazione | **QA-01** ultima unità venduta una sola volta |
 | `integration/tenancy.spec.ts` | Integrazione | **QA-14** matrice completa isolamento cross-tenant |
 | `integration/rates.spec.ts` | Integrazione | **FR-06** piani, preventivo, precedenza, conflitto, audit, isolamento |
@@ -165,6 +166,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 - **QA-10 (chiusura riprendibile): VERIFICATO** — happy path, ri-close 409 idempotente, data non corrente 409, ripresa post-crash senza doppie notti, close concorrenti con pointer avanzato una sola volta.
 - **QA-14 (isolamento cross-tenant): VERIFICATO** — liste, accessi by-id (404 senza leak), availability, audit, close; a livello DB: GUC assente ⇒ 0 righe, INSERT/UPDATE cross-tenant rifiutati da RLS.
 - **QA-25 (migrazioni round-trip/upgrade): VERIFICATO** — migratore ufficiale drizzle su DB vuoto (10 tabelle attese, 5 righe journal, constraint `reservations_no_overlap`), seconda esecuzione idempotente, DB fermo a 0003 che riceve **solo** le migrazioni pendenti, con conteggio atteso derivato dal journal.
+- **`db:migrate` (deploy tooling): VERIFICATO** — `apps/api/scripts/db-migrate.mjs`, esposto come `pnpm db:migrate` (root e `apps/api`), applica il journal con il migratore drizzle ufficiale su `DATABASE_URL` (diritti DDL). Su un database vuoto del cluster embedded: 25 migrazioni applicate (`journal 25/25`), tabelle `webhook_deliveries`/`automation_rules` presenti; seconda esecuzione `applied 0 migration(s)`; nessun effetto sul journal. Limiti: il comando non crea il ruolo applicativo né i grant del cluster (bootstrap separato) e non sostituisce un backup verificato prima di un upgrade in produzione.
 - **Audit append-only: VERIFICATO** — nessuna superficie di mutazione (`PUT/PATCH/DELETE/POST /audit` ⇒ 4xx), righe identiche prima/dopo i tentativi, storico che sopravvive all'annullamento dell'entità.
 - **FR-06 (tariffe, sottoinsieme P1): PARZIALMENTE VERIFICATO** — FR-06-01/02/05 coperti: preventivo deterministico notte per notte (test di uguaglianza su due chiamate), precedenza camera > struttura > priorità, conflitto irrisolto ⇒ 409 `RATE_PLAN_AMBIGUOUS`, clamp min/max, filtro giorni della settimana, fallback alla tariffa base, audit su creazione/ritiro, isolamento cross-tenant. **NON coperti**: FR-06-03 (stop-sell/restrizioni/CTA), FR-06-04 (supplementi/promozioni/imposte), FR-06-06 (batch in calendario), tariffe derivate.
 - **T1.2 prezzo venduto: VERIFICATO** — lo snapshot nasce nella stessa transazione della prenotazione, non viene riscritto da un cambio tariffa successivo, sopravvive all'annullamento ed è immutabile anche a livello di grant (UPDATE/DELETE negati al ruolo applicativo).
@@ -206,9 +208,8 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 5. **ESLint senza plugin Next** — `apps/web` è lintata con le regole TS generiche, non con `eslint-config-next`.
 6. **E2E solo Chromium** — Playwright copre un solo browser; Firefox/WebKit non configurati.
 7. **Backup senza PITR né copia off-site** — X.1 fornisce backup logici verificati e un restore provato, ma l'RPO è l'intervallo del timer (6 h) e non esiste replica fuori host: da chiudere con l'infrastruttura reale. Le tabelle sono lette interamente in memoria in restore (accettabile per proprietà piccole).
-8. **Nessun comando `db:migrate`** — le migrazioni si applicano con il migratore Drizzle o il restore E2E; serve uno script di primo livello testato prima del go-live.
-9. **Nessun Dockerfile per API/web** — `docker-compose.yml` avvia solo PostgreSQL; mancano immagini applicative e reverse proxy TLS.
-10. **UI incompleta su due moduli T3** — upselling e registro email esistono solo via API; la navigazione non è filtrata per ruolo (le voci senza permesso rispondono 403).
+8. **Nessun Dockerfile per API/web** — `docker-compose.yml` avvia solo PostgreSQL; mancano immagini applicative e reverse proxy TLS.
+9. **UI incompleta su due moduli T3** — upselling e registro email esistono solo via API; la navigazione non è filtrata per ruolo (le voci senza permesso rispondono 403).
 
 ### Minori
 1. **Password sintetiche nei test** (`supersecret1`, `test-password`) — accettabili per ambienti embedded isolati, da non riusare in staging.
@@ -231,7 +232,7 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 ## Prossimi passi verificabili
 
 1. **X.4 — Migrazione PMS legacy (E2E-15) senza downtime — BLOCCATO da un dato esterno.** Serve un campione di export del PMS legacy (formato, campi, volumi), la mappa dei codici (camere, tariffe, stati) e la policy di cutover del Product Owner. Senza il formato reale non si può scrivere un import verificabile: qualsiasi parser sarebbe inventato. Sblocco: il Product Owner fornisce l'export e nomina il referente del vecchio gestionale.
-2. **X.5 — Documentazione utente e runbook operativo: CONSEGNATA** (`docs/user-guide.md`, `docs/configuration.md`, `docs/runbook-operations.md`, `README.md`, `docs/repo-structure.md`). Con X.5 il backlog non bloccato è esaurito: i prossimi item richiedono input esterni.
+2. **X.5 — Documentazione utente e runbook operativo: CONSEGNATA** (`docs/user-guide.md`, `docs/configuration.md`, `docs/runbook-operations.md`, `README.md`, `docs/repo-structure.md`). Con X.5 e X.6 (tooling `db:migrate`) il backlog non bloccato è esaurito: i prossimi item richiedono input esterni.
 3. **T4.3 Multi-proprietà / catene — BLOCCATO da una decisione del Product Owner.** Oggi `tenant` coincide con la proprietà (ARCH-01). Opzioni: (a) organizzazione sopra i tenant con membership; (b) tabella `property_grants` platform-level con approvazione del tenant destinatario; (c) rimandare T4.3. Nessuna opzione può essere scelta dall'agente.
 4. **NFR/RPO (DEC-09)**: approvare il profilo di carico e scegliere tra PITR, backup ogni 15 min o RPO 6 h dichiarato; poi copia off-site cifrata e misure su staging (vedi `docs/nfr-calibration.md` §4).
 5. **Security follow-up** (`docs/security-review.md` §5): major zod/Nest/vitest, MFA, revoca JWT, rate limit `/v1` e bootstrap, CSP, secret manager.

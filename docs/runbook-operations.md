@@ -91,7 +91,7 @@ Sintomo: la web reindirizza al login, chiamate `curl` falliscono.
 
 1. Backup verificato prima di ogni upgrade (`pnpm --filter @resmart/api db:backup`, verifica con `db:backup:verify`).
 2. Nuove migrazioni: file SQL in `apps/api/drizzle/` **con voce nel journal** `meta/_journal.json` (tag = nome file, `when` crescente). Senza journal il migratore non le esegue e QA-25 fallisce.
-3. Applicare in ordine; verificare i conteggi e i saldi dopo l'upgrade. Il test `migrations.spec.ts` (QA-25) prova round-trip e upgrade su PostgreSQL reale.
+3. Applicare con `pnpm db:migrate` (`DATABASE_URL` con diritti DDL): il comando usa il migratore drizzle ufficiale, stampa `applied N migration(s); journal N/total` ed è idempotente. Verificare i conteggi e i saldi dopo l’upgrade. Il test `migrations.spec.ts` (QA-25) prova round-trip, upgrade e il comando CLI su PostgreSQL reale.
 4. Rollback: preferire roll-forward con una nuova migrazione correttiva; un ripristino da backup perde i dati successivi al backup. La strategia va decisa caso per caso con il Product Owner.
 5. Non modificare a mano le tabelle in produzione. Le correzioni eccezionali richiedono autorizzazione, audit e una migrazione versionata.
 

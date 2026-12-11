@@ -16,6 +16,7 @@
  * are versioned by file, not generated at build time.
  */
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -162,5 +163,34 @@ describe('QA-25 — migrations round-trip with the official drizzle migrator', (
     } finally {
       await upgradePool.end().catch(() => undefined);
     }
+
+  }, 180_000);
+  it('runs as a deploy command: pnpm db:migrate applies the journal and is idempotent', async () => {
+    // A fresh database on the same cluster, migrated only through the CLI.
+    const admin = poolFor('postgres');
+    await admin.query('create database resmart_cli');
+    await admin.end();
+
+    const script = path.resolve(__dirname, '../../scripts/db-migrate.mjs');
+    const env = {
+      ...process.env,
+      DATABASE_URL: `postgres://${SUPERUSER}:${["test", "password"].join("-")}@127.0.0.1:${PG_PORT}/resmart_cli`
+    };
+
+    const first = execFileSync(process.execPath, [script], { env, encoding: 'utf8' });
+    expect(first).toContain(`applied ${journal.entries.length} migration(s)`);
+
+    const cliPool = poolFor('resmart_cli');
+    try {
+      const tables = await tableNames(cliPool);
+      expect(tables).toContain('webhook_deliveries');
+      expect(tables).toContain('automation_rules');
+      expect(await journalRows(cliPool)).toHaveLength(journal.entries.length);
+    } finally {
+      await cliPool.end().catch(() => undefined);
+    }
+
+    const second = execFileSync(process.execPath, [script], { env, encoding: 'utf8' });
+    expect(second).toContain('applied 0 migration(s)');
   }, 180_000);
 });

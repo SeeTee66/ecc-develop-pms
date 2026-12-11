@@ -443,4 +443,11 @@ test('messages: staff writes to the guest and the thread shows up in the portal'
 
   await updated.getByRole('link', { name: 'Portale ospite' }).click();
   await expect(page.getByText('La camera è pronta dalle 14.')).toBeVisible();
+
+  // Read-only AI draft: text appears, nothing is sent or changed.
+  await page.goto('/messages');
+  const threadAgain = page.locator('li').filter({ hasText: 'Marco Inbox' }).first();
+  await threadAgain.getByRole('button', { name: 'Suggerisci risposta' }).click();
+  await expect(page.getByRole('status')).toContainText('Bozza AI generata');
+  await expect(page.getByTestId('ai-draft')).toContainText('Marco Inbox');
 });

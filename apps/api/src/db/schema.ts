@@ -458,6 +458,30 @@ export const guests = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Read-only AI suggestions (T3.5, DEC-07b/DEC-08)
+// ---------------------------------------------------------------------------
+
+export const aiSuggestions = pgTable(
+  'ai_suggestions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    reservationId: uuid('reservation_id').references(() => reservations.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull().$type<'summary' | 'reply_draft'>(),
+    provider: text('provider').notNull().$type<'sandbox' | 'openai'>(),
+    status: text('status').notNull().$type<'generated' | 'fallback' | 'failed'>(),
+    content: text('content').notNull(),
+    inputHash: text('input_hash').notNull(),
+    latencyMs: integer('latency_ms'),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('ai_suggestions_lookup_idx').on(t.tenantId, t.reservationId, t.createdAt)]
+);
+
+// ---------------------------------------------------------------------------
 // Guest requests from the portal (T3.3, FR-13)
 // ---------------------------------------------------------------------------
 
@@ -631,9 +655,10 @@ export type ChannelPushRow = typeof channelPushes.$inferSelect;
 export type EmailLogRow = typeof emailLog.$inferSelect;
 export type GuestRow = typeof guests.$inferSelect;
 export type GuestRequestRow = typeof guestRequests.$inferSelect;
+export type AiSuggestionRow = typeof aiSuggestions.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

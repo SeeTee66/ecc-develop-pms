@@ -542,6 +542,24 @@ export const analyticsDto = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Read-only AI suggestions (T3.5, DEC-07b/DEC-08)
+// ---------------------------------------------------------------------------
+
+export const aiSuggestionDto = z.object({
+  id: uuid,
+  reservationId: uuid.nullable(),
+  kind: z.enum(['summary', 'reply_draft']),
+  provider: z.enum(['sandbox', 'openai']),
+  status: z.enum(['generated', 'fallback', 'failed']),
+  content: z.string(),
+  createdAt: isoDateTime
+});
+
+export const aiDraftRequest = z.object({
+  intent: z.enum(['arrival', 'late_checkin', 'cancellation', 'request', 'general'])
+});
+
+// ---------------------------------------------------------------------------
 // Guest messaging (T3.4, FR-12/14)
 // ---------------------------------------------------------------------------
 
@@ -868,6 +886,8 @@ export type GuestRequestDto = z.infer<typeof guestRequestDto>;
 export type StayPortalDto = z.infer<typeof stayPortalDto>;
 export type SendGuestMessageRequest = z.input<typeof sendGuestMessageRequest>;
 export type GuestMessageDto = z.infer<typeof guestMessageDto>;
+export type AiSuggestionDto = z.infer<typeof aiSuggestionDto>;
+export type AiDraftRequest = z.input<typeof aiDraftRequest>;
 export type PortalPreferencesRequest = z.input<typeof portalPreferencesRequest>;
 export type CreatePortalRequest = z.input<typeof createPortalRequest>;
 export type ResolveGuestRequestRequest = z.input<typeof resolveGuestRequestRequest>;

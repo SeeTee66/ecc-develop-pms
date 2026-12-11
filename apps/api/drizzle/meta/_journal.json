@@ -20,6 +20,7 @@
     { "idx": 15, "version": "7", "when": 1796470200000, "tag": "0016_email_log", "breakpoints": true },
     { "idx": 16, "version": "7", "when": 1796470800000, "tag": "0017_guests", "breakpoints": true },
     { "idx": 17, "version": "7", "when": 1796471400000, "tag": "0018_guest_portal", "breakpoints": true },
-    { "idx": 18, "version": "7", "when": 1796472000000, "tag": "0019_guest_messages", "breakpoints": true }
+    { "idx": 18, "version": "7", "when": 1796472000000, "tag": "0019_guest_messages", "breakpoints": true },
+    { "idx": 19, "version": "7", "when": 1796472600000, "tag": "0020_ai_suggestions", "breakpoints": true }
   ]
 }

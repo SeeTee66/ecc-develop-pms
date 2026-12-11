@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 import { apiFetch } from '@/lib/api';
-import { sendGuestMessage } from '@/app/actions';
+import { generateAiDraft, sendGuestMessage } from '@/app/actions';
 
 interface Message {
   id: string;
@@ -9,6 +9,13 @@ interface Message {
   body: string | null;
   status: string;
   createdAt: string;
+}
+
+interface AiSuggestion {
+  id: string;
+  kind: string;
+  status: string;
+  content: string;
 }
 
 interface Conversation {
@@ -24,10 +31,16 @@ interface Conversation {
 export default async function MessagesPage({
   searchParams
 }: {
-  searchParams: Promise<{ sent?: string; error?: string }>;
+  searchParams: Promise<{ sent?: string; ai?: string; error?: string }>;
 }) {
   const sp = await searchParams;
   const inbox = await apiFetch<Conversation[]>('/messages');
+  const conversations = inbox.status <= 299 ? inbox.data : [];
+  const suggestions = new Map<string, AiSuggestion>();
+  for (const conversation of conversations) {
+    const list = await apiFetch<AiSuggestion[]>(`/ai/reservations/${conversation.reservationId}`);
+    if (list.status <= 299 && list.data.length > 0) suggestions.set(conversation.reservationId, list.data[0]!);
+  }
 
   return (
     <div className="space-y-6">
@@ -44,6 +57,11 @@ export default async function MessagesPage({
           Messaggio registrato sulla prenotazione.
         </p>
       ) : null}
+      {sp.ai ? (
+        <p role="status" className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+          Bozza AI generata: testo di supporto, nessun dato modificato.
+        </p>
+      ) : null}
       {sp.error ? (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           Messaggio non inviato: la prenotazione ha un indirizzo email?
@@ -52,13 +70,13 @@ export default async function MessagesPage({
 
       {inbox.status > 299 ? (
         <p className="text-sm text-red-700">Inbox non disponibile.</p>
-      ) : inbox.data.length === 0 ? (
+      ) : conversations.length === 0 ? (
         <p className="rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-500">
           Nessuna conversazione: aggiungi un&apos;email a una prenotazione per iniziare.
         </p>
       ) : (
         <ul className="space-y-4">
-          {inbox.data.map((conversation) => (
+          {conversations.map((conversation) => (
             <li key={conversation.reservationId} className="rounded-xl border border-stone-200 bg-white p-4">
               <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <div>
@@ -108,6 +126,30 @@ export default async function MessagesPage({
                   Invia
                 </button>
               </form>
+
+              <div className="mt-3 space-y-2 rounded-lg bg-sky-50 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-sky-800">
+                    Bozza AI (sola lettura)
+                  </p>
+                  <form action={generateAiDraft}>
+                    <input type="hidden" name="reservationId" value={conversation.reservationId} />
+                    <input type="hidden" name="intent" value="general" />
+                    <button type="submit" className="rounded-lg border border-sky-300 px-3 py-1 text-xs text-sky-900 hover:bg-sky-100">
+                      Suggerisci risposta
+                    </button>
+                  </form>
+                </div>
+                {suggestions.get(conversation.reservationId) ? (
+                  <pre data-testid="ai-draft" className="whitespace-pre-wrap text-xs text-sky-900">
+                    {suggestions.get(conversation.reservationId)!.content}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-sky-800">
+                    Nessuna bozza generata. Il testo resta un suggerimento: non invia nulla e non modifica la prenotazione.
+                  </p>
+                )}
+              </div>
             </li>
           ))}
         </ul>

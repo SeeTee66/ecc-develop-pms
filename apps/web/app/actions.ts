@@ -322,6 +322,19 @@ export async function resolveTicket(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/housekeeping?error=invalid');
 }
 
+export async function generateAiDraft(formData: FormData): Promise<void> {
+  const reservationId = String(formData.get('reservationId') ?? '');
+  const intent = String(formData.get('intent') ?? 'general');
+  if (!reservationId) redirect('/messages?error=invalid');
+
+  await apiFetch(`/ai/reservations/${reservationId}/draft`, {
+    method: 'POST',
+    body: JSON.stringify({ intent })
+  });
+  revalidatePath('/messages');
+  redirect('/messages?ai=1');
+}
+
 export async function sendGuestMessage(formData: FormData): Promise<void> {
   const reservationId = String(formData.get('reservationId') ?? '');
   const subject = String(formData.get('subject') ?? '').trim();

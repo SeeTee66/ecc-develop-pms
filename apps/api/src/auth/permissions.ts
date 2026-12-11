@@ -71,6 +71,10 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'guests.write': ['admin', 'duty_manager', 'reception'],
   'guests.erase': ['admin', 'duty_manager'],
 
+  // Read-only AI (T3.5, DEC-07b/DEC-08)
+  'ai.read': ['admin', 'duty_manager', 'reception'],
+  'ai.use': ['admin', 'duty_manager', 'reception'],
+
   // Guest inbox (T3.4, FR-12/14)
   'messages.read': ['admin', 'duty_manager', 'reception'],
   'messages.send': ['admin', 'duty_manager', 'reception'],

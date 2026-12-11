@@ -45,7 +45,7 @@ Stati:
 | DEC-08 | Soglie monetarie AI | Livello A1 assistivo, **zero spesa autonoma** | Ogni spesa futura richiede una nuova decisione |
 | DEC-16 | Priorità T4 | **Automation engine deterministico** prima degli altri pilastri | Regole autorizzate e reversibili, nessuna azione non tracciata |
 | DEC-17 | Requisiti trasversali | **Disaster recovery + backup/restore + security review** prima del go-live | Da eseguire prima di definire il prodotto commercializzabile |
-| DEC-18 | Push/CI | Push su `main` autorizzato dal Product Owner | **Bloccato**: l'ambiente non ha credenziali GitHub (`could not read Username`); nessun push è stato eseguito |
+| DEC-18 | Push/CI | Push su `main` autorizzato dal Product Owner | **ESEGUITO** il 2026-12-11: deploy key SSH `resmart-deploy-ecc` (read/write) sul repo; 64 commit pushati; CI GitHub **verde** (run 48846472173) |
 
 ## Rimandate alla tranche indicata (non bloccanti per T0)
 

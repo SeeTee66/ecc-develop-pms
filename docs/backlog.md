@@ -38,7 +38,7 @@ Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e 
 
 ## Bloccati da terzi (non eseguibili dall'agente)
 
-- [ ] B.1 Push su origin + CI verde → **serve una credenziale GitHub** (PAT o deploy key)
+- [x] B.1 Push su origin + CI verde → deploy key SSH `resmart-deploy-ecc` (read/write); CI verde (run 48846472173)
 - [ ] B.2 Stripe live → chiavi reali + validazione 3DS/rimborsi
 - [ ] B.3 SiteMinder live → contratto + credenziali
 - [ ] B.4 Resend live → API key + dominio verificato

@@ -28,6 +28,7 @@ export async function bookRoom(formData: FormData): Promise<void> {
 
   const booked = await apiFetch<{
     reservationId: string;
+    portalToken: string;
     cancellation: { deadline: string } | null;
     deposit: { amount: { amount: number }; balance: { amount: number } } | null;
   }>(`/public/hotels/${encodeURIComponent(slug)}/bookings`, {
@@ -41,6 +42,6 @@ export async function bookRoom(formData: FormData): Promise<void> {
   const balance = booked.data.deposit?.balance.amount ?? 0;
   const deadline = booked.data.cancellation?.deadline ?? '';
   redirect(
-    `${back}&confirmed=${encodeURIComponent(booked.data.reservationId)}&deposit=${deposit}&balance=${balance}&cancelBy=${encodeURIComponent(deadline)}`
+    `${back}&confirmed=${encodeURIComponent(booked.data.reservationId)}&deposit=${deposit}&balance=${balance}&cancelBy=${encodeURIComponent(deadline)}&portal=${encodeURIComponent(booked.data.portalToken)}`
   );
 }

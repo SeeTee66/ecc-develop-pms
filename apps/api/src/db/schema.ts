@@ -85,6 +85,9 @@ export const reservations = pgTable(
       .references(() => rooms.id, { onDelete: 'restrict' }),
     guestName: text('guest_name').notNull(),
     guestId: uuid('guest_id'), // PII minimization: no document numbers in T0
+    portalToken: uuid('portal_token').notNull().defaultRandom(),
+    arrivalTime: text('arrival_time'), // 'HH:MM', guest-declared
+    guestNotes: text('guest_notes'),
     checkIn: date('check_in', { mode: 'string' }).notNull(), // YYYY-MM-DD, property-local
     checkOut: date('check_out', { mode: 'string' }).notNull(), // exclusive night boundary
     state: text('state') // provisional | confirmed | cancelled | no_show | completed
@@ -455,6 +458,29 @@ export const guests = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Guest requests from the portal (T3.3, FR-13)
+// ---------------------------------------------------------------------------
+
+export const guestRequests = pgTable(
+  'guest_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull().$type<'late_checkin' | 'extra_bed' | 'crib' | 'transfer' | 'other'>(),
+    note: text('note'),
+    status: text('status').notNull().default('open').$type<'open' | 'done' | 'declined'>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true })
+  },
+  (t) => [index('guest_requests_reservation_idx').on(t.reservationId, t.createdAt), index('guest_requests_open_idx').on(t.tenantId, t.status)]
+);
+
+// ---------------------------------------------------------------------------
 // Transactional email log (T2.7, DEC-03c)
 // ---------------------------------------------------------------------------
 
@@ -602,9 +628,10 @@ export type PaymentRow = typeof payments.$inferSelect;
 export type ChannelPushRow = typeof channelPushes.$inferSelect;
 export type EmailLogRow = typeof emailLog.$inferSelect;
 export type GuestRow = typeof guests.$inferSelect;
+export type GuestRequestRow = typeof guestRequests.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

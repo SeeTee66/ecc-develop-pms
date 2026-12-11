@@ -20,10 +20,11 @@ import { ReportsModule } from './reports/reports.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { EmailsModule } from './emails/emails.module';
 import { GuestsModule } from './guests/guests.module';
+import { PortalModule } from './portal/portal.module';
 import { SessionModule } from './session/session.module';
 import { EventsModule } from './events/events.module';
 
 @Module({
-  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule, FolioModule, TaskModule, MaintenanceModule, PublicBookingModule, PaymentsModule, ChannelsModule, ReportsModule, AnalyticsModule, EmailsModule, GuestsModule]
+  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule, FolioModule, TaskModule, MaintenanceModule, PublicBookingModule, PaymentsModule, ChannelsModule, ReportsModule, AnalyticsModule, EmailsModule, GuestsModule, PortalModule]
 })
 export class AppModule {}

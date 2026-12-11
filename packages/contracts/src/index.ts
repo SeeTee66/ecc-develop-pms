@@ -429,6 +429,7 @@ export const createPublicBookingRequest = z.object({
 
 export const publicBookingDto = z.object({
   reservationId: uuid,
+  portalToken: uuid,
   roomId: uuid,
   guestName: z.string(),
   guestId: uuid.nullable(),
@@ -537,6 +538,46 @@ export const analyticsDto = z.object({
   adr: moneyDto,
   revpar: moneyDto,
   byDay: z.array(analyticsDayDto)
+});
+
+// ---------------------------------------------------------------------------
+// Guest portal (T3.3, FR-13) — tokenised, anonymous access per reservation
+// ---------------------------------------------------------------------------
+
+export const guestRequestKind = z.enum(['late_checkin', 'extra_bed', 'crib', 'transfer', 'other']);
+
+export const guestRequestDto = z.object({
+  id: uuid,
+  kind: guestRequestKind,
+  note: z.string().nullable(),
+  status: z.enum(['open', 'done', 'declined']),
+  createdAt: isoDateTime
+});
+
+export const stayPortalDto = z.object({
+  hotelName: z.string(),
+  guestName: z.string(), // first name only: the token is the only credential
+  roomName: z.string(),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  state: reservationStateSchema,
+  arrivalTime: z.string().nullable(),
+  notes: z.string().nullable(),
+  requests: z.array(guestRequestDto)
+});
+
+export const portalPreferencesRequest = z.object({
+  arrivalTime: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'arrivalTime must be HH:MM'),
+  notes: z.string().max(500).optional()
+});
+
+export const createPortalRequest = z.object({
+  kind: guestRequestKind,
+  note: z.string().max(500).optional()
+});
+
+export const resolveGuestRequestRequest = z.object({
+  status: z.enum(['done', 'declined'])
 });
 
 // ---------------------------------------------------------------------------
@@ -802,6 +843,11 @@ export type UpdateGuestRequest = z.input<typeof updateGuestRequest>;
 export type SetGuestConsentRequest = z.input<typeof setGuestConsentRequest>;
 export type AnalyticsDayDto = z.infer<typeof analyticsDayDto>;
 export type AnalyticsPaceDto = z.infer<typeof analyticsPaceDto>;
+export type GuestRequestDto = z.infer<typeof guestRequestDto>;
+export type StayPortalDto = z.infer<typeof stayPortalDto>;
+export type PortalPreferencesRequest = z.input<typeof portalPreferencesRequest>;
+export type CreatePortalRequest = z.input<typeof createPortalRequest>;
+export type ResolveGuestRequestRequest = z.input<typeof resolveGuestRequestRequest>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

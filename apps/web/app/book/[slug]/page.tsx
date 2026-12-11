@@ -22,6 +22,7 @@ export default async function PublicBookingPage({
     deposit?: string;
     balance?: string;
     cancelBy?: string;
+    portal?: string;
   }>;
 }) {
   const { slug } = await params;
@@ -62,6 +63,14 @@ export default async function PublicBookingPage({
             ? ` Caparra 30%: ${euro(Number(sp.deposit))} EUR da corrispondere online, saldo in struttura ${euro(Number(sp.balance))} EUR.`
             : ' Riceverai conferma dalla struttura.'}
           {sp.cancelBy ? ` Cancellazione gratuita fino al ${sp.cancelBy}.` : ''}
+          {sp.portal ? (
+            <>
+              {' '}
+              <a className="underline" href={`/stay/${sp.portal}`}>
+                Gestisci il soggiorno
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
       {sp.error ? (

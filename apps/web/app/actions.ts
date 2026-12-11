@@ -321,6 +321,16 @@ export async function resolveTicket(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/housekeeping?error=invalid');
 }
 
+export async function resolveRequest(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const status = String(formData.get('status') ?? 'done');
+  if (!id) redirect('/stays?error=invalid');
+
+  await apiFetch(`/requests/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+  revalidatePath('/stays');
+  redirect('/stays');
+}
+
 export async function createGuest(formData: FormData): Promise<void> {
   const firstName = String(formData.get('firstName') ?? '').trim();
   const lastName = String(formData.get('lastName') ?? '').trim();

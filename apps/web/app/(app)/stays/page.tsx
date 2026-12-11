@@ -1,4 +1,4 @@
-import { openStay, updateStayState } from '@/app/actions';
+import { openStay, resolveRequest, updateStayState } from '@/app/actions';
 import { apiFetch } from '@/lib/api';
 import type { ReservationDto, RoomDto, StayDto } from '@resmart/contracts';
 
@@ -19,10 +19,11 @@ export default async function StaysPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const sp = await searchParams;
-  const [stays, reservations, rooms] = await Promise.all([
+  const [stays, reservations, rooms, requests] = await Promise.all([
     apiFetch<StayDto[]>('/stays'),
     apiFetch<ReservationDto[]>('/reservations'),
-    apiFetch<RoomDto[]>('/rooms')
+    apiFetch<RoomDto[]>('/rooms'),
+    apiFetch<{ id: string; reservationId: string; kind: string; note: string | null }[]>('/requests')
   ]);
 
   const stayList = stays.status === 200 ? stays.data : [];
@@ -137,6 +138,42 @@ export default async function StaysPage({
             )}
           </tbody>
         </table>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Richieste ospiti</h3>
+        {requests.status > 299 ? (
+          <p className="text-sm text-red-700">Richieste non disponibili.</p>
+        ) : requests.data.length === 0 ? (
+          <p className="text-sm text-stone-500">Nessuna richiesta aperta.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {requests.data.map((request) => (
+              <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-2 last:border-0">
+                <span>
+                  {guestOf.get(request.reservationId) ?? request.reservationId.slice(0, 8)} · {request.kind}
+                  {request.note ? ` — ${request.note}` : ''}
+                </span>
+                <span className="flex gap-2">
+                  <form action={resolveRequest}>
+                    <input type="hidden" name="id" value={request.id} />
+                    <input type="hidden" name="status" value="done" />
+                    <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100">
+                      Gestita
+                    </button>
+                  </form>
+                  <form action={resolveRequest}>
+                    <input type="hidden" name="id" value={request.id} />
+                    <input type="hidden" name="status" value="declined" />
+                    <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100">
+                      Rifiuta
+                    </button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

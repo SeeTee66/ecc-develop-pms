@@ -330,6 +330,7 @@ export class PublicBookingService {
   private toBookingDto(row: schema.ReservationRow): Omit<PublicBookingDto, 'deposit' | 'cancellation'> {
     return {
       reservationId: row.id,
+      portalToken: row.portalToken,
       roomId: row.roomId,
       guestName: row.guestName,
       guestId: row.guestId ?? null,

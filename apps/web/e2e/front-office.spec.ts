@@ -373,3 +373,41 @@ test('guests: create a profile, register consent and anonymise it (GDPR)', async
   await page.getByRole('row', { name: /Elena Test/ }).getByRole('button', { name: 'Anonimizza (GDPR)' }).click();
   await expect(page.getByText('Nessun ospite censito.')).toBeVisible();
 });
+
+test('guest portal: arrival time and a pre-stay request reach reception', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Camera Portale');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('120');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+  await expect(page.getByRole('row', { name: /Camera Portale/ })).toBeVisible();
+
+  await page.goto(`/book/${tenant.slug}?from=${CHECK_IN}&to=${CHECK_OUT}`);
+  const card = page.locator('article').filter({ hasText: 'Camera Portale' });
+  await card.getByLabel('Nome').fill('Giulia Portale');
+  await card.getByLabel('Email').fill('giulia.portale@example.com');
+  await card.getByRole('button', { name: 'Prenota' }).click();
+
+  const status = page.getByRole('status');
+  await expect(status).toContainText('Prenotazione registrata');
+  await page.getByRole('link', { name: 'Gestisci il soggiorno' }).click();
+
+  await expect(page.getByText('Ciao Giulia')).toBeVisible();
+  await page.getByLabel('Orario previsto').fill('20:15');
+  await page.getByRole('button', { name: 'Salva orario' }).click();
+  await expect(page.getByRole('status')).toContainText('Orario di arrivo salvato');
+
+  await page.getByLabel('Cosa ti serve').selectOption({ label: 'Culla' });
+  await page.getByLabel('Dettagli').fill('Culla per bimba di 2 anni');
+  await page.getByRole('button', { name: 'Invia richiesta' }).click();
+  await expect(page.getByRole('status')).toContainText('Richiesta inviata');
+  await expect(page.getByText('Culla — Culla per bimba di 2 anni')).toBeVisible();
+
+  // Reception sees the same request and closes it.
+  await page.goto('/stays');
+  const requestRow = page.locator('li').filter({ hasText: 'Culla per bimba di 2 anni' }).first();
+  await expect(requestRow).toBeVisible();
+  await requestRow.getByRole('button', { name: 'Gestita' }).click();
+  await expect(page.getByText('Nessuna richiesta aperta.')).toBeVisible();
+});

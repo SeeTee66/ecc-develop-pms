@@ -27,7 +27,7 @@ Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e 
 - [x] X.1 Backup/restore automatizzati + procedura DR documentata e provata — backup logico con manifest/checksum/cifratura AES-256-GCM, timer systemd 6h + retention 14g, restore provato riga per riga (RLS, sequence, FK, journal) su PostgreSQL reale; runbook in `docs/runbook-backup-restore.md`
 - [x] X.2 Security review: threat model, dipendenze, segreti, OWASP top 10 — report in `docs/security-review.md`; remediation: guard SSRF webhook, rate limit login, anti formula-injection CSV, security headers API/web, override dipendenze (audit 25→7) e drizzle 0.45.4; test dedicati (security.spec.ts, e2e/security.spec.ts)
 - [x] X.3 Test di carico e calibrazione NFR — harness `load-test.mjs` + `bench-seed.mjs`, misure reali su 26k e 508k righe (p95 48–50 ms, 0 errori; backup 10,9 s / restore 7,5 s), report in `docs/nfr-calibration.md` ed evidenze JSON; RPO 6h vs target 15 min resta decisione PO (DEC-09)
-- [ ] X.4 Migrazione PMS legacy (E2E-15) senza downtime
+- [ ] X.4 Migrazione PMS legacy (E2E-15) senza downtime — **bloccato**: serve un campione reale di export del legacy (formato, campi, volumi), la mappa codici e la policy di cutover del Product Owner; senza formato un parser sarebbe inventato
 - [ ] X.5 Documentazione utente e runbook operativo
 
 ## Bloccati da terzi (non eseguibili dall'agente)

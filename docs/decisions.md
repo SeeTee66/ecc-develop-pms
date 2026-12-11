@@ -35,13 +35,17 @@ Stati:
 | DEC-03c | Comunicazioni | **Solo Resend (email)**; Twilio/SMS rimandati | Inbox nativa, trasporto via provider |
 | DEC-06 | Fiscalità | **Nessun provider fiscale in T2**: solo documenti non fiscali + export per il commercialista | Il prodotto **non è commercializzabile come fiscalmente conforme** finché non si sceglie un provider e si valida la normativa |
 
-## Default proposti — ANCORA DA CONFERMARE
+## Confermate il 2026-12-09 (sessione di chiusura)
 
-Restano aperti; sono reversibili (l'interfaccia connettore resta multi-provider) ma vanno confermati **prima di scrivere i relativi adapter**.
-
-| ID | Decisione | Default proposto |
-|---|---|---|
-| DEC-07b | Provider AI (Resmart AI, default assistivo A1) | OpenAI con elaborazione dati in UE; mai bypass delle regole deterministiche (serve da T3) |
+| ID | Decisione | Scelta del Product Owner | Conseguenza dichiarata |
+|---|---|---|---|
+| DEC-06 | Fiscalità | **Nessun documento fiscale**: solo documenti non fiscali + export per il commercialista | Il prodotto **non è conforme fiscalmente** e non è vendibile in Italia così com'è: la scelta è consapevole e resta scritta |
+| DEC-03a/b/c | Provider live | Sandbox finché non arrivano credenziali/contratti | Stripe, SiteMinder e Resend live restano **NON ESEGUITI** |
+| DEC-07b | AI | **Sola lettura**: riassunti e bozze con audit, fallback, valutazioni; nessuna azione autonoma | Nessuna modifica a inventario, prezzi, ruoli o denaro da parte dell'AI |
+| DEC-08 | Soglie monetarie AI | Livello A1 assistivo, **zero spesa autonoma** | Ogni spesa futura richiede una nuova decisione |
+| DEC-16 | Priorità T4 | **Automation engine deterministico** prima degli altri pilastri | Regole autorizzate e reversibili, nessuna azione non tracciata |
+| DEC-17 | Requisiti trasversali | **Disaster recovery + backup/restore + security review** prima del go-live | Da eseguire prima di definire il prodotto commercializzabile |
+| DEC-18 | Push/CI | Push su `main` autorizzato dal Product Owner | **Bloccato**: l'ambiente non ha credenziali GitHub (`could not read Username`); nessun push è stato eseguito |
 
 ## Rimandate alla tranche indicata (non bloccanti per T0)
 

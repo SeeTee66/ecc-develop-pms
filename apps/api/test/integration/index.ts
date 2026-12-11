@@ -44,6 +44,13 @@ import type {
   GroupPickupResultDto,
   RevenueSuggestionDto,
   OperationsReportDto,
+  AutomationRuleDto,
+  AutomationRunDto,
+  AutomationDispatchResultDto,
+  AutomationSimulationDto,
+  AutomationSettingsDto,
+  CreateAutomationRuleRequest,
+  EventDto,
   CreateRoomBlockRequest
 } from '@resmart/contracts';
 
@@ -235,6 +242,42 @@ export class ApiClient {
     return this.request("GET", `/operations/reports?from=${from}&to=${to}`);
   }
 
+  // ── Automation (T4.1, FR-23) ────────────────────────────────
+  listAutomationEvents(): Promise<ApiResponse<EventDto[]>> {
+    return this.request("GET", "/automation/events");
+  }
+
+  listAutomationRules(): Promise<ApiResponse<AutomationRuleDto[]>> {
+    return this.request("GET", "/automation/rules");
+  }
+
+  createAutomationRule(body: CreateAutomationRuleRequest): Promise<ApiResponse<AutomationRuleDto>> {
+    return this.request("POST", "/automation/rules", body);
+  }
+
+  updateAutomationRule(id: string, enabled: boolean): Promise<ApiResponse<AutomationRuleDto>> {
+    return this.request("PATCH", `/automation/rules/${id}`, { enabled });
+  }
+
+  simulateAutomation(id: string, eventId: number): Promise<ApiResponse<AutomationSimulationDto>> {
+    return this.request("POST", `/automation/rules/${id}/simulate`, { eventId });
+  }
+
+  dispatchAutomation(eventId?: number): Promise<ApiResponse<AutomationDispatchResultDto>> {
+    return this.request("POST", "/automation/dispatch", eventId ? { eventId } : {});
+  }
+
+  listAutomationRuns(ruleId?: string): Promise<ApiResponse<AutomationRunDto[]>> {
+    return this.request("GET", `/automation/runs${ruleId ? `?ruleId=${ruleId}` : ""}`);
+  }
+
+  getAutomationSettings(): Promise<ApiResponse<AutomationSettingsDto>> {
+    return this.request("GET", "/automation/settings");
+  }
+
+  setAutomationPaused(paused: boolean): Promise<ApiResponse<AutomationSettingsDto>> {
+    return this.request("PATCH", "/automation/settings", { paused });
+  }
 
   // ── Group blocks / allotment (T3.7, FR-10-04) ───────────────
   listGroups(): Promise<ApiResponse<GroupBlockDto[]>> {

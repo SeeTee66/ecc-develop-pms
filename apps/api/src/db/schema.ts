@@ -708,6 +708,9 @@ export type UpsellOfferRow = typeof upsellOffers.$inferSelect;
 export type UpsellSaleRow = typeof upsellSales.$inferSelect;
 export type GroupBlockRow = typeof groupBlocks.$inferSelect;
 export type PricingSuggestionRow = typeof pricingSuggestions.$inferSelect;
+export type AutomationRuleRow = typeof automationRules.$inferSelect;
+export type AutomationRunRow = typeof automationRuns.$inferSelect;
+export type AutomationSettingsRow = typeof automationSettings.$inferSelect;
 
 // ---------------------------------------------------------------------------
 // Group blocks / allotment (T3.7, FR-10-04) — a contract that holds inventory
@@ -782,8 +785,71 @@ export const pricingSuggestions = pgTable(
   ]
 );
 
+// ---------------------------------------------------------------------------
+// Deterministic automation engine (T4.1, FR-23) — rules, executions, kill switch
+// ---------------------------------------------------------------------------
+// Rules react to outbox events and may only create operational tasks: they never
+// spend money, send messages or change prices (DEC-16, FR-23-04).
+
+export const automationRules = pgTable(
+  "automation_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    eventType: text("event_type").notNull(),
+    taskType: text("task_type").notNull().$type<import("@resmart/contracts").TaskType>(),
+    title: text("title").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    version: integer("version").notNull().default(1),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [
+    uniqueIndex("automation_rules_name_uniq").on(t.tenantId, sql`lower(${t.name})`),
+    index("automation_rules_event_idx").on(t.tenantId, t.eventType, t.enabled)
+  ]
+);
+
+export const automationRuns = pgTable(
+  "automation_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => automationRules.id, { onDelete: "cascade" }),
+    ruleVersion: integer("rule_version").notNull(),
+    eventId: bigint("event_id", { mode: "number" }).notNull(),
+    eventType: text("event_type").notNull(),
+    aggregateId: uuid("aggregate_id").notNull(),
+    status: text("status").notNull().$type<"executed" | "skipped" | "failed">(),
+    detail: text("detail"),
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [
+    uniqueIndex("automation_runs_once").on(t.tenantId, t.ruleId, t.eventId),
+    index("automation_runs_rule_idx").on(t.tenantId, t.ruleId, t.createdAt)
+  ]
+);
+
+export const automationSettings = pgTable("automation_settings", {
+  tenantId: uuid("tenant_id")
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  paused: boolean("paused").notNull().default(false),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+});
+
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

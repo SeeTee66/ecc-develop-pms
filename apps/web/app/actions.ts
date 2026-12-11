@@ -504,3 +504,51 @@ export async function dismissRevenueSuggestion(formData: FormData): Promise<void
   if (res.status > 299) redirect("/revenue?error=invalid");
   redirect(from && to ? `/revenue?from=${from}&to=${to}` : "/revenue");
 }
+
+/** Automation (T4.1): create a task-only rule. */
+export async function createAutomationRule(formData: FormData): Promise<void> {
+  const name = String(formData.get("name") ?? "").trim();
+  const eventType = String(formData.get("eventType") ?? "").trim();
+  const taskType = String(formData.get("taskType") ?? "").trim();
+  const title = String(formData.get("title") ?? "").trim();
+  if (!name || !eventType || !taskType || !title) redirect("/automation?error=invalid");
+
+  const res = await apiFetch("/automation/rules", {
+    method: "POST",
+    body: JSON.stringify({ name, eventType, taskType, title })
+  });
+  revalidatePath("/automation");
+  if (res.status > 299) redirect("/automation?error=invalid");
+}
+
+/** Enable or disable a rule without deleting its history. */
+export async function toggleAutomationRule(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  const enabled = String(formData.get("enabled") ?? "") === "true";
+  if (!id) redirect("/automation?error=invalid");
+
+  const res = await apiFetch(`/automation/rules/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ enabled })
+  });
+  revalidatePath("/automation");
+  if (res.status > 299) redirect("/automation?error=invalid");
+}
+
+/** Tenant kill switch: when paused, no new execution starts. */
+export async function toggleAutomationPause(formData: FormData): Promise<void> {
+  const paused = String(formData.get("paused") ?? "") === "true";
+  const res = await apiFetch("/automation/settings", {
+    method: "PATCH",
+    body: JSON.stringify({ paused })
+  });
+  revalidatePath("/automation");
+  if (res.status > 299) redirect("/automation?error=invalid");
+}
+
+/** Drain pending outbox events through the enabled rules (deterministic batch). */
+export async function runAutomationDispatch(): Promise<void> {
+  const res = await apiFetch("/automation/dispatch", { method: "POST", body: "{}" });
+  revalidatePath("/automation");
+  if (res.status > 299) redirect("/automation?error=conflict");
+}

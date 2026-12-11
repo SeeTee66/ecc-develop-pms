@@ -88,6 +88,11 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   // Operational reports (T3.9, FR-17/22)
   "reports.operations": ["admin", "duty_manager", "accounting", "reception"],
 
+  // Deterministic automation (T4.1, FR-23) — task-only actions, kill switch
+  "automation.read": ["admin", "duty_manager"],
+  "automation.manage": ["admin", "duty_manager"],
+  "automation.run": ["admin", "duty_manager"],
+
   // Read-only AI (T3.5, DEC-07b/DEC-08)
   'ai.read': ['admin', 'duty_manager', 'reception'],
   'ai.use': ['admin', 'duty_manager', 'reception'],

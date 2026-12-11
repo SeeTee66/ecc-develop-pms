@@ -18,7 +18,7 @@ Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e 
 
 ## T4 — Intelligenza avanzata (ordine DEC-16)
 
-- [ ] T4.1 Automation engine deterministico (regole autorizzate, esecuzione tracciata, nessuna spesa)
+- [x] T4.1 Automation engine deterministico (regole autorizzate, esecuzione tracciata, nessuna spesa)
 - [ ] T4.2 API pubblica + webhook in uscita (firma, retry, log)
 - [ ] T4.3 Multi-proprietà / catene (aggregazione, permessi cross-tenant espliciti)
 

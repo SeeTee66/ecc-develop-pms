@@ -1092,3 +1092,77 @@ export const operationsReportDto = z.object({
 });
 
 export type OperationsReportDto = z.infer<typeof operationsReportDto>;
+
+// ---------------------------------------------------------------------------
+// Deterministic automation (T4.1, FR-23) — rules, runs, kill switch
+// ---------------------------------------------------------------------------
+export const automationRuleDto = z.object({
+  id: uuid,
+  name: z.string(),
+  eventType: z.string(),
+  taskType: taskTypeSchema,
+  title: z.string(),
+  enabled: z.boolean(),
+  version: z.number().int(),
+  createdAt: isoDateTime
+});
+
+export const createAutomationRuleRequest = z.object({
+  name: z.string().min(2).max(120),
+  eventType: z.string().min(3).max(80), // outbox event, e.g. reservation.confirmed
+  taskType: taskTypeSchema,
+  title: z.string().min(2).max(200)
+});
+
+export const updateAutomationRuleRequest = z.object({ enabled: z.boolean() });
+
+export const automationRunDto = z.object({
+  id: uuid,
+  ruleId: uuid,
+  ruleName: z.string(),
+  ruleVersion: z.number().int(),
+  eventId: z.number().int(),
+  eventType: z.string(),
+  aggregateId: uuid,
+  status: z.enum(["executed", "skipped", "failed"]),
+  detail: z.string().nullable(),
+  taskId: uuid.nullable(),
+  createdAt: isoDateTime
+});
+
+export const automationDispatchResultDto = z.object({
+  processedEvents: z.number().int(),
+  executed: z.number().int(),
+  skipped: z.number().int(),
+  failed: z.number().int(),
+  runs: z.array(automationRunDto)
+});
+
+export const automationSimulationDto = z.object({
+  ruleId: uuid,
+  eventId: z.number().int(),
+  wouldRun: z.boolean(),
+  taskTitle: z.string().nullable(),
+  reason: z.string()
+});
+
+export const automationSettingsDto = z.object({
+  paused: z.boolean(),
+  updatedAt: isoDateTime.nullable()
+});
+
+export const automationDispatchRequest = z.object({ eventId: z.number().int().positive().optional() });
+export const automationSimulateRequest = z.object({ eventId: z.number().int().positive() });
+export const updateAutomationSettingsRequest = z.object({ paused: z.boolean() });
+
+export type AutomationRuleDto = z.infer<typeof automationRuleDto>;
+export type CreateAutomationRuleRequest = z.input<typeof createAutomationRuleRequest>;
+export type UpdateAutomationRuleRequest = z.input<typeof updateAutomationRuleRequest>;
+export type AutomationRunDto = z.infer<typeof automationRunDto>;
+export type AutomationDispatchResultDto = z.infer<typeof automationDispatchResultDto>;
+export type AutomationSimulationDto = z.infer<typeof automationSimulationDto>;
+export type AutomationSettingsDto = z.infer<typeof automationSettingsDto>;
+
+export type AutomationDispatchRequest = z.input<typeof automationDispatchRequest>;
+export type AutomationSimulateRequest = z.input<typeof automationSimulateRequest>;
+export type UpdateAutomationSettingsRequest = z.input<typeof updateAutomationSettingsRequest>;

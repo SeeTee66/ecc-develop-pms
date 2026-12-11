@@ -589,3 +589,46 @@ test("operations: housekeeping performance, forecast and segments in one report"
   await expect(direct).toContainText("Diretta");
   await expect(direct).toContainText("200.00 EUR");
 });
+
+test("automation: a confirmed reservation creates its task once through the rule engine", async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel("Nome").fill("Camera Auto");
+  await page.getByLabel("Tariffa base (EUR/notte)").fill("100");
+  await page.getByRole("button", { name: "Aggiungi camera" }).click();
+  await expect(page.getByRole("row", { name: /Camera Auto/ })).toBeVisible();
+
+  await page.goto("/automation");
+  await page.getByLabel("Nome").fill("Prepara conferma");
+  await page.getByLabel("Evento").selectOption({ label: "Prenotazione confermata" });
+  await page.locator("select[name=taskType]").selectOption({ label: "Ispezione" });
+  await page.getByLabel("Titolo attività").fill("Camera da preparare (auto)");
+  await page.getByRole("button", { name: "Crea regola" }).click();
+  await expect(page.getByTestId("automation-rule").filter({ hasText: "Prepara conferma" })).toContainText("Attiva");
+
+  await page.goto(`/reservations?from=${isoDate(40)}&to=${isoDate(42)}`);
+  await page.locator("select[name=roomId]").selectOption({ label: "Camera Auto" });
+  await page.locator("input[name=checkIn]").fill(isoDate(40));
+  await page.locator("input[name=checkOut]").fill(isoDate(42));
+  await page.getByLabel("Ospite", { exact: true }).fill("Ospite Auto");
+  await page.getByRole("button", { name: "Prenota" }).click();
+  const row = page.getByRole("row", { name: /Ospite Auto/ });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Conferma" }).click();
+  await expect(page.getByRole("row", { name: /Ospite Auto/ })).toContainText("Confermata");
+
+  await page.goto("/automation");
+  await page.getByRole("button", { name: "Elabora eventi" }).click();
+  const run = page.getByTestId("automation-run").filter({ hasText: "Prepara conferma" });
+  await expect(run).toContainText("Eseguita");
+
+  await page.goto("/housekeeping");
+  await expect(page.getByRole("row", { name: /Camera da preparare \(auto\)/ })).toBeVisible();
+
+  // Dispatching again does not duplicate the effect of the same cause.
+  await page.goto("/automation");
+  await page.getByRole("button", { name: "Elabora eventi" }).click();
+  await page.goto("/housekeeping");
+  await expect(page.getByRole("row", { name: /Camera da preparare \(auto\)/ })).toHaveCount(1);
+});

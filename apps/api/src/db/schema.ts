@@ -463,6 +463,63 @@ export const guests = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Organizations over properties (T4.3, DEC-19/20/21/22, option B)
+// ---------------------------------------------------------------------------
+
+export const organizations = pgTable('organizations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export const organizationMembers = pgTable(
+  'organization_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull().$type<'org_admin' | 'org_viewer'>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex('organization_members_uniq').on(t.organizationId, t.userId)]
+);
+
+export const propertyConsentCodes = pgTable('property_consent_codes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+  issuedBy: uuid('issued_by').references(() => users.id, { onDelete: 'set null' }),
+  issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true })
+});
+
+export const propertyGrants = pgTable(
+  'property_grants',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
+    grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: uuid('revoked_by').references(() => users.id, { onDelete: 'set null' })
+  },
+  (t) => [index('property_grants_tenant_idx').on(t.tenantId)]
+);
+
+// ---------------------------------------------------------------------------
 // Upselling (T3.6, FR-15)
 // ---------------------------------------------------------------------------
 
@@ -844,6 +901,8 @@ export type GuestRequestRow = typeof guestRequests.$inferSelect;
 export type AiSuggestionRow = typeof aiSuggestions.$inferSelect;
 export type UpsellOfferRow = typeof upsellOffers.$inferSelect;
 export type UpsellSaleRow = typeof upsellSales.$inferSelect;
+export type OrganizationRow = typeof organizations.$inferSelect;
+export type PropertyGrantRow = typeof propertyGrants.$inferSelect;
 export type DateRestrictionRow = typeof dateRestrictions.$inferSelect;
 export type DateRateRow = typeof dateRates.$inferSelect;
 export type GroupBlockRow = typeof groupBlocks.$inferSelect;

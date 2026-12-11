@@ -79,6 +79,10 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'guests.write': ['admin', 'duty_manager', 'reception'],
   'guests.erase': ['admin', 'duty_manager'],
 
+  // Organizations over properties (T4.3)
+  'organization.read': ['admin', 'duty_manager'],
+  'organization.manage': ['admin'],
+
   // Upselling (T3.6, FR-15)
   'upsells.read': ['admin', 'duty_manager', 'reception'],
   'upsells.sell': ['admin', 'duty_manager', 'reception'],

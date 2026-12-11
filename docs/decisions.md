@@ -45,6 +45,13 @@ Stati:
 | DEC-08 | Soglie monetarie AI | Livello A1 assistivo, **zero spesa autonoma** | Ogni spesa futura richiede una nuova decisione |
 | DEC-16 | Priorità T4 | **Automation engine deterministico** prima degli altri pilastri | Regole autorizzate e reversibili, nessuna azione non tracciata |
 | DEC-17 | Requisiti trasversali | **Disaster recovery + backup/restore + security review** prima del go-live | Da eseguire prima di definire il prodotto commercializzabile |
+| DEC-19 | Modello multi-proprietà | **B**: organizzazione sopra il tenant, RLS invariata, aggregazione applicativa | Rischio basso; ARCH-01 intatto; nessuna migrazione di massa delle tabelle |
+| DEC-20 | Autorità dei grant cross-proprietà | **solo admin di organizzazione**, con codice di consenso monouso emesso dall'admin della struttura | Una struttura non può essere aggregata senza il suo consenso; revoca in qualsiasi momento |
+| DEC-21 | Identità utente | **per organizzazione**: un utente può appartenere a più organizzazioni | `organization_members` separata dai ruoli di struttura |
+| DEC-22 | Tempistica T4.3 | **post-lancio**, con deroga dichiarata a FR-25-01 (P1) | Il lancio single-property resta possibile |
+| DEC-23 | Cutover migrazione legacy | **big bang** in finestra notturna, vecchio sistema spento | Resta bloccato dal campione di export reale (X.4) |
+| DEC-24 | RPO (DEC-09) | **rimandato alla fase di produzione** | Il RPO reale resta 6h finché non si decide PITR/backup 15 min; dichiarato |
+
 | DEC-18 | Push/CI | Push su `main` autorizzato dal Product Owner | **ESEGUITO** il 2026-12-11: deploy key SSH `resmart-deploy-ecc` (read/write) sul repo; 64 commit pushati; CI GitHub **verde** (run 48846472173) |
 
 ## Rimandate alla tranche indicata (non bloccanti per T0)

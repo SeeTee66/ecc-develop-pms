@@ -560,6 +560,40 @@ export const analyticsDto = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Organizations over properties (T4.3, DEC-19/20/21/22)
+// ---------------------------------------------------------------------------
+
+export const organizationDto = z.object({
+  id: uuid,
+  name: z.string(),
+  role: z.enum(['org_admin', 'org_viewer'])
+});
+
+export const createOrganizationRequest = z.object({ name: z.string().min(2).max(120) });
+
+export const propertyGrantDto = z.object({
+  tenantId: uuid,
+  slug: z.string(),
+  name: z.string(),
+  grantedAt: isoDateTime
+});
+
+export const organizationPropertyKpiDto = z.object({
+  tenantId: uuid,
+  slug: z.string(),
+  name: z.string(),
+  rooms: z.number().int().nonnegative(),
+  occupied: z.number().int().nonnegative(),
+  arrivalsToday: z.number().int().nonnegative(),
+  departuresToday: z.number().int().nonnegative(),
+  revenue30d: moneyDto
+});
+
+export const grantPropertyRequest = z.object({ slug: z.string().min(1).max(80), consentCode: z.string().min(8).max(64) });
+
+export const consentCodeDto = z.object({ code: z.string(), expiresAt: isoDateTime });
+
+// ---------------------------------------------------------------------------
 // Upselling (T3.6, FR-15)
 // ---------------------------------------------------------------------------
 
@@ -1327,6 +1361,11 @@ export type UpsellOfferDto = z.infer<typeof upsellOfferDto>;
 export type CreateUpsellOfferRequest = z.input<typeof createUpsellOfferRequest>;
 export type SellUpsellRequest = z.input<typeof sellUpsellRequest>;
 export type UpsellSaleDto = z.infer<typeof upsellSaleDto>;
+export type OrganizationDto = z.infer<typeof organizationDto>;
+export type PropertyGrantDto = z.infer<typeof propertyGrantDto>;
+export type OrganizationPropertyKpiDto = z.infer<typeof organizationPropertyKpiDto>;
+export type GrantPropertyRequest = z.input<typeof grantPropertyRequest>;
+export type ConsentCodeDto = z.infer<typeof consentCodeDto>;
 export type PortalPreferencesRequest = z.input<typeof portalPreferencesRequest>;
 export type CreatePortalRequest = z.input<typeof createPortalRequest>;
 export type ResolveGuestRequestRequest = z.input<typeof resolveGuestRequestRequest>;

@@ -332,6 +332,47 @@ export async function resolveTicket(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/housekeeping?error=invalid');
 }
 
+export async function createOrganization(formData: FormData): Promise<void> {
+  const name = String(formData.get('name') ?? '').trim();
+  if (!name) redirect('/organization?error=invalid');
+  const res = await apiFetch('/organizations', { method: 'POST', body: JSON.stringify({ name }) });
+  if (res.status > 299) redirect('/organization?error=exists');
+  revalidatePath('/organization');
+  redirect('/organization?created=1');
+}
+
+export async function issueConsentCode(): Promise<void> {
+  const res = await apiFetch<{ code: string }>('/organizations/consent-code', { method: 'POST' });
+  if (res.status > 299) redirect('/organization?error=code');
+  redirect(`/organization?code=${encodeURIComponent(res.data.code)}`);
+}
+
+export async function grantProperty(formData: FormData): Promise<void> {
+  const organizationId = String(formData.get('organizationId') ?? '');
+  const slug = String(formData.get('slug') ?? '').trim();
+  const consentCode = String(formData.get('consentCode') ?? '').trim();
+  if (!organizationId || !slug || !consentCode) redirect('/organization?error=invalid');
+
+  const res = await apiFetch(`/organizations/${organizationId}/grants`, {
+    method: 'POST',
+    body: JSON.stringify({ slug, consentCode })
+  });
+  if (res.status === 409) redirect('/organization?error=consent');
+  if (res.status > 299) redirect('/organization?error=grant');
+  revalidatePath('/organization');
+  redirect('/organization?granted=1');
+}
+
+export async function revokePropertyGrant(formData: FormData): Promise<void> {
+  const organizationId = String(formData.get('organizationId') ?? '');
+  const tenantId = String(formData.get('tenantId') ?? '');
+  if (!organizationId || !tenantId) redirect('/organization?error=invalid');
+  const res = await apiFetch(`/organizations/${organizationId}/grants/${tenantId}`, { method: 'DELETE' });
+  if (res.status > 299) redirect('/organization?error=revoke');
+  revalidatePath('/organization');
+  redirect('/organization?revoked=1');
+}
+
 export async function generateAiDraft(formData: FormData): Promise<void> {
   const reservationId = String(formData.get('reservationId') ?? '');
   const intent = String(formData.get('intent') ?? 'general');

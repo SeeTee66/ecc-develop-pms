@@ -35,7 +35,7 @@ Stati:
 | DEC-03c | Comunicazioni | **Solo Resend (email)**; Twilio/SMS rimandati | Inbox nativa, trasporto via provider |
 | DEC-06 | Fiscalità | **Nessun provider fiscale in T2**: solo documenti non fiscali + export per il commercialista | Il prodotto **non è commercializzabile come fiscalmente conforme** finché non si sceglie un provider e si valida la normativa |
 
-## Confermate il 2026-12-09 (sessione di chiusura)
+## Confermate (9–11 dicembre 2026)
 
 | ID | Decisione | Scelta del Product Owner | Conseguenza dichiarata |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Stati:
 | DEC-23 | Cutover migrazione legacy | **big bang** in finestra notturna, vecchio sistema spento | Resta bloccato dal campione di export reale (X.4) |
 | DEC-24 | RPO (DEC-09) | **rimandato alla fase di produzione** | Il RPO reale resta 6h finché non si decide PITR/backup 15 min; dichiarato |
 
-| DEC-18 | Push/CI | Push su `main` autorizzato dal Product Owner | **ESEGUITO** il 2026-12-11: deploy key SSH `resmart-deploy-ecc` (read/write) sul repo; 64 commit pushati; CI GitHub **verde** (run 48846472173) |
+| DEC-18 | Push/CI | Push su `main` autorizzato dal Product Owner | **ESEGUITO** il 2026-12-11: deploy key SSH `resmart-deploy-ecc` (read/write) sul repo; primo push di 64 commit; CI GitHub verde sui commit successivi (run 48846472173, 48897469840) |
 
 ## Rimandate alla tranche indicata (non bloccanti per T0)
 
@@ -66,4 +66,4 @@ Stati:
 | DEC-14 | KPI e baseline di valore | T3 | Analytics |
 | DEC-15 | Policy provider offline | T2/T4 | Degradazione esplicita, mai silenzio |
 
-**Richieste di decisione aperte:** T4.3 multi-proprietà → `docs/decision-request-T4.3.md` (proposte DEC-19…DEC-22). Non sono decisioni approvate: nessuna implementazione prima della risposta del Product Owner.
+**Richieste di decisione aperte:** nessuna su T4.3 — DEC-19…DEC-22 sono state approvate dal Product Owner l'11 dicembre 2026 e T4.3 è consegnata (commit `f90001c`). `docs/decision-request-T4.3.md` resta come documento di confronto storico.

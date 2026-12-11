@@ -1,0 +1,18 @@
+# RESMART logical backup - one-shot unit driven by resmart-backup.timer.
+# Install: cp ops/backup/resmart-backup.* /etc/systemd/system/ && systemctl daemon-reload
+# Secrets: /etc/resmart/backup.env (chmod 600) with DATABASE_URL and BACKUP_ENCRYPTION_KEY.
+[Unit]
+Description=RESMART PMS logical backup and verification
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=resmart
+EnvironmentFile=/etc/resmart/backup.env
+Environment=BACKUP_DIR=/var/backups/resmart
+Environment=BACKUP_RETENTION_DAYS=14
+WorkingDirectory=/opt/resmart
+ExecStart=/usr/bin/node apps/api/scripts/pg-backup.mjs --prune 14
+ExecStartPost=/usr/bin/node apps/api/scripts/pg-restore.mjs --latest /var/backups/resmart --verify-only
+# A failed backup must be visible: systemd records the failure and monitoring
+# can alert on `systemctl status resmart-backup` / OnFailure hooks.

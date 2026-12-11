@@ -8,6 +8,9 @@
     "test:unit": "vitest run --config vitest.config.ts",
     "start:dev": "tsc -p tsconfig.json && node dist/main.js",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:backup": "node scripts/pg-backup.mjs",
+    "db:restore": "node scripts/pg-restore.mjs",
+    "db:backup:verify": "node scripts/pg-restore.mjs --verify-only",
     "build:watch": "tsc -p tsconfig.json --watch",
     "start": "node dist/main.js"
   },

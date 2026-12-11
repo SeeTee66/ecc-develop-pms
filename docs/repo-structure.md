@@ -52,9 +52,11 @@ ecc-develop-pms/
 │   ├── contracts/                  # single source of truth: schemi zod (DTO API, eventi outbox, payload provider)
 │   ├── config/                     # preset eslint / prettier / tsconfig
 │   └── testkit/                    # factory dati sintetici + fake provider (sandbox)
+├── ops/backup/                    # systemd timer + unità di backup/verifica (X.1)
 ├── docs/
 │   ├── specifica-resmart-pms.md     # la specifica (fonte di verità)
 │   ├── decisions.md                # registro DEC/ARCH con stati
+│   ├── runbook-backup-restore.md    # X.1: backup, restore, DR, drill
 │   └── repo-structure.md           # questo documento
 └── .github/workflows/ci.yml        # typecheck → lint → unit → integration (docker postgres) → build
 ```

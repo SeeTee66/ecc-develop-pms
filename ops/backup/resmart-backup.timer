@@ -1,0 +1,11 @@
+# Every 6 hours at :17 UTC - RPO = 6h until X.3 calibrates it with real volumes.
+# Install: systemctl enable --now resmart-backup.timer
+[Unit]
+Description=Run RESMART logical backup every 6 hours
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:17:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

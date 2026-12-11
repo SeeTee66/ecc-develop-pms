@@ -24,7 +24,7 @@ Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e 
 
 ## Trasversali — prima del go-live (ordine DEC-17)
 
-- [ ] X.1 Backup/restore automatizzati + procedura DR documentata e provata
+- [x] X.1 Backup/restore automatizzati + procedura DR documentata e provata — backup logico con manifest/checksum/cifratura AES-256-GCM, timer systemd 6h + retention 14g, restore provato riga per riga (RLS, sequence, FK, journal) su PostgreSQL reale; runbook in `docs/runbook-backup-restore.md`
 - [ ] X.2 Security review: threat model, dipendenze, segreti, OWASP top 10
 - [ ] X.3 Test di carico e calibrazione NFR (p95, RPO/RTO misurati, non dichiarati)
 - [ ] X.4 Migrazione PMS legacy (E2E-15) senza downtime

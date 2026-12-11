@@ -12,6 +12,7 @@ const NAV = [
   { href: '/reservations', label: 'Prenotazioni' },
   { href: '/stays', label: 'Soggiorni' },
   { href: '/guests', label: 'Ospiti' },
+  { href: '/messages', label: 'Messaggi' },
   { href: '/housekeeping', label: 'Housekeeping' },
   { href: '/cashiering', label: 'Cassa' },
   { href: '/rates', label: 'Tariffe' },

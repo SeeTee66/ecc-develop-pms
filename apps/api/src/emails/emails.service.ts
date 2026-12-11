@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { desc, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
 import { EMAIL_PROVIDER, type EmailProvider, type OutgoingEmail } from './email-provider';
@@ -17,6 +17,8 @@ export interface BookingConfirmationVars {
 export interface EmailLogDto {
   id: string;
   kind: string;
+  reservationId: string | null;
+  body: string | null;
   recipient: string;
   subject: string;
   provider: string;
@@ -75,8 +77,71 @@ export class EmailsService {
       return rows.map((row) => ({
         id: row.id,
         kind: row.kind,
+        reservationId: row.reservationId ?? null,
         recipient: row.recipient,
         subject: row.subject,
+        body: row.body ?? null,
+        provider: row.provider,
+        status: row.status,
+        createdAt: row.createdAt.toISOString()
+      }));
+    });
+  }
+
+  /** Staff → guest message, stored against the reservation for the portal thread. */
+  async sendGuestMessage(
+    tenantId: string,
+    reservationId: string,
+    subject: string,
+    body: string,
+    to: string
+  ): Promise<EmailLogDto> {
+    const result = await this.provider.send({ to, subject, text: body });
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const [row] = await db
+        .insert(schema.emailLog)
+        .values({
+          tenantId,
+          kind: 'guest_message',
+          reservationId,
+          recipient: to,
+          subject,
+          body,
+          provider: this.provider.name,
+          status: result.status,
+          providerRef: result.ref ?? null,
+          error: result.error ?? null
+        })
+        .returning();
+      return {
+        id: row!.id,
+        kind: row!.kind,
+        reservationId: row!.reservationId ?? null,
+        recipient: row!.recipient,
+        subject: row!.subject,
+        body: row!.body ?? null,
+        provider: row!.provider,
+        status: row!.status,
+        createdAt: row!.createdAt.toISOString()
+      };
+    });
+  }
+
+  /** Thread for one reservation, oldest first (portal + inbox read the same rows). */
+  async forReservation(tenantId: string, reservationId: string): Promise<EmailLogDto[]> {
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const rows = await db
+        .select()
+        .from(schema.emailLog)
+        .where(eq(schema.emailLog.reservationId, reservationId))
+        .orderBy(schema.emailLog.createdAt);
+      return rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        reservationId: row.reservationId ?? null,
+        recipient: row.recipient,
+        subject: row.subject,
+        body: row.body ?? null,
         provider: row.provider,
         status: row.status,
         createdAt: row.createdAt.toISOString()
@@ -92,6 +157,7 @@ export class EmailsService {
         kind,
         recipient: email.to,
         subject: email.subject,
+        body: email.text,
         provider: this.provider.name,
         status: result.status,
         providerRef: result.ref ?? null,

@@ -11,6 +11,7 @@ import type {
 } from '@resmart/contracts';
 import { DomainError } from '@resmart/domain';
 import { AuditService } from '../audit/audit.service';
+import { EmailsService } from '../emails/emails.service';
 
 function toRequestDto(row: schema.GuestRequestRow): GuestRequestDto {
   return {
@@ -31,7 +32,8 @@ function toRequestDto(row: schema.GuestRequestRow): GuestRequestDto {
 export class PortalService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
-    private readonly audit: AuditService
+    private readonly audit: AuditService,
+    private readonly emails: EmailsService
   ) {}
 
   async stay(token: string): Promise<StayPortalDto> {
@@ -69,7 +71,12 @@ export class PortalService {
         state: row.reservation.state,
         arrivalTime: row.reservation.arrivalTime ?? null,
         notes: row.reservation.guestNotes ?? null,
-        requests: requests.map(toRequestDto)
+        requests: requests.map(toRequestDto),
+        messages: (await this.emails.forReservation(reservation.tenantId, reservation.id)).map((m) => ({
+          subject: m.subject,
+          body: m.body,
+          createdAt: m.createdAt
+        }))
       };
     });
   }

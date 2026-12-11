@@ -71,6 +71,10 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'guests.write': ['admin', 'duty_manager', 'reception'],
   'guests.erase': ['admin', 'duty_manager'],
 
+  // Guest inbox (T3.4, FR-12/14)
+  'messages.read': ['admin', 'duty_manager', 'reception'],
+  'messages.send': ['admin', 'duty_manager', 'reception'],
+
   // Guest portal requests (T3.3, FR-13)
   'requests.read': ['admin', 'duty_manager', 'reception'],
   'requests.resolve': ['admin', 'duty_manager', 'reception'],

@@ -112,6 +112,10 @@ export default async function ReservationsPage({
             Ospite
             <input name="guestName" required placeholder="Mario Rossi" className="rounded-lg border border-stone-300 px-3 py-2" />
           </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Email ospite (facoltativa)
+            <input name="guestEmail" type="email" placeholder="ospite@example.com" className="rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
           <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
             Prenota
           </button>

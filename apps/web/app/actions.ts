@@ -95,13 +95,14 @@ export async function createReservation(formData: FormData): Promise<void> {
   const checkIn = String(formData.get('checkIn') ?? '');
   const checkOut = String(formData.get('checkOut') ?? '');
   const guestName = String(formData.get('guestName') ?? '').trim();
+  const guestEmail = String(formData.get('guestEmail') ?? '').trim();
   if (!roomId || !checkIn || !checkOut || !guestName || checkOut <= checkIn) {
     redirect('/reservations?error=invalid');
   }
 
   const res = await apiFetch('/reservations', {
     method: 'POST',
-    body: JSON.stringify({ roomId, checkIn, checkOut, guestName })
+    body: JSON.stringify({ roomId, checkIn, checkOut, guestName, guestEmail: guestEmail || undefined })
   });
   revalidatePath('/reservations');
   if (res.status !== 201) redirect('/reservations?error=' + (res.status === 409 ? 'conflict' : 'invalid'));
@@ -319,6 +320,20 @@ export async function resolveTicket(formData: FormData): Promise<void> {
   });
   revalidatePath('/housekeeping');
   if (res.status > 299) redirect('/housekeeping?error=invalid');
+}
+
+export async function sendGuestMessage(formData: FormData): Promise<void> {
+  const reservationId = String(formData.get('reservationId') ?? '');
+  const subject = String(formData.get('subject') ?? '').trim();
+  const body = String(formData.get('body') ?? '').trim();
+  if (!reservationId || !body) redirect('/messages?error=invalid');
+
+  await apiFetch(`/messages/reservations/${reservationId}`, {
+    method: 'POST',
+    body: JSON.stringify({ subject: subject || undefined, body })
+  });
+  revalidatePath('/messages');
+  redirect('/messages?sent=1');
 }
 
 export async function resolveRequest(formData: FormData): Promise<void> {

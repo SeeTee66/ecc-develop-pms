@@ -45,6 +45,7 @@ export function toReservationDto(
     roomName,
     guestName: row.guestName,
     guestId: row.guestId ?? null,
+    portalToken: row.portalToken ?? null,
     checkIn: row.checkIn,
     checkOut: row.checkOut,
     state: row.state,

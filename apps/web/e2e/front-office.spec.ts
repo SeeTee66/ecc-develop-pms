@@ -63,7 +63,7 @@ test('reservation lifecycle: create → confirm → availability blocked', async
   await page.locator('select[name="roomId"]').selectOption({ label: 'Suite E2E' });
   await page.locator('input[name="checkIn"]').fill(CHECK_IN);
   await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
-  await page.getByLabel('Ospite').fill('Giulia E2E');
+  await page.getByLabel('Ospite', { exact: true }).fill('Giulia E2E');
   await page.getByRole('button', { name: 'Prenota' }).click();
 
   const row = page.getByRole('row', { name: /Giulia E2E/ });
@@ -90,7 +90,7 @@ test('front-office: open stay from a confirmed reservation, check in, check out'
   await page.locator('select[name="roomId"]').selectOption({ label: 'Camera FO' });
   await page.locator('input[name="checkIn"]').fill(CHECK_IN);
   await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
-  await page.getByLabel('Ospite').fill('Luca E2E');
+  await page.getByLabel('Ospite', { exact: true }).fill('Luca E2E');
   await page.getByRole('button', { name: 'Prenota' }).click();
   const reservationRow = page.getByRole('row', { name: /Luca E2E/ });
   await reservationRow.getByRole('button', { name: 'Conferma' }).click();
@@ -231,7 +231,7 @@ test('cashiering: folio posts the sold nights, takes a payment and closes at zer
   await page.locator('select[name="roomId"]').selectOption({ label: 'Cassa FO' });
   await page.locator('input[name="checkIn"]').fill(CHECK_IN);
   await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
-  await page.getByLabel('Ospite').fill('Paolo Cassa');
+  await page.getByLabel('Ospite', { exact: true }).fill('Paolo Cassa');
   await page.getByRole('button', { name: 'Prenota' }).click();
 
   const reservationRow = page.getByRole('row', { name: /Paolo Cassa/ });
@@ -337,7 +337,7 @@ test('analytics: occupancy, ADR and RevPAR come from the sold nights', async ({ 
   await page.locator('select[name="roomId"]').selectOption({ label: 'Camera KPI' });
   await page.locator('input[name="checkIn"]').fill(CHECK_IN);
   await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
-  await page.getByLabel('Ospite').fill('Ospite KPI');
+  await page.getByLabel('Ospite', { exact: true }).fill('Ospite KPI');
   await page.getByRole('button', { name: 'Prenota' }).click();
   await expect(page.getByRole('row', { name: /Ospite KPI/ })).toContainText('Provvisoria');
 
@@ -410,4 +410,37 @@ test('guest portal: arrival time and a pre-stay request reach reception', async 
   await expect(requestRow).toBeVisible();
   await requestRow.getByRole('button', { name: 'Gestita' }).click();
   await expect(page.getByText('Nessuna richiesta aperta.')).toBeVisible();
+});
+
+test('messages: staff writes to the guest and the thread shows up in the portal', async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel('Nome').fill('Camera Inbox');
+  await page.getByLabel('Tariffa base (EUR/notte)').fill('90');
+  await page.getByRole('button', { name: 'Aggiungi camera' }).click();
+  await expect(page.getByRole('row', { name: /Camera Inbox/ })).toBeVisible();
+
+  await page.goto(`/reservations?from=${CHECK_IN}&to=${CHECK_OUT}`);
+  await page.locator('select[name="roomId"]').selectOption({ label: 'Camera Inbox' });
+  await page.locator('input[name="checkIn"]').fill(CHECK_IN);
+  await page.locator('input[name="checkOut"]').fill(CHECK_OUT);
+  await page.getByLabel('Ospite', { exact: true }).fill('Marco Inbox');
+  await page.getByLabel('Email ospite (facoltativa)').fill('marco.inbox@example.com');
+  await page.getByRole('button', { name: 'Prenota' }).click();
+  await expect(page.getByRole('row', { name: /Marco Inbox/ })).toBeVisible();
+
+  await page.goto('/messages');
+  const thread = page.locator('li').filter({ hasText: 'Marco Inbox' }).first();
+  await expect(thread).toContainText('marco.inbox@example.com');
+  await thread.getByLabel('Oggetto').fill('Benvenuto');
+  await thread.getByLabel('Testo').fill('La camera è pronta dalle 14.');
+  await thread.getByRole('button', { name: 'Invia' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Messaggio registrato');
+  const updated = page.locator('li').filter({ hasText: 'Marco Inbox' }).first();
+  await expect(updated).toContainText('La camera è pronta dalle 14.');
+
+  await updated.getByRole('link', { name: 'Portale ospite' }).click();
+  await expect(page.getByText('La camera è pronta dalle 14.')).toBeVisible();
 });

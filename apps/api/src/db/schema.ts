@@ -492,8 +492,10 @@ export const emailLog = pgTable(
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
     kind: text('kind').notNull(),
+    reservationId: uuid('reservation_id').references(() => reservations.id, { onDelete: 'cascade' }),
     recipient: text('recipient').notNull(),
     subject: text('subject').notNull(),
+    body: text('body'),
     provider: text('provider').notNull().$type<'sandbox' | 'resend'>(),
     status: text('status').notNull().$type<'recorded' | 'sent' | 'failed'>(),
     providerRef: text('provider_ref'),

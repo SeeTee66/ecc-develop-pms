@@ -117,6 +117,7 @@ export const reservationDto = z.object({
   roomName: z.string(),
   guestName: z.string(),
   guestId: uuid.nullable(),
+  portalToken: uuid.nullable(),
   checkIn: isoDate,
   checkOut: isoDate,
   state: reservationStateSchema,
@@ -541,6 +542,23 @@ export const analyticsDto = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Guest messaging (T3.4, FR-12/14)
+// ---------------------------------------------------------------------------
+
+export const sendGuestMessageRequest = z.object({
+  subject: z.string().min(3).max(120).optional(),
+  body: z.string().min(1).max(2000)
+});
+
+export const guestMessageDto = z.object({
+  id: uuid,
+  reservationId: uuid.nullable(),
+  subject: z.string(),
+  status: z.enum(['recorded', 'sent', 'failed']),
+  createdAt: isoDateTime
+});
+
+// ---------------------------------------------------------------------------
 // Guest portal (T3.3, FR-13) — tokenised, anonymous access per reservation
 // ---------------------------------------------------------------------------
 
@@ -563,7 +581,10 @@ export const stayPortalDto = z.object({
   state: reservationStateSchema,
   arrivalTime: z.string().nullable(),
   notes: z.string().nullable(),
-  requests: z.array(guestRequestDto)
+  requests: z.array(guestRequestDto),
+  messages: z.array(
+    z.object({ subject: z.string(), body: z.string().nullable(), createdAt: isoDateTime })
+  )
 });
 
 export const portalPreferencesRequest = z.object({
@@ -845,6 +866,8 @@ export type AnalyticsDayDto = z.infer<typeof analyticsDayDto>;
 export type AnalyticsPaceDto = z.infer<typeof analyticsPaceDto>;
 export type GuestRequestDto = z.infer<typeof guestRequestDto>;
 export type StayPortalDto = z.infer<typeof stayPortalDto>;
+export type SendGuestMessageRequest = z.input<typeof sendGuestMessageRequest>;
+export type GuestMessageDto = z.infer<typeof guestMessageDto>;
 export type PortalPreferencesRequest = z.input<typeof portalPreferencesRequest>;
 export type CreatePortalRequest = z.input<typeof createPortalRequest>;
 export type ResolveGuestRequestRequest = z.input<typeof resolveGuestRequestRequest>;

@@ -194,7 +194,7 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 
 ## Prossimi passi verificabili
 
-2. **T4 — prossimo item di backlog:** **T4.3 Multi-proprietà / catene** (aggregazione, permessi cross-tenant espliciti); i trasversali X.1–X.5 (DR, security review, carico, migrazione legacy, runbook) precedono il go-live (DEC-17).
+2. **T4 — prossimo item di backlog: T4.3 Multi-proprietà / catene — BLOCCATO da una decisione.** Oggi `tenant` coincide con la proprietà (ARCH-01: una connessione, RLS per `tenant_id`). L'aggregazione consolidata e i permessi cross-tenant espliciti richiedono di decidere se introdurre un livello organizzazione sopra i tenant o una tabella di grant fuori RLS con autorità bilaterale: entrambe modificano un invariante di sicurezza approvato e non possono essere scelte dall'agente. Opzioni da approvare: (a) organizzazione come entità sopra i tenant, con membership utente e grant letti dall'organizzazione; (b) tabella `property_grants` platform-level con approvazione del tenant destinatario; (c) rimandare T4.3 e procedere con i trasversali X.1–X.5 (DR, security review, carico, migrazione legacy, runbook) prima del go-live (DEC-17).
 2. **T4.2 limiti operativi**: pianificare uno scheduler per il drain dei webhook (oggi invocato da UI/endpoint) e un rate limit per chiave API prima dell'esposizione pubblica.
 2. **T2 — Base commercializzabile**: sbloccare PSP / channel manager / fiscale (DEC-03a/b/c, DEC-06), poi booking engine, connettore canali, adempimenti, analytics e onboarding.
 3. **Push e primo run CI** (autorizzazione al commit già data; il push richiede remote e credenziale).

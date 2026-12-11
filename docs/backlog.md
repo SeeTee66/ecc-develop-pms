@@ -20,7 +20,7 @@ Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e 
 
 - [x] T4.1 Automation engine deterministico (regole autorizzate, esecuzione tracciata, nessuna spesa)
 - [x] T4.2 API pubblica + webhook in uscita (firma, retry, log)
-- [ ] T4.3 Multi-proprietà / catene (aggregazione, permessi cross-tenant espliciti)
+- [ ] T4.3 Multi-proprietà / catene (aggregazione, permessi cross-tenant espliciti) — **bloccato**: serve una decisione del Product Owner sul modello organizzazione/proprietà e sull'autorità dei grant cross-tenant prima di modificare l'invariante ARCH-01 (tenant = proprietà, RLS per tenant)
 
 ## Trasversali — prima del go-live (ordine DEC-17)
 

@@ -266,7 +266,7 @@ export const roomBlockDto = z.object({
 
 export const folioStatusSchema = z.enum(['open', 'closed']);
 export const folioMovementTypeSchema = z.enum(['charge', 'payment']);
-export const folioMovementSourceSchema = z.enum(['room_night', 'manual']);
+export const folioMovementSourceSchema = z.enum(['room_night', 'manual', 'upsell']);
 
 export const folioMovementDto = z.object({
   id: uuid,
@@ -539,6 +539,35 @@ export const analyticsDto = z.object({
   adr: moneyDto,
   revpar: moneyDto,
   byDay: z.array(analyticsDayDto)
+});
+
+// ---------------------------------------------------------------------------
+// Upselling (T3.6, FR-15)
+// ---------------------------------------------------------------------------
+
+export const upsellOfferDto = z.object({
+  id: uuid,
+  name: z.string(),
+  description: z.string().nullable(),
+  price: moneyDto,
+  active: z.boolean()
+});
+
+export const createUpsellOfferRequest = z.object({
+  name: z.string().min(2).max(120),
+  description: z.string().max(500).optional(),
+  price: moneyDto
+});
+
+export const sellUpsellRequest = z.object({ stayId: uuid, offerId: uuid });
+
+export const upsellSaleDto = z.object({
+  id: uuid,
+  stayId: uuid,
+  offerId: uuid,
+  movementId: uuid,
+  price: moneyDto,
+  soldAt: isoDateTime
 });
 
 // ---------------------------------------------------------------------------
@@ -888,6 +917,10 @@ export type SendGuestMessageRequest = z.input<typeof sendGuestMessageRequest>;
 export type GuestMessageDto = z.infer<typeof guestMessageDto>;
 export type AiSuggestionDto = z.infer<typeof aiSuggestionDto>;
 export type AiDraftRequest = z.input<typeof aiDraftRequest>;
+export type UpsellOfferDto = z.infer<typeof upsellOfferDto>;
+export type CreateUpsellOfferRequest = z.input<typeof createUpsellOfferRequest>;
+export type SellUpsellRequest = z.input<typeof sellUpsellRequest>;
+export type UpsellSaleDto = z.infer<typeof upsellSaleDto>;
 export type PortalPreferencesRequest = z.input<typeof portalPreferencesRequest>;
 export type CreatePortalRequest = z.input<typeof createPortalRequest>;
 export type ResolveGuestRequestRequest = z.input<typeof resolveGuestRequestRequest>;

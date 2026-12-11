@@ -458,6 +458,52 @@ export const guests = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Upselling (T3.6, FR-15)
+// ---------------------------------------------------------------------------
+
+export const upsellOffers = pgTable(
+  'upsell_offers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    priceMinor: integer('price_minor').notNull(),
+    currency: text('currency').notNull(),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    deactivatedAt: timestamp('deactivated_at', { withTimezone: true })
+  },
+  (t) => [uniqueIndex('upsell_offers_name_uniq').on(t.tenantId, sql`lower(${t.name})`), index('upsell_offers_active_idx').on(t.tenantId, t.active)]
+);
+
+export const upsellSales = pgTable(
+  'upsell_sales',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    stayId: uuid('stay_id')
+      .notNull()
+      .references(() => stays.id, { onDelete: 'cascade' }),
+    offerId: uuid('offer_id')
+      .notNull()
+      .references(() => upsellOffers.id, { onDelete: 'restrict' }),
+    folioMovementId: uuid('folio_movement_id')
+      .notNull()
+      .references(() => folioMovements.id, { onDelete: 'cascade' }),
+    priceMinor: integer('price_minor').notNull(),
+    currency: text('currency').notNull(),
+    soldBy: uuid('sold_by').references(() => users.id, { onDelete: 'set null' }),
+    soldAt: timestamp('sold_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex('upsell_sales_once').on(t.tenantId, t.stayId, t.offerId)]
+);
+
+// ---------------------------------------------------------------------------
 // Read-only AI suggestions (T3.5, DEC-07b/DEC-08)
 // ---------------------------------------------------------------------------
 
@@ -656,9 +702,11 @@ export type EmailLogRow = typeof emailLog.$inferSelect;
 export type GuestRow = typeof guests.$inferSelect;
 export type GuestRequestRow = typeof guestRequests.$inferSelect;
 export type AiSuggestionRow = typeof aiSuggestions.$inferSelect;
+export type UpsellOfferRow = typeof upsellOffers.$inferSelect;
+export type UpsellSaleRow = typeof upsellSales.$inferSelect;
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

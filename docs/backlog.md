@@ -1,0 +1,40 @@
+# Backlog operativo — completamento RESMART PMS
+
+Ordine deciso dal Product Owner il 2026-12-09. L'agente esegue **il primo item non spuntato**, con test veri, documentazione aggiornata e commit atomico, poi passa al successivo **senza chiedere conferma**. Si ferma solo per: credenziali/contratti mancanti, decisioni di policy non ancora prese, azioni irreversibili.
+
+Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e build sono verdi e `docs/project-status.md` è aggiornato.
+
+## T3 — Differenziazione (in corso)
+
+- [x] T3.1 CRM ospiti (anagrafica, consensi, GDPR)
+- [x] T3.2 Pace/pickup su analytics
+- [x] T3.3 Portale ospite (token, orario, richieste)
+- [x] T3.4 Inbox messaggi staff↔ospite
+- [x] T3.5 AI in sola lettura (riassunti/bozze, fallback, audit)
+- [ ] T3.6 Upselling su folio (catalogo offerte, vendita → addebito in cassa, audit)
+- [ ] T3.7 Sales e gruppi (blocchi camere multipli, allotment, contratto gruppo)
+- [ ] T3.8 RMS assistito (suggerimenti prezzo in sola raccomandazione, nessuna applicazione)
+- [ ] T3.9 Report operativi (performance housekeeping, forecast, segmenti)
+
+## T4 — Intelligenza avanzata (ordine DEC-16)
+
+- [ ] T4.1 Automation engine deterministico (regole autorizzate, esecuzione tracciata, nessuna spesa)
+- [ ] T4.2 API pubblica + webhook in uscita (firma, retry, log)
+- [ ] T4.3 Multi-proprietà / catene (aggregazione, permessi cross-tenant espliciti)
+
+## Trasversali — prima del go-live (ordine DEC-17)
+
+- [ ] X.1 Backup/restore automatizzati + procedura DR documentata e provata
+- [ ] X.2 Security review: threat model, dipendenze, segreti, OWASP top 10
+- [ ] X.3 Test di carico e calibrazione NFR (p95, RPO/RTO misurati, non dichiarati)
+- [ ] X.4 Migrazione PMS legacy (E2E-15) senza downtime
+- [ ] X.5 Documentazione utente e runbook operativo
+
+## Bloccati da terzi (non eseguibili dall'agente)
+
+- [ ] B.1 Push su origin + CI verde → **serve una credenziale GitHub** (PAT o deploy key)
+- [ ] B.2 Stripe live → chiavi reali + validazione 3DS/rimborsi
+- [ ] B.3 SiteMinder live → contratto + credenziali
+- [ ] B.4 Resend live → API key + dominio verificato
+- [ ] B.5 Fiscalità → deciso: nessun documento fiscale (DEC-06), non conforme, dichiarato
+- [ ] B.6 Validazione legale/normativa (Alloggiati Web, imposta di soggiorno, statistica turistica)

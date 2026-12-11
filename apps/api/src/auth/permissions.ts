@@ -71,6 +71,11 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'guests.write': ['admin', 'duty_manager', 'reception'],
   'guests.erase': ['admin', 'duty_manager'],
 
+  // Upselling (T3.6, FR-15)
+  'upsells.read': ['admin', 'duty_manager', 'reception'],
+  'upsells.sell': ['admin', 'duty_manager', 'reception'],
+  'upsells.manage': ['admin', 'duty_manager'],
+
   // Read-only AI (T3.5, DEC-07b/DEC-08)
   'ai.read': ['admin', 'duty_manager', 'reception'],
   'ai.use': ['admin', 'duty_manager', 'reception'],

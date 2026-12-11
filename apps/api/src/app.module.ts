@@ -22,10 +22,11 @@ import { EmailsModule } from './emails/emails.module';
 import { GuestsModule } from './guests/guests.module';
 import { PortalModule } from './portal/portal.module';
 import { AiModule } from './ai/ai.module';
+import { UpsellsModule } from './upsells/upsells.module';
 import { SessionModule } from './session/session.module';
 import { EventsModule } from './events/events.module';
 
 @Module({
-  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule, FolioModule, TaskModule, MaintenanceModule, PublicBookingModule, PaymentsModule, ChannelsModule, ReportsModule, AnalyticsModule, EmailsModule, GuestsModule, PortalModule, AiModule]
+  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule, FolioModule, TaskModule, MaintenanceModule, PublicBookingModule, PaymentsModule, ChannelsModule, ReportsModule, AnalyticsModule, EmailsModule, GuestsModule, PortalModule, AiModule, UpsellsModule]
 })
 export class AppModule {}

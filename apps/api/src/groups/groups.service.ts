@@ -305,6 +305,8 @@ export class GroupsService {
         ? {
             currency: block.currency,
             totalMinor: block.rateMinor * nightsBetween(body.checkIn, body.checkOut),
+            subtotalMinor: block.rateMinor * nightsBetween(body.checkIn, body.checkOut),
+            adjustments: [],
             nights: Array.from({ length: nightsBetween(body.checkIn, body.checkOut) }, (_, i) => ({
               date: addIsoDays(body.checkIn, i),
               amountMinor: block.rateMinor as number,
@@ -326,6 +328,7 @@ export class GroupsService {
         checkOut: body.checkOut,
         state: "confirmed", // a group contract is already confirmed when the room is picked up
         totalMinor: quote.totalMinor,
+        subtotalMinor: quote.subtotalMinor,
         currency: quote.currency,
         pricedAt: new Date(),
         groupBlockId: block.id
@@ -343,6 +346,23 @@ export class GroupsService {
         planId: night.planId
       }))
     );
+
+    if (quote.adjustments.length > 0) {
+      await db.insert(schema.reservationPriceAdjustments).values(
+        quote.adjustments.map((line) => ({
+          tenantId,
+          reservationId: row.id,
+          adjustmentId: line.adjustmentId,
+          name: line.name,
+          kind: line.kind,
+          nights: line.nights,
+          perNightMinor: line.perNightMinor,
+          percent: line.percent,
+          amountMinor: line.amountMinor,
+          detail: line.detail
+        }))
+      );
+    }
 
     await this.consumeSegment(db, segment, body.checkIn, body.checkOut);
 

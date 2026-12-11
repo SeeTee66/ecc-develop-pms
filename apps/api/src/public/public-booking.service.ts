@@ -159,7 +159,7 @@ export class PublicBookingService {
       // stop-sell must not be bypassable through the booking engine.
       await this.assertRestrictionsFree(db, tenant.id, body.roomId, body.checkIn, body.checkOut);
 
-      const quote = await loadRoomQuote(db, body.roomId, body.checkIn, body.checkOut);
+      const quote = await loadRoomQuote(db, body.roomId, body.checkIn, body.checkOut, { occupancy: body.occupancy ?? 1 });
       const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60 * 1000);
 
       const [hold] = await db
@@ -175,6 +175,8 @@ export class PublicBookingService {
           state: 'active',
           expiresAt,
           totalMinor: quote.totalMinor,
+          subtotalMinor: quote.subtotalMinor,
+          quoteAdjustments: quote.adjustments,
           currency: quote.currency,
           quoteNights: quote.nights
         })
@@ -263,6 +265,7 @@ export class PublicBookingService {
           checkIn: hold.checkIn,
           checkOut: hold.checkOut,
           state: 'provisional',
+          subtotalMinor: hold.subtotalMinor,
           totalMinor: hold.totalMinor, // the price the guest was quoted
           currency: hold.currency,
           pricedAt,
@@ -275,6 +278,7 @@ export class PublicBookingService {
 
       await db.insert(schema.reservationRateNights).values(
         hold.quoteNights.map((night) => ({
+
           tenantId: tenant.id,
           reservationId: reservation.id,
           stayDate: night.date,
@@ -283,6 +287,23 @@ export class PublicBookingService {
           planId: night.planId
         }))
       );
+
+      if (hold.quoteAdjustments.length > 0) {
+        await db.insert(schema.reservationPriceAdjustments).values(
+          hold.quoteAdjustments.map((line) => ({
+            tenantId: tenant.id,
+            reservationId: reservation.id,
+            adjustmentId: line.adjustmentId,
+            name: line.name,
+            kind: line.kind,
+            nights: line.nights,
+            perNightMinor: line.perNightMinor,
+            percent: line.percent,
+            amountMinor: line.amountMinor,
+            detail: line.detail
+          }))
+        );
+      }
 
       await db
         .update(schema.bookingHolds)

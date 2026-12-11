@@ -25,6 +25,20 @@ export const moneyDto = z.object({
   currency: currencyCode,
 });
 
+/** A single applied adjustment line; the quote total is the sum of these plus the nightly subtotal. */
+export const adjustmentKindSchema = z.enum(['occupancy_supplement', 'discount']);
+
+export const quoteAdjustmentLineDto = z.object({
+  adjustmentId: uuid,
+  name: z.string(),
+  kind: adjustmentKindSchema,
+  nights: z.number().int().positive(),
+  perNight: moneyDto, // signed impact per eligible night
+  percent: z.number().int().min(1).max(100).nullable(),
+  amount: moneyDto, // signed total: positive = supplement, negative = discount
+  detail: z.string()
+});
+
 // ---------------------------------------------------------------------------
 // Tenants (spec §3.1)
 // ---------------------------------------------------------------------------
@@ -101,6 +115,7 @@ export const createReservationRequest = z
     checkOut: isoDate, // exclusive night boundary; must be after checkIn
     guestName: z.string().min(1).max(300),
     guestEmail: z.string().email().optional(), // links the stay to the guest registry
+    occupancy: z.number().int().min(1).max(10).optional(), // people in the room; drives occupancy supplements (FR-06-04)
     // T1 will add rates/pricing; the slice keeps the commercial minimum.
   })
   .refine((r) => r.checkOut > r.checkIn, { message: 'checkOut must be after checkIn' });
@@ -159,6 +174,8 @@ export const reservationPriceDto = z.object({
   roomId: uuid,
   checkIn: isoDate,
   checkOut: isoDate,
+  subtotal: moneyDto,
+  adjustments: z.array(quoteAdjustmentLineDto),
   total: moneyDto,
   pricedAt: isoDateTime.nullable(),
   nights: z.array(
@@ -408,7 +425,8 @@ export const createHoldRequest = z
     checkIn: isoDate,
     checkOut: isoDate,
     guestName: z.string().min(1).max(200),
-    guestEmail: z.string().email()
+    guestEmail: z.string().email(),
+    occupancy: z.number().int().min(1).max(10).optional(), // people in the room; drives occupancy supplements
   })
   .refine((r) => r.checkOut > r.checkIn, { message: 'checkOut must be after checkIn' });
 
@@ -888,6 +906,82 @@ export const createRatePlanRequest = z
     message: 'maxRate must not be below minRate'
   });
 
+
+// ---------------------------------------------------------------------------
+// Price adjustments (FR-06-04) — non-fiscal supplements, discounts and promos.
+// Every quote exposes the detail line by line: the total must equal the sum
+// of the nightly subtotal and these lines (spec FR-06-04 acceptance).
+// ---------------------------------------------------------------------------
+
+export const rateAdjustmentDto = z.object({
+  id: uuid,
+  name: z.string(),
+  kind: adjustmentKindSchema,
+  roomId: uuid.nullable(),
+  validFrom: isoDate,
+  validTo: isoDate,
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).nullable(),
+  minNights: z.number().int().nullable(),
+  percent: z.number().int().min(1).max(100).nullable(),
+  amount: moneyDto.nullable(), // discount: fixed amount per night
+  includedOccupancy: z.number().int().min(0).max(10).nullable(),
+  extraPerson: moneyDto.nullable(), // occupancy supplement: price per extra person/night
+  maxOccupancy: z.number().int().min(1).max(10).nullable(),
+  priority: z.number().int(),
+  createdAt: isoDateTime
+});
+
+/**
+ * Rules are explicit about their conditions: a discount takes exactly one of
+ * percent or fixed amount; an occupancy supplement declares the included
+ * people and the price per extra person.
+ */
+export const createRateAdjustmentRequest = z
+  .object({
+    kind: adjustmentKindSchema,
+    name: z.string().min(1).max(200),
+    roomId: uuid.nullable().optional(),
+    validFrom: isoDate,
+    validTo: isoDate,
+    daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional(),
+    minNights: z.number().int().min(1).max(60).nullable().optional(),
+    priority: z.number().int().min(0).max(1000).default(0),
+    percent: z.number().int().min(1).max(100).nullable().optional(),
+    amount: moneyDto.nullable().optional(),
+    includedOccupancy: z.number().int().min(0).max(10).nullable().optional(),
+    extraPerson: moneyDto.nullable().optional(),
+    maxOccupancy: z.number().int().min(1).max(10).nullable().optional()
+  })
+  .superRefine((r, ctx) => {
+    if (r.validTo < r.validFrom) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'validTo must not precede validFrom', path: ['validTo'] });
+    }
+    if (r.kind === 'occupancy_supplement') {
+      if (r.includedOccupancy === null || r.includedOccupancy === undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'includedOccupancy is required for an occupancy supplement', path: ['includedOccupancy'] });
+      }
+      if (!r.extraPerson || r.extraPerson.amount <= 0) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'extraPerson must be a positive amount', path: ['extraPerson'] });
+      }
+      if (r.percent !== null && r.percent !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'an occupancy supplement cannot carry a percent discount', path: ['percent'] });
+      }
+      if (r.amount !== null && r.amount !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'an occupancy supplement cannot carry a fixed discount', path: ['amount'] });
+      }
+    } else {
+      const hasPercent = r.percent !== null && r.percent !== undefined;
+      const hasAmount = r.amount !== null && r.amount !== undefined && r.amount.amount > 0;
+      if (hasPercent === hasAmount) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'a discount takes exactly one of percent or amount', path: ['percent'] });
+      }
+      if (r.includedOccupancy !== null && r.includedOccupancy !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'includedOccupancy applies to occupancy supplements only', path: ['includedOccupancy'] });
+      }
+    }
+  });
+
+export type AdjustmentKind = z.infer<typeof adjustmentKindSchema>;
 export const rateQuoteNightDto = z.object({
   date: isoDate,
   amount: moneyDto,
@@ -905,7 +999,9 @@ export const rateQuoteDto = z.object({
     sellable: z.boolean(),
     violations: z.array(restrictionViolationDto)
   }),
-  total: moneyDto
+  subtotal: moneyDto, // sum of the nightly amounts before adjustments
+  adjustments: z.array(quoteAdjustmentLineDto),
+  total: moneyDto // always subtotal + sum(adjustments)
 });
 
 // ---------------------------------------------------------------------------
@@ -1259,6 +1355,9 @@ export type CalendarPreviewDto = z.infer<typeof calendarPreviewDto>;
 export type CalendarApplyResultDto = z.infer<typeof calendarApplyResultDto>;
 export type RateQuoteNightDto = z.infer<typeof rateQuoteNightDto>;
 export type RateQuoteDto = z.infer<typeof rateQuoteDto>;
+export type RateAdjustmentDto = z.infer<typeof rateAdjustmentDto>;
+export type CreateRateAdjustmentRequest = z.input<typeof createRateAdjustmentRequest>;
+export type QuoteAdjustmentLineDto = z.infer<typeof quoteAdjustmentLineDto>;
 export type GroupBlockStatus = z.infer<typeof groupBlockStatusSchema>;
 export type GroupBlockRoomDto = z.infer<typeof groupBlockRoomDto>;
 export type GroupBlockDto = z.infer<typeof groupBlockDto>;

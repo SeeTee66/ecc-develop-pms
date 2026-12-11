@@ -746,3 +746,61 @@ export async function applyCalendarBatch(formData: FormData): Promise<void> {
   const rows = res.data?.preview?.restrictions?.rows?.length ?? 0;
   redirect(`${back}&applied=${nights + rows}`);
 }
+
+/**
+ * Create a non-fiscal price adjustment (FR-06-04): occupancy supplement or
+ * discount/promotion with explicit conditions. Validation lives in the API.
+ */
+export async function createRateAdjustment(formData: FormData): Promise<void> {
+  const kind = String(formData.get('kind') ?? '').trim();
+  const name = String(formData.get('name') ?? '').trim();
+  const roomId = String(formData.get('roomId') ?? '').trim();
+  const validFrom = String(formData.get('validFrom') ?? '').trim();
+  const validTo = String(formData.get('validTo') ?? '').trim();
+  const minNights = Number(formData.get('minNights') ?? '0');
+  const includedOccupancy = Number(formData.get('includedOccupancy') ?? '0');
+  const extraPerson = Number(formData.get('extraPerson') ?? '0');
+  const percent = Number(formData.get('percent') ?? '0');
+  const amount = Number(formData.get('amount') ?? '0');
+  const maxOccupancy = Number(formData.get('maxOccupancy') ?? '0');
+
+  if (!name || !validFrom || !validTo || validTo < validFrom) redirect('/rates?error=invalid');
+  if (kind !== 'occupancy_supplement' && kind !== 'discount') redirect('/rates?error=invalid');
+
+  const body: Record<string, unknown> = {
+    kind,
+    name,
+    roomId: roomId || null,
+    validFrom,
+    validTo,
+    minNights: Number.isFinite(minNights) && minNights > 0 ? minNights : null
+  };
+  if (kind === 'occupancy_supplement') {
+    if (!Number.isFinite(includedOccupancy) || !Number.isFinite(extraPerson) || extraPerson <= 0) redirect('/rates?error=invalid');
+    body.includedOccupancy = includedOccupancy;
+    body.extraPerson = { amount: Math.round(extraPerson * 100), currency: 'EUR' };
+    if (Number.isFinite(maxOccupancy) && maxOccupancy > 0) body.maxOccupancy = maxOccupancy;
+  } else if (Number.isFinite(percent) && percent > 0) {
+    body.percent = percent;
+  } else if (Number.isFinite(amount) && amount > 0) {
+    body.amount = { amount: Math.round(amount * 100), currency: 'EUR' };
+  } else {
+    redirect('/rates?error=invalid');
+  }
+
+  const res = await apiFetch('/rates/adjustments', { method: 'POST', body: JSON.stringify(body) });
+  revalidatePath('/rates');
+  if (res.status > 299) redirect('/rates?error=invalid');
+}
+
+export async function deactivateRateAdjustment(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!id || !reason) redirect('/rates?error=invalid');
+  const res = await apiFetch('/rates/adjustments/' + encodeURIComponent(id) + '/deactivate', {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  revalidatePath('/rates');
+  if (res.status > 299) redirect('/rates?error=invalid');
+}

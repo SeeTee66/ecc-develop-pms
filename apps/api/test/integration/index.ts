@@ -30,6 +30,8 @@ import type {
   CreateRatePlanRequest,
   RatePlanDto,
   RateQuoteDto,
+  CreateRateAdjustmentRequest,
+  RateAdjustmentDto,
   DateRestrictionDto,
   DateRestrictionCheckDto,
   UpsertDateRestrictionRequest,
@@ -342,8 +344,21 @@ export class ApiClient {
     return this.request('POST', `/rates/${id}/deactivate`, { reason });
   }
 
-  quoteRates(roomId: string, checkIn: string, checkOut: string): Promise<ApiResponse<RateQuoteDto>> {
+
+  createRateAdjustment(body: CreateRateAdjustmentRequest): Promise<ApiResponse<RateAdjustmentDto>> {
+    return this.request('POST', '/rates/adjustments', body);
+  }
+
+  listRateAdjustments(includeInactive = false): Promise<ApiResponse<RateAdjustmentDto[]>> {
+    return this.request('GET', '/rates/adjustments' + (includeInactive ? '?includeInactive=true' : ''));
+  }
+
+  deactivateRateAdjustment(id: string, reason: string): Promise<ApiResponse<RateAdjustmentDto>> {
+    return this.request('POST', '/rates/adjustments/' + id + '/deactivate', { reason });
+  }
+  quoteRates(roomId: string, checkIn: string, checkOut: string, occupancy?: number): Promise<ApiResponse<RateQuoteDto>> {
     const qs = new URLSearchParams({ roomId, checkIn, checkOut });
+    if (occupancy !== undefined) qs.set('occupancy', String(occupancy));
     return this.request('GET', `/rates/quote?${qs.toString()}`);
   }
 

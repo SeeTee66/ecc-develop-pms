@@ -94,6 +94,7 @@ export const reservations = pgTable(
       .notNull()
       .$type<import('@resmart/contracts').ReservationState>(),
     totalMinor: integer('total_minor'), // price snapshot at creation; immutable afterwards
+    subtotalMinor: integer('subtotal_minor'), // nightly sum before adjustments (FR-06-04)
     cancellationCode: text('cancellation_code'), // e.g. 'flex7'; snapshotted at sale time
     cancellationDeadline: date('cancellation_deadline', { mode: 'string' }),
     cancellationPenaltyMinor: integer('cancellation_penalty_minor'),
@@ -329,6 +330,8 @@ export const bookingHolds = pgTable(
     state: text('state').notNull().default('active').$type<import('@resmart/contracts').HoldState>(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     totalMinor: integer('total_minor').notNull(), // price quoted at hold time
+    subtotalMinor: integer('subtotal_minor').notNull().default(0), // nightly sum before adjustments
+    quoteAdjustments: jsonb('quote_adjustments').notNull().default([]).$type<{ adjustmentId: string; name: string; kind: import('@resmart/contracts').AdjustmentKind; nights: number; perNightMinor: number; percent: number | null; amountMinor: number; detail: string }[]>(),
     currency: text('currency').notNull(),
     quoteNights: jsonb('quote_nights').notNull().$type<{ date: string; amountMinor: number; planId: string | null }[]>(),
     reservationId: uuid('reservation_id').references(() => reservations.id, { onDelete: 'set null' }),
@@ -678,6 +681,65 @@ export const ratePlans = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Rate adjustments (FR-06-04) — non-fiscal supplements and discounts.
+// A rule declares its own conditions (window, days, minimum stay) and is
+// applied by the single quote loader; the quote exposes one line per rule so
+// the total is always explainable. Taxes are explicitly out of scope (B.6).
+// ---------------------------------------------------------------------------
+
+export const rateAdjustments = pgTable(
+  'rate_adjustments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id').references(() => rooms.id, { onDelete: 'cascade' }), // null = whole property
+    name: text('name').notNull(),
+    kind: text('kind').notNull().$type<import('@resmart/contracts').AdjustmentKind>(), // occupancy_supplement | discount
+    validFrom: date('valid_from', { mode: 'string' }).notNull(),
+    validTo: date('valid_to', { mode: 'string' }).notNull(),
+    daysOfWeek: smallint('days_of_week').array(),
+    minNights: integer('min_nights'),
+    percent: integer('percent'), // discount percentage of the eligible subtotal
+    amountMinor: integer('amount_minor'), // discount fixed amount per eligible night
+    includedOccupancy: integer('included_occupancy'), // people already included in the rate
+    extraPersonMinor: integer('extra_person_minor'), // price per extra person/night
+    maxOccupancy: integer('max_occupancy'),
+    priority: integer('priority').notNull().default(0),
+    deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('rate_adjustments_tenant_idx').on(t.tenantId), index('rate_adjustments_room_idx').on(t.roomId, t.validFrom, t.validTo)]
+);
+
+// Append-only snapshot of the lines actually applied to a reservation.
+export const reservationPriceAdjustments = pgTable(
+  'reservation_price_adjustments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    adjustmentId: uuid('adjustment_id').references(() => rateAdjustments.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    kind: text('kind').notNull().$type<import('@resmart/contracts').AdjustmentKind>(),
+    nights: integer('nights').notNull(),
+    perNightMinor: integer('per_night_minor').notNull(),
+    percent: integer('percent'),
+    amountMinor: integer('amount_minor').notNull(), // signed
+    detail: text('detail').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('reservation_price_adjustments_res_idx').on(t.reservationId)]
+);
+
+// ---------------------------------------------------------------------------
 // Calendar rates (FR-06-06) — explicit per-night price edited in batch.
 // A calendar row is a layer above plans, not a plan: one row per stay date and
 // scope (null room = whole property); a room row beats a property row, and both
@@ -765,6 +827,8 @@ export type OutboxRow = typeof outbox.$inferSelect;
 export type BusinessDateCloseRow = typeof businessDateCloses.$inferSelect;
 export type BusinessDateRoomNightRow = typeof businessDateRoomNights.$inferSelect;
 export type RatePlanRow = typeof ratePlans.$inferSelect;
+export type RateAdjustmentRow = typeof rateAdjustments.$inferSelect;
+export type ReservationPriceAdjustmentRow = typeof reservationPriceAdjustments.$inferSelect;
 export type ReservationRateNightRow = typeof reservationRateNights.$inferSelect;
 export type RoomDateBlockRow = typeof roomDateBlocks.$inferSelect;
 export type FolioRow = typeof folios.$inferSelect;

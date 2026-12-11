@@ -3,8 +3,8 @@ import { and, eq, isNull } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import type { RatePlanRow } from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
-import type { CreateRatePlanRequest, RatePlanDto, RateQuoteDto } from '@resmart/contracts';
-import { DomainError, assertRatePlan } from '@resmart/domain';
+import type { CreateRateAdjustmentRequest, CreateRatePlanRequest, RateAdjustmentDto, RatePlanDto, RateQuoteDto } from '@resmart/contracts';
+import { DomainError, assertRateAdjustment, assertRatePlan } from '@resmart/domain';
 import { AuditService } from '../audit/audit.service';
 import { loadRoomQuote } from '../pricing/quote';
 import { RestrictionsService } from '../restrictions/restrictions.service';
@@ -23,6 +23,26 @@ export function toRatePlanDto(row: RatePlanRow): RatePlanDto {
     maxRate: row.maxRateMinor ? { amount: row.maxRateMinor, currency: row.currency } : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
+  };
+}
+
+export function toRateAdjustmentDto(row: schema.RateAdjustmentRow, currency = 'EUR'): RateAdjustmentDto {
+  return {
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    roomId: row.roomId,
+    validFrom: row.validFrom,
+    validTo: row.validTo,
+    daysOfWeek: row.daysOfWeek ? row.daysOfWeek.map((d) => Number(d)) : null,
+    minNights: row.minNights,
+    percent: row.percent,
+    amount: row.amountMinor !== null ? { amount: row.amountMinor, currency } : null,
+    includedOccupancy: row.includedOccupancy,
+    extraPerson: row.extraPersonMinor !== null ? { amount: row.extraPersonMinor, currency } : null,
+    maxOccupancy: row.maxOccupancy,
+    priority: row.priority,
+    createdAt: row.createdAt.toISOString()
   };
 }
 
@@ -122,10 +142,10 @@ export class RatesService {
   /**
    * Night-by-night quote for a room and a date range (spec §4.06).
    */
-  async quote(tenantId: string, roomId: string, checkIn: string, checkOut: string): Promise<RateQuoteDto> {
+  async quote(tenantId: string, roomId: string, checkIn: string, checkOut: string, occupancy = 1): Promise<RateQuoteDto> {
     const businessDate = await this.restrictions.businessDate(tenantId);
     return this.tenantDb.withTenant(tenantId, async (db) => {
-      const quote = await loadRoomQuote(db, roomId, checkIn, checkOut);
+      const quote = await loadRoomQuote(db, roomId, checkIn, checkOut, { occupancy });
       // The quote and its restrictions come from the same snapshot, so a price
       // is never returned as "available" while a rule forbids the stay.
       const violations = await this.restrictions.evaluate(db, {
@@ -151,8 +171,113 @@ export class RatesService {
           sellable: violations.length === 0,
           violations: violations.map((v) => ({ code: v.code, date: v.date, message: v.message }))
         },
+        subtotal: { amount: quote.subtotalMinor, currency: quote.currency },
+        adjustments: quote.adjustments.map((line) => ({
+          adjustmentId: line.adjustmentId,
+          name: line.name,
+          kind: line.kind,
+          nights: line.nights,
+          perNight: { amount: line.perNightMinor, currency: quote.currency },
+          percent: line.percent,
+          amount: { amount: line.amountMinor, currency: quote.currency },
+          detail: line.detail
+        })),
         total: { amount: quote.totalMinor, currency: quote.currency }
       };
+    });
+  }
+
+  /** Create an adjustment rule (FR-06-04). Shape is validated in @resmart/domain. */
+  async createAdjustment(tenantId: string, actorId: string | undefined, body: CreateRateAdjustmentRequest): Promise<RateAdjustmentDto> {
+    const rule = {
+      id: 'pending',
+      name: body.name,
+      kind: body.kind,
+      roomId: body.roomId ?? null,
+      validFrom: body.validFrom,
+      validTo: body.validTo,
+      daysOfWeek: body.daysOfWeek ?? null,
+      minNights: body.minNights ?? null,
+      percent: body.percent ?? null,
+      amountMinor: body.amount?.amount ?? null,
+      includedOccupancy: body.includedOccupancy ?? null,
+      extraPersonMinor: body.extraPerson?.amount ?? null,
+      maxOccupancy: body.maxOccupancy ?? null,
+      priority: body.priority ?? 0
+    };
+    assertRateAdjustment({ ...rule, id: 'pending' });
+    const currency = body.amount?.currency ?? body.extraPerson?.currency ?? 'EUR';
+
+    return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      if (body.roomId) {
+        const [room] = await db.select().from(schema.rooms).where(eq(schema.rooms.id, body.roomId));
+        if (!room) throw new NotFoundException({ code: 'NOT_FOUND', message: 'room ' + body.roomId + ' not found' });
+        if (room.baseRateCurrency !== currency) {
+          throw new DomainError('adjustment currency must match the room currency (single-currency launch)', 'CURRENCY_MISMATCH');
+        }
+      }
+
+      const [row] = await db
+        .insert(schema.rateAdjustments)
+        .values({
+          tenantId,
+          roomId: body.roomId ?? null,
+          name: body.name,
+          kind: body.kind,
+          validFrom: body.validFrom,
+          validTo: body.validTo,
+          daysOfWeek: body.daysOfWeek ?? null,
+          minNights: body.minNights ?? null,
+          percent: body.percent ?? null,
+          amountMinor: body.amount?.amount ?? null,
+          includedOccupancy: body.includedOccupancy ?? null,
+          extraPersonMinor: body.extraPerson?.amount ?? null,
+          maxOccupancy: body.maxOccupancy ?? null,
+          priority: body.priority ?? 0,
+          createdBy: actorId ?? null
+        })
+        .returning();
+      if (!row) throw new DomainError('INTERNAL', 'rate adjustment insert returned no row');
+      await this.audit.log(db, tenantId, { entityType: 'rate_adjustment', entityId: row.id, action: 'rate_adjustment.created', actorId });
+      return toRateAdjustmentDto(row, currency);
+    });
+  }
+
+  async listAdjustments(tenantId: string, opts: { includeInactive?: boolean } = {}): Promise<RateAdjustmentDto[]> {
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const rows = await db
+        .select()
+        .from(schema.rateAdjustments)
+        .where(opts.includeInactive ? undefined : isNull(schema.rateAdjustments.deactivatedAt))
+        .orderBy(schema.rateAdjustments.priority, schema.rateAdjustments.validFrom);
+      return rows.map((row) => toRateAdjustmentDto(row));
+    });
+  }
+
+  /** Soft delete: a retired rule stops applying but its history stays auditable. */
+  async deactivateAdjustment(tenantId: string, actorId: string | undefined, id: string, reason: string): Promise<RateAdjustmentDto> {
+    return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [existing] = await db
+        .select()
+        .from(schema.rateAdjustments)
+        .where(and(eq(schema.rateAdjustments.id, id), isNull(schema.rateAdjustments.deactivatedAt)))
+        .for('update');
+      if (!existing) throw new NotFoundException({ code: 'NOT_FOUND', message: 'active adjustment ' + id + ' not found' });
+
+      const [row] = await db
+        .update(schema.rateAdjustments)
+        .set({ deactivatedAt: new Date(), updatedAt: new Date() })
+        .where(eq(schema.rateAdjustments.id, id))
+        .returning();
+      if (!row) throw new DomainError('INTERNAL', 'rate adjustment update returned no row');
+      await this.audit.log(db, tenantId, {
+        entityType: 'rate_adjustment',
+        entityId: id,
+        action: 'rate_adjustment.deactivated',
+        reason,
+        actorId
+      });
+      return toRateAdjustmentDto(row);
     });
   }
 }

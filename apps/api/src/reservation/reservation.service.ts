@@ -162,7 +162,7 @@ export class ReservationService {
 
       // Price snapshot (T1.2): the quote is computed once, in this transaction, and
       // stored night by night. Later rate changes cannot rewrite what was sold.
-      const quote = await loadRoomQuote(db, body.roomId, body.checkIn, body.checkOut);
+      const quote = await loadRoomQuote(db, body.roomId, body.checkIn, body.checkOut, { occupancy: body.occupancy ?? 1 });
       const pricedAt = new Date();
       const terms = cancellationTerms(body.checkIn, quote.nights[0]?.amountMinor ?? 0);
       const guestId = await this.guests.ensureFor(db, tenantId, body.guestEmail, body.guestName, 'reception');
@@ -178,6 +178,7 @@ export class ReservationService {
           checkOut: body.checkOut,
           state: 'provisional',
           totalMinor: quote.totalMinor,
+          subtotalMinor: quote.subtotalMinor,
           currency: quote.currency,
           pricedAt,
           cancellationCode: terms.code,
@@ -198,6 +199,23 @@ export class ReservationService {
           planId: night.planId
         }))
       );
+
+      if (quote.adjustments.length > 0) {
+        await db.insert(schema.reservationPriceAdjustments).values(
+          quote.adjustments.map((line) => ({
+            tenantId,
+            reservationId: row.id,
+            adjustmentId: line.adjustmentId,
+            name: line.name,
+            kind: line.kind,
+            nights: line.nights,
+            perNightMinor: line.perNightMinor,
+            percent: line.percent,
+            amountMinor: line.amountMinor,
+            detail: line.detail
+          }))
+        );
+      }
 
       await this.audit.log(db, tenantId, { entityType: 'reservation', entityId: row.id, action: 'reservation.created', actorId });
       await this.outbox.publish(db, tenantId, {
@@ -313,11 +331,29 @@ export class ReservationService {
         .where(eq(schema.reservationRateNights.reservationId, id))
         .orderBy(schema.reservationRateNights.stayDate);
 
+
+      const adjustmentRows = await db
+        .select()
+        .from(schema.reservationPriceAdjustments)
+        .where(eq(schema.reservationPriceAdjustments.reservationId, id))
+        .orderBy(schema.reservationPriceAdjustments.createdAt);
+      const subtotalMinor = row.subtotalMinor ?? nights.reduce((sum, n) => sum + n.amountMinor, 0);
       return {
         reservationId: row.id,
         roomId: row.roomId,
         checkIn: row.checkIn,
         checkOut: row.checkOut,
+        subtotal: { amount: subtotalMinor, currency: row.currency },
+        adjustments: adjustmentRows.map((line) => ({
+          adjustmentId: line.adjustmentId ?? line.id,
+          name: line.name,
+          kind: line.kind,
+          nights: line.nights,
+          perNight: { amount: line.perNightMinor, currency: row.currency as string },
+          percent: line.percent,
+          amount: { amount: line.amountMinor, currency: row.currency as string },
+          detail: line.detail
+        })),
         total: { amount: row.totalMinor, currency: row.currency },
         pricedAt: row.pricedAt ? row.pricedAt.toISOString() : null,
         nights: nights.map((n) => ({

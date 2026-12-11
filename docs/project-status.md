@@ -1,7 +1,7 @@
 # RESMART PMS — Stato corrente verificato
 
-   **Verifica:** 11 dicembre 2026, 20:10 UTC — typecheck, lint, unit domain 12 file/119 test + unit API 1/1, integrazione API 40 file/201 test, E2E 25 test (stack reale), build api+web — tutti PASS nel checkout canonico
-**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, working tree pulito; `origin` configurato ma **nessun push eseguito** (credenziali assenti). Il conteggio commit e l'hash HEAD si leggono da `git log`, non da questo documento.
+   **Verifica:** 11 dicembre 2026, 21:05 UTC — typecheck, lint, unit domain 12 file/119 test + unit API 1/1, integrazione API 40 file/201 test, E2E 25 test (stack reale), build api+web — tutti PASS nel checkout canonico (rieseguiti in questa sessione)
+**Checkout canonico:** /opt/data/ecc-develop-pms — branch main, working tree pulito; origin su GitHub via deploy key SSH (DEC-18), origin/main allineato al commit locale piu recente (push verificato l 11/12/2026); esito CI GitHub non riverificato in questa sessione. Conteggio commit e hash HEAD da git log, non da questo documento.
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`; calibrazione NFR in `docs/nfr-calibration.md`; manuale utente in `docs/user-guide.md`, configurazione in `docs/configuration.md`, runbook di esercizio in `docs/runbook-operations.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
@@ -85,7 +85,7 @@
 
 ### Database
 - `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets`, `booking_holds`, `booking_idempotency`, `payments`, `payment_events`, `channel_pushes`, `email_log`, `guests`, `guest_requests`, `ai_suggestions`, `upsell_offers`, `upsell_sales`, `group_blocks`, `pricing_suggestions`, `automation_rules`, `automation_runs`, `automation_settings`, `api_keys`, `webhook_endpoints`, `webhook_deliveries`, `api_idempotency`, `date_restrictions`, `date_rates` — RLS fail-closed su tutte le tabelle tenant-scoped
-- 27 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`, `0013_payments`, `0014_cancellation_terms`, `0015_channel_pushes`, `0016_email_log`, `0017_guests`, `0018_guest_portal`, `0019_guest_messages`, `0020_ai_suggestions`, `0021_upselling`, `0022_group_blocks`, `0023_pricing_suggestions`, `0024_automation`, `0025_public_api_webhooks`, `0026_date_restrictions`, `0027_date_rates`
+- 28 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`, `0013_payments`, `0014_cancellation_terms`, `0015_channel_pushes`, `0016_email_log`, `0017_guests`, `0018_guest_portal`, `0019_guest_messages`, `0020_ai_suggestions`, `0021_upselling`, `0022_group_blocks`, `0023_pricing_suggestions`, `0024_automation`, `0025_public_api_webhooks`, `0026_date_restrictions`, `0027_date_rates`, `0028_rate_adjustments`
 - `pnpm db:migrate` (`apps/api/scripts/db-migrate.mjs`): migrazioni con il migratore drizzle ufficiale, idempotente; script `db:migrate` in root e `apps/api`.
 - **Nuovo:** `drizzle/meta/_journal.json` — journal nel formato drizzle-kit, richiesto dal migratore ufficiale (prima assente: QA-25 non era eseguibile)
 
@@ -94,7 +94,7 @@
 - Route: `/` login, `/book/[slug]` booking pubblico, `/integrations` (chiavi API, webhook, registro consegne), `/analytics`, `/onboarding`, `/guests`, `/messages`, `/groups`, `/revenue`, `/operations`, `/automation`, `/stay/[token]`, `/rooms`, `/planning` (griglia + blocchi), `/reservations` (lista, creazione con totale venduto, stati, disponibilità), `/stays` (apertura soggiorno, check-in/out), `/housekeeping` (coda operativa), `/cashiering` (cassa, incassi, chiusura), `/rates` (piani, preventivo con restrizioni, ritiro), `/restrictions` (calendario restrizioni per data/camera/canale), `/calendar` (modifica batch prezzi/restrizioni con anteprima), `/close`
 - `lib/api.ts`: fetch server-side verso l'API con token dal cookie; nessuna logica di business duplicata
 - Config: `next.config.ts`, `tsconfig.json` (bundler/JSX), `postcss.config.mjs`
-- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 24 test sul flusso front-office T0 + T1 + booking pubblico + KPI + ospiti + portale + messaggi + integrazioni + restrizioni + calendario batch (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa, chiave API e webhook, restrizioni min-stay, batch prezzo/restrizioni da UI, security headers)
+- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 25 test sul flusso front-office T0 + T1 + booking pubblico + KPI + ospiti + portale + messaggi + integrazioni + restrizioni + calendario batch (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa, chiave API e webhook, restrizioni min-stay, batch prezzo/restrizioni da UI, security headers)
 
 ### Packages
 - `packages/domain`: business date, business-close, money, reservation, room, stay, errors
@@ -149,7 +149,7 @@
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
 | `packages/domain/test/rates.test.ts` | Unitario | Notti, precedenza, ambiguità, clamp, determinismo (13 test) |
 
-## Verifiche eseguite (11 dicembre 2026)
+## Verifiche eseguite (11 dicembre 2026, 21:05 UTC)
 
 Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configurazioni:
 
@@ -157,12 +157,12 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 |---|---|---|
 | Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 11 file / 106 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 1 file / 1 test |
-| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 39 file / 195 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 40 file / 201 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
 | Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 11 route web compilate |
 | UI reale | API su PostgreSQL embedded + `next start`; prova browser su `/rooms`, `/reservations`, `/close`, `/stays` | **PASS** — vedi sotto |
-| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 24 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa, manutenzione, booking pubblico, chiave API + webhook, restrizioni min-stay, batch prezzo/restrizioni da UI, security headers) |
+| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 25 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa, manutenzione, booking pubblico, chiave API + webhook, restrizioni min-stay, batch prezzo/restrizioni da UI, security headers) |
 
 ### Dettaglio gate T0
 

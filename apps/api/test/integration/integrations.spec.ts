@@ -13,6 +13,7 @@ import { bootApp, shutdownApp, type TestApp } from './app';
 import { runAsSuperuser } from './setup';
 import { ApiClient, isoDateFromNow } from './index';
 import { verifyWebhookSignature } from '../../src/integrations/secrets';
+import { WebhookDeliveryScheduler } from '../../src/integrations/webhook-scheduler';
 
 interface Received {
   headers: http.IncomingHttpHeaders;
@@ -65,6 +66,8 @@ describe('public API and webhooks (T4.2)', () => {
   let endpoint2Id: string;
   let receiver: Awaited<ReturnType<typeof startReceiver>>;
   let flakyReceiver: Awaited<ReturnType<typeof startReceiver>>;
+  let schedulerReceiver: Awaited<ReturnType<typeof startReceiver>>;
+  let schedulerFail = true;
 
   beforeAll(async () => {
     // This suite uses a loopback receiver on purpose: opt in to private targets.
@@ -109,11 +112,13 @@ describe('public API and webhooks (T4.2)', () => {
 
     receiver = await startReceiver(() => 200);
     flakyReceiver = await startReceiver((attempt) => (attempt === 1 ? 500 : 200));
+    schedulerReceiver = await startReceiver(() => (schedulerFail ? 500 : 200));
   }, 240_000);
 
   afterAll(async () => {
     await receiver?.close();
     await flakyReceiver?.close();
+    await schedulerReceiver?.close();
     delete process.env.WEBHOOK_ALLOW_PRIVATE_TARGETS;
     await shutdownApp(testApp);
   }, 120_000);
@@ -276,6 +281,58 @@ describe('public API and webhooks (T4.2)', () => {
     expect(retried.data.status).toBe('delivered');
     expect(retried.data.attempts).toBe(2);
     expect(flakyReceiver.requests).toHaveLength(2);
+  });
+
+  it('drains due retries automatically through the webhook scheduler', async () => {
+    const created = await admin.createWebhookEndpoint({
+      url: schedulerReceiver.url,
+      events: ['reservation.confirmed']
+    });
+    expect(created.status).toBe(201);
+
+    const reservation = await admin.createReservation({
+      roomId,
+      guestName: 'Ospite Scheduler',
+      checkIn: isoDateFromNow(70),
+      checkOut: isoDateFromNow(72)
+    });
+    const confirmed = await admin.updateReservationState(reservation.data.id, {
+      to: 'confirmed',
+      reason: 'scheduler test'
+    });
+    expect(confirmed.status).toBe(200);
+
+    const dispatched = await admin.dispatchWebhooks();
+    expect(dispatched.data.retrying).toBeGreaterThanOrEqual(1);
+
+    const deliveries = await admin.listWebhookDeliveries();
+    const pending = deliveries.data.find(
+      (d) => d.aggregateId === reservation.data.id && d.endpointId === created.data.id
+    );
+    expect(pending).toBeTruthy();
+    expect(pending!.status).toBe('pending');
+    expect(pending!.attempts).toBe(1);
+
+    // The receiver recovers, and the backoff window opens the way a minute would.
+    schedulerFail = false;
+    await runAsSuperuser(
+      `update webhook_deliveries set next_attempt_at = now() - interval '1 second' where id = '${pending!.id}'`
+    );
+
+    const scheduler = testApp.app.get(WebhookDeliveryScheduler);
+    const run = await scheduler.runOnce();
+    expect(run.skipped).toBe(false);
+    expect(run.tenants).toBeGreaterThanOrEqual(1);
+    expect(run.delivered).toBeGreaterThanOrEqual(1);
+
+    const after = await admin.listWebhookDeliveries();
+    const done = after.data.find((d) => d.id === pending!.id);
+    expect(done!.status).toBe('delivered');
+    expect(done!.attempts).toBe(2);
+    const attemptsAtReceiver = schedulerReceiver.requests.filter(
+      (r) => JSON.parse(r.body).aggregateId === reservation.data.id
+    );
+    expect(attemptsAtReceiver).toHaveLength(2);
   });
 
   it('replays a delivery as a new logged attempt within policy', async () => {

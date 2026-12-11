@@ -11,6 +11,10 @@ import { GlobalExceptionFilter } from '../../src/common/error-filter';
 import { applySecurityHeaders } from '../../src/common/security-headers';
 import { startTestDatabase, stopTestDatabase, type TestDatabaseOptions } from './setup';
 
+// Integration tests drive the webhook worker deterministically via runOnce();
+// production keeps the default (on, 60 s timer).
+process.env.WEBHOOK_SCHEDULER ??= 'off';
+
 export interface TestApp {
   app: INestApplication;
   baseUrl: string;

@@ -303,6 +303,9 @@ export class IntegrationsService {
       else if (outcome.status === 'pending') retrying += 1;
       else failed += 1;
     }
+    // A no-op scheduler tick must not fill the audit log with noise: a real
+    // dispatch always leaves exactly one trace line.
+    if (enqueued === 0 && attempted === 0) return { enqueued, attempted, delivered, retrying, failed };
 
     await this.tenantDb.withTenant(tenantId, (db) =>
       this.audit.log(db, tenantId, {

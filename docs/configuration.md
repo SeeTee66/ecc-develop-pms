@@ -28,6 +28,9 @@ Il file di riferimento è `.env.example` nella root. I valori tra parentesi quad
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | con `openai` | modello `gpt-4o-mini` | Chiave EU/OpenAI e modello. Output AI in sola lettura (A1) |
 | `AI_FORCE_FAILURE` | solo test | – | `1` forza il fallback: usato per verificare la degradazione, non in produzione |
 | `WEBHOOK_ALLOW_PRIVATE_TARGETS` | no | – | `true` consente endpoint webhook su reti private/on-premise; il default blocca SSRF |
+| `API_KEY_RATE_LIMIT_PER_MINUTE` | no | `600` | Quota per chiave API nella finestra di 60 s; al superamento 429 `API_RATE_LIMITED` con `Retry-After` |
+| `WEBHOOK_SCHEDULER` | no | `on` | `off` spegne il worker periodico dei webhook (usato dai test) |
+| `WEBHOOK_SCHEDULER_INTERVAL_MS` | no | `60000` | Intervallo del worker webhook, minimo 5000 ms |
 
 ### Web (`apps/web`)
 

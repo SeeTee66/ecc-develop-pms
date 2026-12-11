@@ -20,6 +20,7 @@ Regola: un item è `[x]` solo quando typecheck, lint, unit, integrazione, E2E e 
 
 - [x] T4.1 Automation engine deterministico (regole autorizzate, esecuzione tracciata, nessuna spesa)
 - [x] T4.2 API pubblica + webhook in uscita (firma, retry, log)
+- [x] T4.2b Limiti operativi API pubblica e webhook — quota per chiave API (finestra 60 s, default 600/min, 429 `API_RATE_LIMITED` + `Retry-After`, header `x-ratelimit-*`, 401/403 non consumano quota) e worker periodico `WebhookDeliveryScheduler` che enqueue/rettenta le consegne in scadenza ogni 60 s con lo stesso percorso del dispatch manuale; test `api-key-rate-limit.spec.ts` (2) e caso scheduler in `integrations.spec.ts`
 - [ ] T4.3 Multi-proprietà / catene (aggregazione, permessi cross-tenant espliciti) — **bloccato**: serve una decisione del Product Owner sul modello organizzazione/proprietà e sull'autorità dei grant cross-tenant prima di modificare l'invariante ARCH-01 (tenant = proprietà, RLS per tenant). Richiesta di decisione con opzioni e impatto: `docs/decision-request-T4.3.md` (DEC-19…DEC-22)
 
 ## Trasversali — prima del go-live (ordine DEC-17)

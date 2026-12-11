@@ -25,6 +25,10 @@ X-Api-Key: rsk_...
 
 Uno scope mancante produce 403 `API_SCOPE_DENIED`; la chiave non può mai leggere un altro tenant (RLS PostgreSQL per richiesta).
 
+### Quota per chiave
+
+Ogni chiave ha una finestra fissa di 60 s, default **600 richieste/minuto** (`API_KEY_RATE_LIMIT_PER_MINUTE`). Ogni risposta autorizzata porta `x-ratelimit-limit`, `x-ratelimit-remaining` e `x-ratelimit-reset` (epoch); al superamento la risposta è `429` con `code: API_RATE_LIMITED` e header `Retry-After`. Le chiamate rifiutate per chiave assente/malformata/revocata (401) o per scope insufficiente (403) **non** consumano quota, così il client non perde budget mentre corregge chiave o scope. Il contatore è in memoria e quindi per istanza: in un deployment multi-istanza va spostato su uno store condiviso (rischio residuo in `docs/security-review.md` §5).
+
 ## Endpoint
 
 | Metodo | Percorso | Note |
@@ -91,11 +95,11 @@ Il ricevitore deve usare il **corpo grezzo** (non un oggetto riserializzato) e p
 - Ogni tentativo aggiorna `attempts`, `responseStatus`, `lastError`, `nextAttemptAt`; il registro è visibile in `GET /integrations/deliveries`.
 - `POST /integrations/deliveries/:id/retry` forza un tentativo entro il limite di 5.
 - `POST /integrations/deliveries/:id/replay` crea una **nuova** consegna (`replayOf`) e conserva l'originale; rifiutata oltre 30 giorni (`REPLAY_WINDOW_EXPIRED`) o per endpoint disabilitato (`ENDPOINT_DISABLED`).
-- Il drain avviene con `POST /integrations/webhooks/dispatch` (UI o endpoint): non esiste ancora uno scheduler automatico.
+- Il drain delle consegne avviene con `POST /integrations/webhooks/dispatch` (UI o endpoint) e in automatico con il worker periodico `WebhookDeliveryScheduler`: ogni 60 s (`WEBHOOK_SCHEDULER_INTERVAL_MS`, minimo 5 s) individua i tenant con endpoint attivo o consegna in scadenza e riusa lo stesso percorso di dispatch (enqueue, backoff, log, audit). `WEBHOOK_SCHEDULER=off` spegne il timer (i test invocano il worker in modo deterministico).
 
 ## Limiti dichiarati
 
-- Nessun rate limiting per chiave API (gap prima dell'esposizione pubblica).
-- Il dispatcher dei webhook è invocato esplicitamente; nessun worker periodico.
+- Quota per chiave in memoria e per istanza (default 600/min): non è condivisa tra istanze e non esiste una quota separata per tenant oltre alla somma delle sue chiavi.
+- Il worker dei webhook è in-process: ogni istanza esegue il proprio ciclo. Il ledger delle consegne è idempotente sull'enqueue, ma due istanze potrebbero tentare la stessa consegna in scadenza (nessun lock distribuito): da chiudere prima di un deployment multi-istanza.
 - Non sono stati eseguiti test verso provider reali né verso un ricevitore dell'hotel: la verifica usa un server HTTP loopback.
 - Il contenuto degli eventi è minimale e non include dati non necessari (spec §3.3); i segreti non compaiono nei log.

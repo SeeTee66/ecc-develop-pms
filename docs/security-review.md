@@ -14,7 +14,7 @@ certificazione: nessun ambiente reale o dato reale è stato usato.
 | Dati ospiti e prenotazioni di tutti i tenant | Lettura cross-tenant, export non autorizzato | RLS fail-closed su ogni tabella, ruolo applicativo senza BYPASSRLS, test QA-14 |
 | Credenziali utente | Credential stuffing, brute force | bcrypt, errore a forma costante, **rate limit login (nuovo)** |
 | Token di sessione | Furto/riuso, revoca mancante | JWT firmato HS256 12h, cookie httpOnly nella web app; **nessuna revoca** (gap) |
-| Chiavi API `/v1` | Abuso, scope escalation | Hash SHA-256 a riposo, scope verificati, revoca immediata, RLS |
+| Chiavi API `/v1` | Abuso, scope escalation | Hash SHA-256 a riposo, scope verificati, revoca immediata, RLS, quota per chiave (429 + `Retry-After`, `x-ratelimit-*`) |
 | Segreti webhook | Furto dal DB | AES-256-GCM con chiave derivata da `SECRET_ENCRYPTION_KEY`/`JWT_SECRET` |
 | Rete interna / cloud metadata | SSRF via URL webhook | **guard SSRF (nuovo)**: blocca loopback/RFC1918/link-local/metadata, verifica DNS, niente redirect |
 | Export CSV | Formula injection verso il commercialista | **neutralizzazione di `= + - @ tab CR` (nuovo)** |
@@ -68,7 +68,7 @@ major pianificati.
 | Nessun MFA per ruoli privilegiati (NFR-02) | Alta | Product Owner + sviluppo | Decisione di prodotto su TOTP/WebAuthn, poi UI e test |
 | JWT non revocabile per 12 h (logout non invalida il token) | Media | sviluppo | Session store/denylist condivisa; richiede decisione su Redis (vedi X.3) |
 | Rate limit login in-memory, per istanza | Media | sviluppo/infrastruttura | Contatori su store condiviso quando si scala oltre una réplica API |
-| Nessun rate limit su `/v1` (chiavi API) e bootstrap | Media | sviluppo | Limiter per chiave/IP + quota per tenant prima dell'esposizione pubblica |
+| Quota `/v1` in memoria e per istanza; bootstrap tenant ancora senza quota | Bassa | sviluppo | Contatori su store condiviso quando si scala oltre una réplica API; limiter dedicato sul bootstrap prima dell’esposizione pubblica |
 | Nessuna CSP sulla web app | Media | sviluppo | Nonce/hash per gli script Next; richiede verifica con la UI reale |
 | Segreti in variabili d'ambiente, nessun vault | Media | infrastruttura | Vault/secret manager in ARCH-02; rotazione documentata |
 | Major non aggiornate (zod 4, Nest 11, vitest 4) | Media | sviluppo | Piano di upgrade con suite completa verde |

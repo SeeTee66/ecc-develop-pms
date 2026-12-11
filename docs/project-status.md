@@ -1,6 +1,6 @@
 # RESMART PMS — Stato corrente verificato
 
-   **Verifica:** 11 dicembre 2026, 23:10 UTC — typecheck, lint, unit domain 12 file/119 test + unit API 1/1, integrazione API 40 file/201 test, E2E 28 test (stack reale), build api+web — tutti PASS nel checkout canonico (rieseguiti in questa sessione)
+   **Verifica:** 11 dicembre 2026, 23:06 UTC — typecheck, lint, unit domain 12 file/119 test + unit API 1/1, integrazione API 40 file/201 test, E2E 28 test (stack reale), build api+web — tutti PASS nel checkout canonico (rieseguiti in questa sessione; le modifiche non committate osservate dopo le 23:07 UTC sono di un'altra sessione concorrente, non di questo incremento)
 **Checkout canonico:** /opt/data/ecc-develop-pms — branch main, working tree pulito; origin su GitHub via deploy key SSH (DEC-18), origin/main allineato al commit locale piu recente (push verificato l 11/12/2026); esito CI GitHub non riverificato in questa sessione. Conteggio commit e hash HEAD da git log, non da questo documento.
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`; calibrazione NFR in `docs/nfr-calibration.md`; manuale utente in `docs/user-guide.md`, configurazione in `docs/configuration.md`, runbook di esercizio in `docs/runbook-operations.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
@@ -151,7 +151,7 @@
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
 | `packages/domain/test/rates.test.ts` | Unitario | Notti, precedenza, ambiguità, clamp, determinismo (13 test) |
 
-## Verifiche eseguite (11 dicembre 2026, 23:10 UTC)
+## Verifiche eseguite (11 dicembre 2026, 23:06 UTC)
 
 Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configurazioni:
 

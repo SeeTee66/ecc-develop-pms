@@ -22,6 +22,7 @@
     { "idx": 17, "version": "7", "when": 1796471400000, "tag": "0018_guest_portal", "breakpoints": true },
     { "idx": 18, "version": "7", "when": 1796472000000, "tag": "0019_guest_messages", "breakpoints": true },
     { "idx": 19, "version": "7", "when": 1796472600000, "tag": "0020_ai_suggestions", "breakpoints": true },
-    { "idx": 20, "version": "7", "when": 1796473200000, "tag": "0021_upselling", "breakpoints": true }
+    { "idx": 20, "version": "7", "when": 1796473200000, "tag": "0021_upselling", "breakpoints": true },
+    { "idx": 21, "version": "7", "when": 1796473800000, "tag": "0022_group_blocks", "breakpoints": true }
   ]
 }

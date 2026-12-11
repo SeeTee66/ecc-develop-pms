@@ -416,3 +416,63 @@ export async function runClose(formData: FormData): Promise<void> {
   });
   revalidatePath('/close');
 }
+
+/** Group block (T3.7): a contract that removes the selected rooms from sale. */
+export async function createGroupBlock(formData: FormData): Promise<void> {
+  const name = String(formData.get("name") ?? "").trim();
+  const checkIn = String(formData.get("checkIn") ?? "").trim();
+  const checkOut = String(formData.get("checkOut") ?? "").trim();
+  const cutoffDate = String(formData.get("cutoffDate") ?? "").trim();
+  const roomIds = formData.getAll("roomIds").map(String).filter(Boolean);
+  const rate = Number(formData.get("rate") ?? "0");
+  const companyName = String(formData.get("companyName") ?? "").trim();
+  if (!name || !checkIn || !checkOut || checkOut <= checkIn || roomIds.length === 0) {
+    redirect("/groups?error=invalid");
+  }
+
+  const res = await apiFetch("/groups", {
+    method: "POST",
+    body: JSON.stringify({
+      name,
+      companyName: companyName || undefined,
+      checkIn,
+      checkOut,
+      cutoffDate: cutoffDate || undefined,
+      roomIds,
+      currency: "EUR",
+      rate: Number.isFinite(rate) && rate > 0 ? { amount: Math.round(rate), currency: "EUR" } : null
+    })
+  });
+  revalidatePath("/groups");
+  if (res.status > 299) redirect(`/groups?error=${res.status === 409 ? "conflict" : "invalid"}`);
+}
+
+/** Pick one room up from the block: creates a confirmed reservation at contract terms. */
+export async function pickupGroupRoom(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  const roomId = String(formData.get("roomId") ?? "");
+  const guestName = String(formData.get("guestName") ?? "").trim();
+  const guestEmail = String(formData.get("guestEmail") ?? "").trim();
+  if (!id || !roomId || !guestName) redirect("/groups?error=invalid");
+
+  const res = await apiFetch(`/groups/${encodeURIComponent(id)}/pickup`, {
+    method: "POST",
+    body: JSON.stringify({ roomId, checkIn: formData.get("from"), checkOut: formData.get("to"), guestName, guestEmail: guestEmail || undefined })
+  });
+  revalidatePath("/groups");
+  revalidatePath("/reservations");
+  if (res.status > 299) redirect("/groups?error=conflict");
+}
+
+/** Release every night still held by the block (residual release / cutoff). */
+export async function releaseGroupBlock(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect("/groups?error=invalid");
+
+  const res = await apiFetch(`/groups/${encodeURIComponent(id)}/release`, {
+    method: "POST",
+    body: JSON.stringify({ reason: "rilascio residuo da UI" })
+  });
+  revalidatePath("/groups");
+  if (res.status > 299) redirect("/groups?error=conflict");
+}

@@ -451,3 +451,62 @@ test('messages: staff writes to the guest and the thread shows up in the portal'
   await expect(page.getByRole('status')).toContainText('Bozza AI generata');
   await expect(page.getByTestId('ai-draft')).toContainText('Marco Inbox');
 });
+
+test("groups: contract holds rooms, a pickup becomes a reservation and the residual is released", async ({ page }) => {
+  const tenant = await seedTenant();
+  await login(page, tenant);
+
+  await page.getByLabel("Nome").fill("Camera Gruppi UNO");
+  await page.getByLabel("Tariffa base (EUR/notte)").fill("100");
+  await page.getByRole("button", { name: "Aggiungi camera" }).click();
+  await expect(page.getByRole("row", { name: /Camera Gruppi UNO/ })).toBeVisible();
+
+  await page.getByLabel("Nome").fill("Camera Gruppi DUE");
+  await page.getByLabel("Tariffa base (EUR/notte)").fill("110");
+  await page.getByRole("button", { name: "Aggiungi camera" }).click();
+  await expect(page.getByRole("row", { name: /Camera Gruppi DUE/ })).toBeVisible();
+
+  const from = isoDate(50);
+  const to = isoDate(52);
+  await page.goto("/groups");
+  await page.getByLabel("Nome gruppo").fill("Convegno UI");
+  await page.getByLabel("Azienda").fill("UI Srl");
+  await page.getByLabel("Tariffa concordata (EUR/notte, facoltativa)").fill("12000");
+  await page.locator("input[name=checkIn]").fill(from);
+  await page.locator("input[name=checkOut]").fill(to);
+  await page.locator("input[name=cutoffDate]").fill(isoDate(49));
+  await page.locator("select[name=roomIds]").selectOption([{ label: "Camera Gruppi UNO" }, { label: "Camera Gruppi DUE" }]);
+  await page.getByRole("button", { name: "Crea contratto" }).click();
+
+  const block = page.getByTestId("group-block").filter({ hasText: "Convegno UI" });
+  await expect(block).toContainText("Aperto");
+  await expect(block.getByTestId("group-room-nights")).toHaveText("4");
+
+  // The held nights are not for sale (single counting path with planning blocks).
+  await page.goto(`/planning?from=${from}&to=${to}`);
+  const gridRow = page.getByRole("row", { name: /Camera Gruppi UNO/ });
+  await expect(gridRow.getByText("bloccata").first()).toBeVisible();
+
+  // Pick the first room up: a confirmed reservation appears, held nights drop to two.
+  await page.goto("/groups");
+  const openBlock = page.getByTestId("group-block").filter({ hasText: "Convegno UI" });
+  const segment = openBlock.locator("li").filter({ hasText: "Camera Gruppi UNO" });
+  await segment.getByPlaceholder("Ospite da assegnare").fill("Paolo Gruppi");
+  await segment.getByRole("button", { name: "Ritira camera" }).click();
+
+  const pickedBlock = page.getByTestId("group-block").filter({ hasText: "Convegno UI" });
+  await expect(pickedBlock.getByTestId("group-room-nights")).toHaveText("2");
+  await expect(pickedBlock.getByTestId("group-pickup-nights")).toHaveText("2");
+
+  await page.goto("/reservations");
+  await expect(page.getByRole("row", { name: /Paolo Gruppi/ })).toContainText("Camera Gruppi UNO");
+
+  // Residual release: the remaining held nights go back on sale.
+  await page.goto("/groups");
+  const residual = page.getByTestId("group-block").filter({ hasText: "Convegno UI" });
+  await residual.getByRole("button", { name: "Rilascia residuo" }).click();
+  const released = page.getByTestId("group-block").filter({ hasText: "Convegno UI" });
+  await expect(released).toContainText("Rilasciato");
+  await expect(released.getByTestId("group-room-nights")).toHaveText("0");
+  await expect(released.getByTestId("group-pickup-nights")).toHaveText("2");
+});

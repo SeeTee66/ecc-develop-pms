@@ -38,6 +38,10 @@ import type {
   MaintenanceTicketDto,
   CreateMaintenanceTicketRequest,
   RoomBlockDto,
+  GroupBlockDto,
+  CreateGroupBlockRequest,
+  GroupPickupRequest,
+  GroupPickupResultDto,
   CreateRoomBlockRequest
 } from '@resmart/contracts';
 
@@ -210,6 +214,31 @@ export class ApiClient {
     const qs = new URLSearchParams({ from, to });
     if (roomId) qs.set('roomId', roomId);
     return this.request('GET', `/availability?${qs.toString()}`);
+  }
+
+  // ── Group blocks / allotment (T3.7, FR-10-04) ───────────────
+  listGroups(): Promise<ApiResponse<GroupBlockDto[]>> {
+    return this.request("GET", "/groups");
+  }
+
+  getGroup(id: string): Promise<ApiResponse<GroupBlockDto>> {
+    return this.request("GET", `/groups/${id}`);
+  }
+
+  createGroup(body: CreateGroupBlockRequest): Promise<ApiResponse<GroupBlockDto>> {
+    return this.request("POST", "/groups", body);
+  }
+
+  pickupGroup(id: string, body: GroupPickupRequest): Promise<ApiResponse<GroupPickupResultDto>> {
+    return this.request("POST", `/groups/${id}/pickup`, body);
+  }
+
+  groupRoomingList(id: string, rows: { roomId: string; guestName: string; guestEmail?: string }[]): Promise<ApiResponse<GroupPickupResultDto>> {
+    return this.request("POST", `/groups/${id}/rooming-list`, { rows });
+  }
+
+  releaseGroup(id: string, reason: string): Promise<ApiResponse<GroupBlockDto>> {
+    return this.request("POST", `/groups/${id}/release`, { reason });
   }
 
   // ── Business-date close (FR-04-06, E2E-08) ──────────────────

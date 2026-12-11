@@ -97,6 +97,7 @@ export const reservations = pgTable(
     cancellationCode: text('cancellation_code'), // e.g. 'flex7'; snapshotted at sale time
     cancellationDeadline: date('cancellation_deadline', { mode: 'string' }),
     cancellationPenaltyMinor: integer('cancellation_penalty_minor'),
+    groupBlockId: uuid("group_block_id"), // picked up from a group block (T3.7); FK in 0022
     currency: text('currency'), // ISO-4217 of the snapshot
     pricedAt: timestamp('priced_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -179,6 +180,7 @@ export const roomDateBlocks = pgTable(
     dateFrom: date('date_from', { mode: 'string' }).notNull(),
     dateTo: date('date_to', { mode: 'string' }).notNull(),
     reason: text('reason').notNull(),
+    groupBlockId: uuid("group_block_id"), // group allocation (T3.7); FK in 0022
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     releasedAt: timestamp('released_at', { withTimezone: true }),
@@ -704,9 +706,44 @@ export type GuestRequestRow = typeof guestRequests.$inferSelect;
 export type AiSuggestionRow = typeof aiSuggestions.$inferSelect;
 export type UpsellOfferRow = typeof upsellOffers.$inferSelect;
 export type UpsellSaleRow = typeof upsellSales.$inferSelect;
+export type GroupBlockRow = typeof groupBlocks.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Group blocks / allotment (T3.7, FR-10-04) — a contract that holds inventory
+// ---------------------------------------------------------------------------
+// The contract lives in group_blocks; the inventory it holds is materialized
+// as room_date_blocks rows tagged with group_block_id, so availability,
+// planning, reservation creation and channel pushes keep a single source of
+// "this night is not for sale". Picking a room up shrinks or releases those
+// rows and creates a reservation: a night is never counted twice (QA-03).
+
+export const groupBlocks = pgTable(
+  "group_blocks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    companyName: text("company_name"),
+    contactName: text("contact_name"),
+    checkIn: date("check_in", { mode: "string" }).notNull(),
+    checkOut: date("check_out", { mode: "string" }).notNull(),
+    cutoffDate: date("cutoff_date", { mode: "string" }).notNull(),
+    rateMinor: integer("rate_minor"),
+    currency: text("currency").notNull(),
+    status: text("status").notNull().$type<"open" | "released">(),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    releaseReason: text("release_reason")
+  },
+  (t) => [index("group_blocks_tenant_idx").on(t.tenantId, t.checkIn), index("group_blocks_status_idx").on(t.tenantId, t.status)]
+);
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

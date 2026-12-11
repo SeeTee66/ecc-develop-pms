@@ -76,6 +76,11 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'upsells.sell': ['admin', 'duty_manager', 'reception'],
   'upsells.manage': ['admin', 'duty_manager'],
 
+  // Group blocks / allotment (T3.7, FR-10-03/04) — contracts are a sales/management action
+  "groups.read": ["admin", "duty_manager", "reception", "accounting"],
+  "groups.manage": ["admin", "duty_manager"],
+  "groups.pickup": ["admin", "duty_manager", "reception"],
+
   // Read-only AI (T3.5, DEC-07b/DEC-08)
   'ai.read': ['admin', 'duty_manager', 'reception'],
   'ai.use': ['admin', 'duty_manager', 'reception'],

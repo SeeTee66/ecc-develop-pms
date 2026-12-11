@@ -841,10 +841,87 @@ export const rateQuoteDto = z.object({
   total: moneyDto
 });
 
+// Group blocks / allotment (T3.7, FR-10-03/04) — contract, pickup, rooming list
+// ---------------------------------------------------------------------------
+export const groupBlockStatusSchema = z.enum(["open", "released"]);
+
+export const groupBlockRoomDto = z.object({
+  roomId: uuid,
+  roomName: z.string(),
+  from: isoDate,
+  to: isoDate
+});
+
+export const groupBlockDto = z.object({
+  id: uuid,
+  name: z.string(),
+  companyName: z.string().nullable(),
+  contactName: z.string().nullable(),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  cutoffDate: isoDate,
+  rate: moneyDto.nullable(), // contracted nightly rate; null = current rates applied at pickup
+  currency: currencyCode,
+  status: groupBlockStatusSchema,
+  notes: z.string().nullable(),
+  roomNights: z.number().int(), // nights still held by the block
+  pickup: z.object({ reservations: z.number().int(), roomNights: z.number().int() }),
+  rooms: z.array(groupBlockRoomDto), // remaining, still-held segments
+  createdAt: isoDateTime,
+  releasedAt: isoDateTime.nullable(),
+  releaseReason: z.string().nullable()
+});
+
+export const createGroupBlockRequest = z
+  .object({
+    name: z.string().min(2).max(200),
+    companyName: z.string().max(200).optional(),
+    contactName: z.string().max(200).optional(),
+    checkIn: isoDate,
+    checkOut: isoDate,
+    cutoffDate: isoDate.optional(), // defaults to checkIn
+    roomIds: z.array(uuid).min(1).max(100),
+    rate: moneyDto.nullable().optional(),
+    currency: currencyCode,
+    notes: z.string().max(1000).optional()
+  })
+  .refine((b) => b.checkOut > b.checkIn, { message: "checkOut must be after checkIn" })
+  .refine((b) => !b.cutoffDate || b.cutoffDate <= b.checkOut, {
+    message: "cutoffDate must fall inside the stay window"
+  })
+  .refine((b) => new Set(b.roomIds).size === b.roomIds.length, { message: "roomIds must be unique" });
+
+export const groupPickupRequest = z
+  .object({
+    roomId: uuid,
+    checkIn: isoDate,
+    checkOut: isoDate,
+    guestName: z.string().min(1).max(300),
+    guestEmail: z.string().email().optional()
+  })
+  .refine((r) => r.checkOut > r.checkIn, { message: "checkOut must be after checkIn" });
+
+export const groupRoomingListRequest = z.object({
+  rows: z
+    .array(z.object({ roomId: uuid, guestName: z.string().min(1).max(300), guestEmail: z.string().email().optional() }))
+    .min(1)
+    .max(100)
+});
+
+export const groupPickupResultDto = z.object({
+  block: groupBlockDto,
+  reservations: z.array(
+    z.object({ id: uuid, roomId: uuid, guestName: z.string(), checkIn: isoDate, checkOut: isoDate })
+  )
+});
+
+export const releaseGroupBlockRequest = z.object({ reason: z.string().min(1).max(500) });
+
+// ---------------------------------------------------------------------------
+
 // ---------------------------------------------------------------------------
 // Inferred types (imported by the API and, later, the frontend)
 // ---------------------------------------------------------------------------
-
 // Request types use `z.input` (fields with .default()/.optional() are optional on the wire);
 // DTO types use `z.infer` (the fully-populated output shape).
 export type CreateTenantRequest = z.input<typeof createTenantRequest>;
@@ -936,3 +1013,11 @@ export type CreateRatePlanRequest = z.input<typeof createRatePlanRequest>;
 export type RatePlanDto = z.infer<typeof ratePlanDto>;
 export type RateQuoteNightDto = z.infer<typeof rateQuoteNightDto>;
 export type RateQuoteDto = z.infer<typeof rateQuoteDto>;
+export type GroupBlockStatus = z.infer<typeof groupBlockStatusSchema>;
+export type GroupBlockRoomDto = z.infer<typeof groupBlockRoomDto>;
+export type GroupBlockDto = z.infer<typeof groupBlockDto>;
+export type CreateGroupBlockRequest = z.input<typeof createGroupBlockRequest>;
+export type GroupPickupRequest = z.input<typeof groupPickupRequest>;
+export type GroupRoomingListRequest = z.input<typeof groupRoomingListRequest>;
+export type GroupPickupResultDto = z.infer<typeof groupPickupResultDto>;
+export type ReleaseGroupBlockRequest = z.input<typeof releaseGroupBlockRequest>;

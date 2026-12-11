@@ -7,7 +7,7 @@ import { TENANT_DB, TenantDb } from '../db/tenant-db';
 type Db = NodePgDatabase<typeof schema>;
 
 export interface AuditEntry {
-  entityType: 'room' | 'reservation' | 'stay' | 'business_date' | 'rate_plan' | 'room_block' | 'folio' | 'task' | 'maintenance' | 'guest' | 'email';
+  entityType: 'room' | 'reservation' | 'stay' | 'business_date' | 'rate_plan' | 'room_block' | 'folio' | 'task' | 'maintenance' | 'guest' | 'email' | 'group_block';
   entityId: string;
   action: string; // e.g. 'reservation.no_show'
   reason?: string; // mandatory for non-forward moves and terminal states (spec §3.2)

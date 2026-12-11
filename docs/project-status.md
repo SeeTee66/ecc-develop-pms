@@ -1,7 +1,7 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 9 dicembre 2026, 06:40 UTC — typecheck, lint, unit domain 9 file/80 test, integrazione API 25 file/115 test, E2E 12 test (stack reale), build api+web
-**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `96450c0`, working tree pulito; 33 commit locali, `origin` configurato ma **nessun push eseguito** (credenziali assenti)
+**Verifica:** 9 dicembre 2026, 07:35 UTC — typecheck, lint, unit domain 9 file/80 test, integrazione API 25 file/116 test, E2E 12 test (stack reale), build api+web
+**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `a9f82c1`, working tree pulito; 35 commit locali, `origin` configurato ma **nessun push eseguito** (credenziali assenti)
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
@@ -14,7 +14,7 @@
 | **T0 — Fondazioni** | ~98%: backend T0 completo, `apps/web` con camere/prenotazioni/soggiorni/chiusura, QA gate verificati, E2E automatici attivi; restano le decisioni bloccanti sui provider |
 | **T1 — Core operativo** | **Completa (T1.1–T1.6)**: tariffe, snapshot prezzo, planning con blocchi, folio/cassa con quadratura, task/housekeeping, manutenzione. Restano i complementi FR-06-03/04 (restrizioni, supplementi) come estensione non bloccante |
 | **T2 — Base commercializzabile** | In corso — **T2.1 booking engine**, **T2.3 caparra 30% + webhook**, **T2.4 policy cancellazione flex7**, **T2.2 ARI push (sandbox)**, **T2.5 export commercialista**, **T2.6 KPI/analytics**, **T2.7 email transazionali (sandbox)** consegnati. T2 è **completa** sul perimetro implementabile senza credenziali live. Provider decisi il 9/12: Stripe sandbox, SiteMinder, Resend; fiscalità senza provider (export per commercialista). Restano analytics/onboarding e le integrazioni live (SiteMinder/Stripe non eseguite) |
-| **T3 — Differenziazione** | In corso — **T3.1 CRM ospiti** consegnato (anagrafica, consensi, cancellazione GDPR). Restano portale ospite, inbox, upselling, report avanzati, sales/gruppi, RMS assistito, AI in lettura |
+| **T3 — Differenziazione** | In corso — **T3.1 CRM ospiti** e **T3.2 pace/pickup** consegnati. Restano portale ospite, inbox, upselling, sales/gruppi, RMS assistito, AI in lettura |
 | **T4 — Automazione e AI avanzata** | Non iniziata |
 
 ## Implementazione osservata nel checkout canonico
@@ -106,7 +106,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 |---|---|---|
 | Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 9 file / 80 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 1 file / 1 test |
-| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 25 file / 115 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 25 file / 116 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
 | Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 11 route web compilate |

@@ -1,7 +1,7 @@
 # RESMART PMS — Stato corrente verificato
 
 **Verifica:** 9 dicembre 2026, 07:35 UTC — typecheck, lint, unit domain 9 file/80 test, integrazione API 25 file/116 test, E2E 12 test (stack reale), build api+web
-**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `a9f82c1`, working tree pulito; 35 commit locali, `origin` configurato ma **nessun push eseguito** (credenziali assenti)
+**Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, HEAD `b6c4a7a`, working tree pulito; 36 commit locali, `origin` configurato ma **nessun push eseguito** (credenziali assenti)
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 

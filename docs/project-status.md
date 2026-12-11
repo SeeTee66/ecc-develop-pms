@@ -1,8 +1,8 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 11 dicembre 2026, 14:20 UTC — typecheck, lint, unit domain 9 file/80 test + unit API 1/1, integrazione API 35 file/171 test, E2E 19 test (stack reale), build api+web
+**Verifica:** 11 dicembre 2026, 14:45 UTC — typecheck, lint, unit domain 9 file/80 test + unit API 1/1, integrazione API 36 file/176 test, E2E 20 test (stack reale), build api+web
 **Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, working tree pulito; `origin` configurato ma **nessun push eseguito** (credenziali assenti). Il conteggio commit e l'hash HEAD si leggono da `git log`, non da questo documento.
-**Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`
+**Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
 > Lo stato del codice si riferisce solo al checkout canonico. Il vecchio checkout sotto `/opt/data/profiles/ecc-develop/cache/scratch/ecc-develop-pms` (HEAD `157e45d`) è divergente e non è una fonte valida per il codice corrente.
@@ -16,7 +16,7 @@
 | **T2 — Base commercializzabile** | In corso — **T2.1 booking engine**, **T2.3 caparra 30% + webhook**, **T2.4 policy cancellazione flex7**, **T2.2 ARI push (sandbox)**, **T2.5 export commercialista**, **T2.6 KPI/analytics**, **T2.7 email transazionali (sandbox)** consegnati. T2 è **completa** sul perimetro implementabile senza credenziali live. Provider decisi il 9/12: Stripe sandbox, SiteMinder, Resend; fiscalità senza provider (export per commercialista). Restano analytics/onboarding e le integrazioni live (SiteMinder/Stripe non eseguite) |
 | **T3 — Differenziazione** | In corso — **T3.1 CRM ospiti**, **T3.2 pace/pickup**, **T3.3 portale ospite**, **T3.4 inbox ospiti**, **T3.5 AI in sola lettura**, **T3.6 upselling**, **T3.7 sales e gruppi**, **T3.8 revenue assistito**, **T3.9 report operativi** consegnati. T3 è completa sul perimetro implementabile senza dati/provider esterni |
 | **T4 — Automazione e AI avanzata** | In corso — **T4.1 automation engine deterministico** consegnato (regole su eventi, azioni solo task, ledger idempotente, simulazione, kill switch). **T4.2 API pubblica + webhook firmati** consegnata (API `/v1` con chiavi a scope, paginazione e idempotenza; webhook HMAC con retry, log, replay e segreti ruotabili). Resta T4.3 multi-proprietà |
-| **X — Trasversali pre go-live** | In corso — **X.1 backup/restore + procedura DR** consegnato (backup logico firmato e cifrabile, timer systemd 6h con retention, restore provato con RLS, sequence, FK e journal delle migrazioni; runbook in `docs/runbook-backup-restore.md`). Restano X.2 security review, X.3 calibrazione NFR, X.4 migrazione legacy, X.5 documentazione utente |
+| **X — Trasversali pre go-live** | In corso — **X.1 backup/restore + procedura DR** consegnato (backup logico firmato e cifrabile, timer systemd 6h con retention, restore provato con RLS, sequence, FK e journal delle migrazioni; runbook in `docs/runbook-backup-restore.md`). **X.2 security review** consegnata (`docs/security-review.md`): guard SSRF webhook, rate limit login, anti formula-injection CSV, security headers API/web, audit dipendenze 25→7 con drizzle 0.45.4. Restano X.3 calibrazione NFR, X.4 migrazione legacy, X.5 documentazione utente |
 
 ## Implementazione osservata nel checkout canonico
 
@@ -58,7 +58,15 @@
 | **automation** (T4.1) | Regole deterministiche su eventi outbox con azioni limitate a task operativi, ledger esecuzioni idempotente (una causa = un effetto), simulazione senza scritture, pausa/kill switch tenant |
 | **integrations** (T4.2) | API pubblica `/v1` con chiavi a scope (hash SHA-256, revoca immediata), paginazione e idempotenza; console webhook con endpoint per tenant, segreto cifrato AES-256-GCM, firma HMAC-SHA256, retry con backoff, registro consegne, replay entro 30 giorni e rotazione segreto. Nessun provider esterno: il ricevitore è scelto dall'hotel |
 
+### Sicurezza (X.2)
+- `apps/api/src/integrations/webhook-target.ts` — guard SSRF per gli URL webhook (protocolli, indirizzi privati/loopback/link-local/metadata, verifica DNS, opt-in on-premise).
+- `apps/api/src/auth/login-rate-limit.ts` — limiter in-memory del login per (IP, account) e per IP; 429 con `Retry-After`.
+- `apps/api/src/common/security-headers.ts` — header di sicurezza API, `x-powered-by` disabilitato (usato da `main.ts` e dai test).
+- `apps/web/next.config.ts` — header di sicurezza e `poweredByHeader: false` per la UI.
+- `apps/api/src/reports/reports.service.ts` — neutralizzazione delle formule nei CSV esportati.
+- `docs/security-review.md` — threat model, OWASP, remediation, audit dipendenze, rischi residui.
 ### Strumenti operativi (X.1)
+
 - `apps/api/scripts/pg-backup-lib.mjs` — primitive condivise: discovery tabelle/colonne/PK, ordine di dipendenza FK, impronta schema, manifest e SHA-256, cifratura AES-256-GCM (scrypt), retention.
 - `apps/api/scripts/pg-backup.mjs` — backup logico in una snapshot, output `.jsonl` per tabella + `manifest.json`; opzioni `--out`, `--prune`, `--migrations-dir`, `BACKUP_ENCRYPTION_KEY`, `BACKUP_DIR`.
 - `apps/api/scripts/pg-restore.mjs` — verifica/acquisizione (`--verify-only`, `--latest`), restore DR completo con migrazioni, impronta schema, FK, sequence e confronto conteggi.
@@ -76,7 +84,7 @@
 - Route: `/` login, `/book/[slug]` booking pubblico, `/integrations` (chiavi API, webhook, registro consegne), `/analytics`, `/onboarding`, `/guests`, `/messages`, `/groups`, `/revenue`, `/operations`, `/automation`, `/stay/[token]`, `/rooms`, `/planning` (griglia + blocchi), `/reservations` (lista, creazione con totale venduto, stati, disponibilità), `/stays` (apertura soggiorno, check-in/out), `/housekeeping` (coda operativa), `/cashiering` (cassa, incassi, chiusura), `/rates` (piani, preventivo, ritiro), `/close`
 - `lib/api.ts`: fetch server-side verso l'API con token dal cookie; nessuna logica di business duplicata
 - Config: `next.config.ts`, `tsconfig.json` (bundler/JSX), `postcss.config.mjs`
-- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 19 test sul flusso front-office T0 + T1 + booking pubblico + KPI + ospiti + portale + messaggi + integrazioni (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa, chiave API e webhook)
+- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 20 test sul flusso front-office T0 + T1 + booking pubblico + KPI + ospiti + portale + messaggi + integrazioni (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa, chiave API e webhook, security headers)
 
 ### Packages
 - `packages/domain`: business date, business-close, money, reservation, room, stay, errors
@@ -84,7 +92,7 @@
 - `packages/config`: ESLint + tsconfig base
 - `packages/testkit`: utility per test
 
-### Test suite (35 file .spec.ts di integrazione + unit domain/API)
+### Test suite (36 file .spec.ts di integrazione + unit domain/API)
 
 | File | Tipo | Copre |
 |---|---|---|
@@ -121,6 +129,8 @@
 | `integration/automation.spec.ts` | Integrazione | **T4.1** regola da evento, duplicato nome, simulazione senza effetti, esecuzione singola con ledger, replay senza doppio task, kill switch, regola disattivata, isolamento |
 | `integration/maintenance.spec.ts` | Integrazione | **T1.6** priorità, ciclo di risoluzione, guardie, isolamento |
 | `integration/backup-restore.spec.ts` | Integrazione | **X.1** backup coerente in un’unica snapshot con manifest e SHA-256 per file, rilevamento di un file manomesso, cifratura AES-256-GCM con chiave obbligatoria, restore su DB vuoto con conteggi e contenuti identici, sequence di identità avanzate, FK attive, journal delle migrazioni ripristinato e RLS fail-closed/isolata per tenant |
+| `e2e/security.spec.ts` | E2E | **X.2** header di sicurezza sulla UI reale (nosniff, DENY, referrer-policy, permissions-policy, nessun `x-powered-by`) |
+| `integration/security.spec.ts` | Integrazione | **X.2** header di sicurezza API e assenza fingerprint, rate limit login (429 + Retry-After, recupero dopo reset), blocco SSRF su loopback/localhost/IPv6/metadata, classificatore indirizzi privati/pubblici |
 | `integration/integrations.spec.ts` | Integrazione | **T4.2** chiavi API e scope, isolamento via chiave, paginazione, idempotenza, firma HMAC verificata su ricevitore loopback, retry con backoff, replay entro 30 giorni e per endpoint disabilitato, rotazione segreto, revoca immediata |
 | `integration/di-probe.spec.ts` | Integrazione | Dependency injection |
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
@@ -134,12 +144,12 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 |---|---|---|
 | Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 9 file / 80 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 1 file / 1 test |
-| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 35 file / 171 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 36 file / 176 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
 | Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 11 route web compilate |
 | UI reale | API su PostgreSQL embedded + `next start`; prova browser su `/rooms`, `/reservations`, `/close`, `/stays` | **PASS** — vedi sotto |
-| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 19 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa, manutenzione, booking pubblico, chiave API + webhook) |
+| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 20 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa, manutenzione, booking pubblico, chiave API + webhook, security headers) |
 
 ### Dettaglio gate T0
 
@@ -156,6 +166,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 - **T3.8 revenue assistito: VERIFICATO** — generazione deterministica per camera/notte da occupazione reale (notti vendute da `reservation_rate_nights`) e pickup a 7 giorni. Regole documentate: occupazione ≥85% ⇒ +10%, ≤40% ⇒ −10%, pickup ≥ camere vendibili ⇒ +5, nessun pickup e occupazione <70% ⇒ −5; suggerimento sempre dentro la banda corrente ±15% (floor/ceiling persistiti). Rigiocare la generazione aggiorna la stessa proposta aperta (indice unico parziale), non ne duplica. Non esiste alcuna superficie che applichi la tariffa: `listRooms`/`listRates` restano invariati nel test. Dismiss tracciato con audit; isolamento cross-tenant verificato.
 - **T3.9 report operativi: VERIFICATO** — housekeeping: attività create nella finestra per stato, completate, tempo medio di chiusura e conteggio per assegnatario (nome letto con grant di colonna, mai `select *` su users). Forecast: notti prenotate da `reservation_rate_nights` (provisional/confirmed/completed) più stima deterministica dal pickup medio a 14 giorni, limitata alla capacità; booked e projected restano campi distinti e il metodo è dichiarato nella risposta. Segmenti: diretta / booking engine (hold consumato) / gruppo (`group_block_id`), con prenotazioni, notti e ricavo; nessun campo inventato. Isolamento cross-tenant e finestra invalida (422) verificati.- **UI base: VERIFICATO** — login page 200; `/` con cookie di sessione ⇒ 307 a `/rooms`; `/rooms`, `/reservations`, `/close`, `/stays` ⇒ 200 con dati reali dell'API; prova manuale (creazione camera, prenotazione confermata, pulizia, apertura soggiorno con check-in/out, chiusura) ora coperta da **16 E2E automatici** (`apps/web/e2e/front-office.spec.ts`) che girano sullo stack completo con tenant sintetico creato per ogni test. **NON verificato**: accessibilità, responsive, browser diversi da Chromium.
 - **T4.2 API pubblica e webhook: VERIFICATO** — `/v1/rooms`, `/v1/reservations`, `/v1/availability` rispondono solo con chiave valida e scope adeguato (401 senza chiave/malformata/revocata, 403 `API_SCOPE_DENIED`); la chiave incorpora il tenant ma i dati restano filtrati da RLS, verificato con due tenant. Paginazione `page`/`limit` con `total`/`hasMore`. `POST /v1/reservations` richiede `Idempotency-Key` (8–200 caratteri): stesso payload ⇒ stessa prenotazione e nessun doppio evento, payload diverso ⇒ 409 `IDEMPOTENCY_CONFLICT`. Webhook: endpoint per tenant, segreto mai restituito alla creazione e conservato cifrato; consegna reale su ricevitore HTTP loopback con header `x-resmart-signature: t=<unix>,v1=<HMAC-SHA256>` verificato indipendentemente; risposta 500 ⇒ stato `pending` con backoff e tentativo registrato, retry manuale ⇒ consegna al secondo tentativo; replay crea una nuova riga (`replay_of`) e conserva l'originale; replay oltre 30 giorni ⇒ `REPLAY_WINDOW_EXPIRED`; endpoint disabilitato ⇒ `ENDPOINT_DISABLED`; rotazione segreto invalida la firma precedente; revoca chiave immediata (401). **Limiti**: dispatcher invocato esplicitamente (endpoint/UI), nessuno scheduler; nessun rate limiting sulle chiavi API; verifica live con un ricevitore reale non eseguita per assenza di un endpoint dell'hotel.
+- **X.2 security review: VERIFICATA con remediation** — report in `docs/security-review.md` (threat model, OWASP, rischi residui con owner). Correzioni con test: (1) CSV formula injection neutralizzata anteponendo `'` a celle che iniziano con `= + - @ tab CR` (`reports.spec.ts`); (2) SSRF webhook: solo http(s), blocco IPv4/IPv6 loopback/RFC1918/link-local/metadata, verifica DNS, `redirect: error`, errore non ritentato, opt-in `WEBHOOK_ALLOW_PRIVATE_TARGETS` per ricevitori on-premise (`security.spec.ts`, `integrations.spec.ts`); (3) rate limit login 10/5min per account e 50/5min per IP con 429 + `Retry-After` e reset al successo (`security.spec.ts`); (4) security headers su API e web e rimozione `x-powered-by` (`security.spec.ts`, `e2e/security.spec.ts`); (5) dipendenze: override `multer 2.5.0`, `qs 6.16.1`, `body-parser 1.20.9`, `file-type 21.3.2` e `drizzle-orm 0.44.7 → 0.45.4`, `pnpm audit` da 25 a 7 vulnerabilità. **Residui aperti**: tinypool/vitest e zod/Nest richiedono major; nessun MFA, nessuna revoca JWT, rate limit in-memory per istanza, nessuna CSP, segreti in env (dettaglio in `docs/security-review.md` §5).
 - **T4.1 automation engine: VERIFICATO** — regole per evento outbox con azioni solo task (nessun pagamento, messaggio o prezzo: FR-23-04/DEC-16). Ledger automation_runs con indice unico (tenant, regola, evento): il replay della stessa causa non crea un secondo task. dispatch elabora eventi pendenti o uno specifico, marca published_at solo dopo aver considerato le regole e registra per ogni run esito, versione regola, evento e task. Simulazione in sola lettura senza scritture. Kill switch tenant (paused) blocca nuove esecuzioni con 409 AUTOMATION_PAUSED; regola disattivata non produce effetti. Limite dichiarato: il drain e invocato esplicitamente da endpoint/UI, non da uno scheduler; trigger su data relativa (FR-23-03) e retry/compensazione (FR-23-08) restano gap.
 - **X.1 backup/restore + DR: VERIFICATO (dati sintetici)** — `apps/api/scripts/pg-backup.mjs` esporta tutte le tabelle in un’unica transazione `REPEATABLE READ`, con righe renderizzate da PostgreSQL (`jsonb_build_object`: date e timestamp restano testo, `bigint`/`numeric` come testo per non perdere precisione), manifest con SHA-256 per file e impronta dello schema, cifratura opzionale AES-256-GCM (scrypt). `pg-restore.mjs` verifica manifest e checksum, rifiuta un target non vuoto, applica le migrazioni del repository e scrive `drizzle.__drizzle_migrations` come il migratore ufficiale, confronta l’impronta dello schema, carica le tabelle parents-first in una transazione con FK attive, ripristina le sequence e confronta i conteggi. **Evidenza** (`backup-restore.spec.ts`, 4 test): 15 tabelle popolate/23 righe, contenuti identici su 8 tabelle chiave (incluse PK composta e `folio_movements`), sequence `audit_log` che riparte oltre 42, FK ancora attive, RLS fail-closed e isolamento per tenant conservati, manomissione rilevata (`checksum mismatch`), verifica senza chiave rifiutata, secondo restore su target pieno rifiutato. **Limiti**: RPO reale = intervallo del timer (6 h default, target NFR-08 15 min non raggiunto), nessuna copia off-site, nessuna misura di RTO su volumi reali, ruoli del cluster esclusi dal backup.
 
@@ -179,10 +190,11 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 4. **La prenotazione non memorizza il prezzo** — superato in T1.2 (snapshot notte per notte); resta da esporre lo snapshot nella UI di dettaglio prenotazione.
 
 ### Moderati
-3. **Nessun Git remote / nessun push** — repository locale; commit e push richiedono autorizzazione esplicita. La CI è definita ma non ha mai girato su GitHub.
+5. **Rate limiting solo sul login** — `/auth/login` è protetto (in-memory, per istanza); `/v1` con chiavi API e il bootstrap tenant restano senza quota. Da chiudere prima dell'esposizione pubblica (security review §5).
 4. **Nessun `.env` reale** — solo `.env.example`.
 5. **Nessun rate limiting** sugli endpoint pubblici (login/bootstrap).
 6. **Nessun caching/Redis**, non previsto per T0.
+10. **Major vulnerabili residue** — `zod` 3, `@nestjs/core` 10 e `vitest` 3 hanno advisory con fix solo in major successive; `pnpm audit --audit-level=high` esce non-zero. Piano di upgrade con suite completa verde prima del go-live. Mancano inoltre MFA, revoca JWT e CSP (owner e condizioni in `docs/security-review.md`).
 7. **ESLint senza plugin Next** — `apps/web` è lintata con le regole TS generiche, non con `eslint-config-next`.
 8. **E2E solo Chromium** — Playwright copre un solo browser; Firefox/WebKit non configurati.
 9. **Backup senza PITR né copia off-site** — X.1 fornisce backup logici verificati e un restore provato, ma l’RPO è l’intervallo del timer (6 h) e non esiste replica fuori host: da chiudere in X.3 e con l’infrastruttura reale. Le tabelle sono lette interamente in memoria in restore (accettabile per proprietà piccole).
@@ -206,14 +218,13 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 
 ## Prossimi passi verificabili
 
-1. **X.2 — Security review** (primo item non spuntato del backlog): threat model, revisione dipendenze e segreti, OWASP Top 10, superfici esposte (`/v1`, webhook, login). Produce un report con gravità e remediation, non solo una checklist.
-2. **T4.3 Multi-proprietà / catene — BLOCCATO da una decisione del Product Owner.** Oggi `tenant` coincide con la proprietà (ARCH-01: una connessione, RLS per `tenant_id`). Opzioni: (a) organizzazione sopra i tenant con membership; (b) tabella `property_grants` platform-level con approvazione del tenant destinatario; (c) rimandare T4.3 e completare X.2–X.5. Nessuna opzione può essere scelta dall'agente: modifica un invariante di sicurezza approvato.
-3. **X.3 — Calibrazione NFR**: carico e tempi reali. Include la decisione infrastrutturale sull'RPO: i backup logici coprono 6 h di intervallo, il target proposto NFR-08 è 15 min ⇒ serve PITR/WAL o backup ogni 15 min, più copia off-site cifrata. Oggi **non** implementati.
-4. **X.4/X.5**: migrazione PMS legacy senza downtime (E2E-15) e documentazione utente/runbook operativo (il runbook backup/DR esiste già).
+1. **X.3 — Test di carico e calibrazione NFR** (prossimo item del backlog): misurare p95/RPO/RTO su dataset e concorrenza dichiarati, decidere con il Product Owner la strategia RPO (PITR/WAL o backup ogni 15 min) e la copia off-site cifrata dei backup. Oggi i target NFR-05/06/08 restano proposte, non SLO.
+2. **T4.3 Multi-proprietà / catene — BLOCCATO da una decisione del Product Owner.** Oggi `tenant` coincide con la proprietà (ARCH-01). Opzioni: (a) organizzazione sopra i tenant con membership; (b) tabella `property_grants` platform-level con approvazione del tenant destinatario; (c) rimandare T4.3 e completare X.3–X.5. Nessuna opzione può essere scelta dall'agente: modifica un invariante di sicurezza approvato.
+3. **X.4/X.5**: migrazione PMS legacy senza downtime (E2E-15) e documentazione utente/runbook operativo (esistono già i runbook backup/DR e security review).
+4. **Security follow-up** (da `docs/security-review.md` §5): upgrade major zod 4 / Nest 11 / vitest 4 con suite verde, MFA per ruoli privilegiati, revoca JWT, rate limit su `/v1` e bootstrap, CSP sulla web app, secret manager.
 5. **Sblocchi esterni**: credenziale GitHub per push e CI (DEC-18, oggi bloccato), chiavi Stripe/SiteMinder/Resend per le prove live.
-6. **T4.2 limiti operativi**: scheduler per il drain dei webhook (oggi invocato da UI/endpoint) e rate limit per chiave API prima dell'esposizione pubblica.
-7. **Rate limiting** su `/auth/login` e bootstrap tenant.
-8. **Complementi FR-06**: restrizioni CTA/CTD e stop-sell (FR-06-03), supplementi e promozioni (FR-06-04), modifica batch in calendario (FR-06-06).
-9. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.
+6. **T4.2 limiti operativi**: scheduler per il drain dei webhook (oggi invocato da UI/endpoint).
+7. **Complementi FR-06**: restrizioni CTA/CTD e stop-sell (FR-06-03), supplementi e promozioni (FR-06-04), modifica batch in calendario (FR-06-06).
+8. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.
 
 Aggiornare questo documento solo dopo aver verificato il checkout canonico e aver eseguito i controlli citati. Usare **PASS / FAIL / NON ESEGUITO** senza estendere il risultato oltre la copertura effettiva.

@@ -39,6 +39,7 @@ DATABASE_URL="postgres://resmart:e2e-pg-password@127.0.0.1:$PG_PORT/resmart" \
 DATABASE_APP_URL="postgres://resmart_app:e2e-app-password@127.0.0.1:$PG_PORT/resmart" \
 JWT_SECRET="e2e-secret-not-real" \
 ALLOW_TENANT_BOOTSTRAP=true \
+WEBHOOK_ALLOW_PRIVATE_TARGETS=true \
 PORT="$API_PORT" \
 node "$ROOT/apps/api/dist/main.js" >"$LOG_DIR/api.log" 2>&1 &
 API_PID=$!

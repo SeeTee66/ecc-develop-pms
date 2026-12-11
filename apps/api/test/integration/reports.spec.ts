@@ -11,6 +11,7 @@ describe('accountant exports (T2.5)', () => {
   let testApp: TestApp;
   let admin: ApiClient;
   let other: ApiClient;
+  let folioId: string;
 
   beforeAll(async () => {
     testApp = await bootApp();
@@ -30,6 +31,7 @@ describe('accountant exports (T2.5)', () => {
     const stay = await admin.raw<{ id: string }>('POST', '/stays', { reservationId: reservation.data.id });
 
     const folio = await admin.openFolio(stay.data.id);
+    folioId = folio.data.id;
     expect(folio.status).toBe(200);
     const charge = await admin.addFolioMovement(folio.data.id, {
       type: 'charge',
@@ -93,5 +95,23 @@ describe('accountant exports (T2.5)', () => {
     expect(csv.status).toBe(200);
     const lines = csv.text.trim().split('\n');
     expect(lines.filter((l) => l.startsWith('2026-05-1'))).toHaveLength(0);
+  });
+
+  it('neutralises spreadsheet formulas in free-text cells (CSV injection)', async () => {
+
+    const malicious = "=cmd|' /C calc'!A0";
+    const created = await admin.addFolioMovement(folioId, {
+      type: 'charge',
+      description: malicious,
+      amount: { amount: 100, currency: 'EUR' },
+      businessDate: '2026-05-11'
+    });
+    expect(created.status).toBe(200);
+
+    const csv = await admin.rawText('/reports/ledger.csv?from=2026-05-01&to=2026-06-01');
+    expect(csv.status).toBe(200);
+    expect(csv.text).toContain("manual,'=cmd");
+    expect(csv.text).not.toContain('\n=cmd');
+    expect(csv.text).not.toContain('2026-05-11,charge,manual,=cmd');
   });
 });

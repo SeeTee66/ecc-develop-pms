@@ -8,6 +8,7 @@ import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../../src/app.module';
 import { GlobalExceptionFilter } from '../../src/common/error-filter';
+import { applySecurityHeaders } from '../../src/common/security-headers';
 import { startTestDatabase, stopTestDatabase, type TestDatabaseOptions } from './setup';
 
 export interface TestApp {
@@ -19,6 +20,7 @@ export async function bootApp(options?: TestDatabaseOptions): Promise<TestApp> {
   await startTestDatabase(options); // sets DATABASE_URL, runs migrations before the app boots
   const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, rawBody: true });
   app.useGlobalFilters(new GlobalExceptionFilter()); // main.ts does this manually; tests must too
+  applySecurityHeaders(app);
   await app.listen(0); // ephemeral port
   const address = app.getHttpServer().address();
   if (!address || typeof address === 'string') throw new Error('test app did not bind a TCP port');

@@ -21,7 +21,7 @@
     "@resmart/contracts": "workspace:*",
     "@resmart/domain": "workspace:*",
     "bcryptjs": "^2.4.3",
-    "drizzle-orm": "^0.44.2",
+    "drizzle-orm": "^0.45.4",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.16.3",
     "reflect-metadata": "^0.2.2",

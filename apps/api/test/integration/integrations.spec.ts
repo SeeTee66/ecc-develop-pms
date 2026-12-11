@@ -67,6 +67,8 @@ describe('public API and webhooks (T4.2)', () => {
   let flakyReceiver: Awaited<ReturnType<typeof startReceiver>>;
 
   beforeAll(async () => {
+    // This suite uses a loopback receiver on purpose: opt in to private targets.
+    process.env.WEBHOOK_ALLOW_PRIVATE_TARGETS = 'true';
     testApp = await bootApp();
     admin = new ApiClient(testApp.baseUrl);
     const tenant = await admin.createTenant({
@@ -112,6 +114,7 @@ describe('public API and webhooks (T4.2)', () => {
   afterAll(async () => {
     await receiver?.close();
     await flakyReceiver?.close();
+    delete process.env.WEBHOOK_ALLOW_PRIVATE_TARGETS;
     await shutdownApp(testApp);
   }, 120_000);
 

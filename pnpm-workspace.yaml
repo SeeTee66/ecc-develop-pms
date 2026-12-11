@@ -7,3 +7,11 @@ allowBuilds:
   '@nestjs/core': true
   '@swc/core': true
   esbuild: true
+
+# X.2 dependency remediation: patched patch/minor versions of transitive
+# packages without a framework major upgrade (see docs/security-review.md).
+overrides:
+  multer: 2.5.0
+  qs: 6.16.1
+  body-parser: 1.20.9
+  file-type: 21.3.2

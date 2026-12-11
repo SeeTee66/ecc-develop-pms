@@ -25,6 +25,7 @@ import {
   signWebhook,
   webhookSecretHint
 } from './secrets';
+import { assertSafeWebhookTarget } from './webhook-target';
 
 const MAX_ATTEMPTS = 5;
 /** Retry backoff after attempts 1..4 (seconds): 1m, 5m, 30m, 2h. */
@@ -138,6 +139,7 @@ export class IntegrationsService {
     const unknown = body.events.filter((event) => !allowed.has(event));
     if (unknown.length > 0) throw new ValidationError(`unsupported webhook event(s): ${unknown.join(', ')}`);
     const events = [...new Set(body.events)];
+    await assertSafeWebhookTarget(body.url);
     const secret = generateWebhookSecret();
 
     try {
@@ -401,8 +403,10 @@ export class IntegrationsService {
     let retryable = false;
 
     try {
+      await assertSafeWebhookTarget(ctx.endpoint.url);
       const response = await fetch(ctx.endpoint.url, {
         method: 'POST',
+        redirect: 'error',
         headers: {
           'content-type': 'application/json',
           'user-agent': 'Resmart-Webhooks/1.0',
@@ -425,7 +429,7 @@ export class IntegrationsService {
       }
     } catch (error) {
       failure = error instanceof Error ? error.message.slice(0, 200) : 'network error';
-      retryable = true;
+      retryable = !(error instanceof DomainError); // a blocked/invalid target must not retry
     }
 
     const attempts = ctx.row.attempts + 1;

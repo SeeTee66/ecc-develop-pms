@@ -57,6 +57,7 @@ ecc-develop-pms/
 │   ├── specifica-resmart-pms.md     # la specifica (fonte di verità)
 │   ├── decisions.md                # registro DEC/ARCH con stati
 │   ├── runbook-backup-restore.md    # X.1: backup, restore, DR, drill
+│   ├── security-review.md           # X.2: threat model, OWASP, remediation, rischi
 │   └── repo-structure.md           # questo documento
 └── .github/workflows/ci.yml        # typecheck → lint → unit → integration (docker postgres) → build
 ```

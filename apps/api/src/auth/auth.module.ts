@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { RolesGuard } from './roles.guard';
+import { LoginRateLimiter } from './login-rate-limit';
 
 /**
  * AuthModule — global guards run in provider order:
@@ -11,6 +12,10 @@ import { RolesGuard } from './roles.guard';
  */
 @Module({
   controllers: [AuthController],
-  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_GUARD, useClass: RolesGuard }]
+  providers: [
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    LoginRateLimiter
+  ]
 })
 export class AuthModule {}

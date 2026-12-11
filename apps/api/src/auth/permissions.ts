@@ -93,6 +93,10 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   "automation.manage": ["admin", "duty_manager"],
   "automation.run": ["admin", "duty_manager"],
 
+  // Integration console (T4.2, FR-25-04/05/06) — keys and webhooks are admin actions
+  "integrations.read": ["admin", "duty_manager", "accounting"],
+  "integrations.manage": ["admin", "duty_manager"],
+
   // Read-only AI (T3.5, DEC-07b/DEC-08)
   'ai.read': ['admin', 'duty_manager', 'reception'],
   'ai.use': ['admin', 'duty_manager', 'reception'],

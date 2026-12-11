@@ -1166,3 +1166,168 @@ export type AutomationSettingsDto = z.infer<typeof automationSettingsDto>;
 export type AutomationDispatchRequest = z.input<typeof automationDispatchRequest>;
 export type AutomationSimulateRequest = z.input<typeof automationSimulateRequest>;
 export type UpdateAutomationSettingsRequest = z.input<typeof updateAutomationSettingsRequest>;
+
+// ---------------------------------------------------------------------------
+// Public API + outgoing webhooks (T4.2, FR-25-04/05, FR-25-06)
+// ---------------------------------------------------------------------------
+// The public API is versioned under /v1, authenticated with an API key that
+// carries explicit scopes. Webhook endpoints are registered per tenant, receive
+// signed deliveries and keep a retry/replay log. Nothing here uses a third-party
+// provider: an endpoint is an HTTP(S) URL chosen by the hotel.
+
+export const API_SCOPES = [
+  "reservations:read",
+  "reservations:write",
+  "availability:read",
+  "rooms:read"
+] as const;
+
+export const apiScopeSchema = z.enum(API_SCOPES);
+export type ApiScope = z.infer<typeof apiScopeSchema>;
+
+export const apiKeyDto = z.object({
+  id: uuid,
+  name: z.string(),
+  prefix: z.string(),
+  scopes: z.array(apiScopeSchema),
+  createdAt: isoDateTime,
+  lastUsedAt: isoDateTime.nullable(),
+  revokedAt: isoDateTime.nullable()
+});
+
+export const createdApiKeyDto = apiKeyDto.extend({
+  /** Full key — returned exactly once, never stored in clear text. */
+  key: z.string()
+});
+
+export const createApiKeyRequest = z.object({
+  name: z.string().min(2).max(120),
+  scopes: z.array(apiScopeSchema).min(1)
+});
+
+export const publicRoomDto = z.object({
+  id: uuid,
+  name: z.string(),
+  baseRate: moneyDto,
+  technicalState: technicalStateSchema
+});
+
+export const publicReservationDto = z.object({
+  id: uuid,
+  roomId: uuid,
+  guestName: z.string(),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  state: reservationStateSchema,
+  price: moneyDto.nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime
+});
+
+export const publicReservationPageDto = z.object({
+  data: z.array(publicReservationDto),
+  page: z.number().int(),
+  limit: z.number().int(),
+  total: z.number().int(),
+  hasMore: z.boolean()
+});
+
+export const publicRoomPageDto = z.object({
+  data: z.array(publicRoomDto),
+  page: z.number().int(),
+  limit: z.number().int(),
+  total: z.number().int(),
+  hasMore: z.boolean()
+});
+
+export const publicAvailabilityQuery = z
+  .object({ from: isoDate, to: isoDate, roomId: uuid.optional() })
+  .refine((q) => q.to > q.from, { message: "to must be after from" });
+
+/** Outbox event types a tenant may subscribe a webhook to (T4.2). */
+export const WEBHOOK_EVENT_TYPES = [
+  "reservation.created",
+  "reservation.confirmed",
+  "reservation.cancelled",
+  "reservation.no_show",
+  "reservation.completed",
+  "stay.created",
+  "stay.in_house",
+  "stay.finished",
+  "payment.succeeded",
+  "business_date.closed"
+] as const;
+
+export const webhookEventTypeSchema = z.enum(WEBHOOK_EVENT_TYPES);
+
+export const webhookEndpointDto = z.object({
+  id: uuid,
+  url: z.string(),
+  description: z.string().nullable(),
+  events: z.array(z.string()),
+  enabled: z.boolean(),
+  secretHint: z.string(),
+  createdAt: isoDateTime,
+  rotatedAt: isoDateTime.nullable(),
+  lastDeliveryAt: isoDateTime.nullable(),
+  lastDeliveryStatus: z.enum(["pending", "delivered", "failed"]).nullable()
+});
+
+export const createWebhookEndpointRequest = z.object({
+  url: z
+    .string()
+    .url()
+    .max(500)
+    .refine((value) => value.startsWith("https://") || value.startsWith("http://"), {
+      message: "endpoint must be an http(s) URL"
+    }),
+  description: z.string().max(200).optional(),
+  events: z.array(z.string().min(3).max(80)).min(1)
+});
+
+export const updateWebhookEndpointRequest = z.object({ enabled: z.boolean() });
+
+export const webhookSecretDto = z.object({
+  endpointId: uuid,
+  secret: z.string()
+});
+
+export const webhookDeliveryDto = z.object({
+  id: uuid,
+  endpointId: uuid,
+  endpointUrl: z.string(),
+  eventId: z.number().int(),
+  eventType: z.string(),
+  aggregateId: uuid,
+  status: z.enum(["pending", "delivered", "failed"]),
+  attempts: z.number().int(),
+  maxAttempts: z.number().int(),
+  responseStatus: z.number().int().nullable(),
+  lastError: z.string().nullable(),
+  replayOf: uuid.nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+  deliveredAt: isoDateTime.nullable()
+});
+
+export const webhookDispatchResultDto = z.object({
+  enqueued: z.number().int(),
+  attempted: z.number().int(),
+  delivered: z.number().int(),
+  retrying: z.number().int(),
+  failed: z.number().int()
+});
+
+export type ApiKeyDto = z.infer<typeof apiKeyDto>;
+export type CreatedApiKeyDto = z.infer<typeof createdApiKeyDto>;
+export type CreateApiKeyRequest = z.input<typeof createApiKeyRequest>;
+export type PublicRoomDto = z.infer<typeof publicRoomDto>;
+export type PublicReservationDto = z.infer<typeof publicReservationDto>;
+export type PublicReservationPageDto = z.infer<typeof publicReservationPageDto>;
+export type PublicRoomPageDto = z.infer<typeof publicRoomPageDto>;
+export type WebhookEndpointDto = z.infer<typeof webhookEndpointDto>;
+export type CreateWebhookEndpointRequest = z.input<typeof createWebhookEndpointRequest>;
+export type UpdateWebhookEndpointRequest = z.input<typeof updateWebhookEndpointRequest>;
+export type WebhookSecretDto = z.infer<typeof webhookSecretDto>;
+export type WebhookDeliveryDto = z.infer<typeof webhookDeliveryDto>;
+export type WebhookDispatchResultDto = z.infer<typeof webhookDispatchResultDto>;

@@ -51,7 +51,18 @@ import type {
   AutomationSettingsDto,
   CreateAutomationRuleRequest,
   EventDto,
-  CreateRoomBlockRequest
+  CreateRoomBlockRequest,
+  ApiKeyDto,
+  CreatedApiKeyDto,
+  CreateApiKeyRequest,
+  WebhookEndpointDto,
+  CreateWebhookEndpointRequest,
+  WebhookSecretDto,
+  WebhookDeliveryDto,
+  WebhookDispatchResultDto,
+  PublicRoomPageDto,
+  PublicReservationPageDto,
+  PublicReservationDto
 } from '@resmart/contracts';
 
 /** ISO date (YYYY-MM-DD) `offsetDays` days from today — keeps specs valid as time passes. */
@@ -398,6 +409,100 @@ export class ApiClient {
 
   getBusinessDateClose(businessDate?: string): Promise<ApiResponse<CloseRunDto | null>> {
     return this.request('GET', businessDate ? `/close?businessDate=${businessDate}` : '/close');
+  }
+
+
+  // ── Public API (T4.2, FR-25-04) ────────────────────────────
+  /** Call a /v1 route with an API key instead of a staff session token. */
+  async withApiKey<T>(
+    method: string,
+    path: string,
+    apiKey: string,
+    body?: unknown,
+    headers?: Record<string, string>
+  ): Promise<ApiResponse<T>> {
+    const res = await fetch(`${this.baseUrl}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', 'x-api-key': apiKey, ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const text = await res.text();
+    let data: T;
+    try {
+      data = text ? (JSON.parse(text) as T) : (undefined as unknown as T);
+    } catch {
+      data = text as unknown as T;
+    }
+    return { status: res.status, data };
+  }
+
+  publicRooms(apiKey: string, query = ''): Promise<ApiResponse<PublicRoomPageDto>> {
+    return this.withApiKey('GET', `/v1/rooms${query}`, apiKey);
+  }
+
+  publicReservations(apiKey: string, query = ''): Promise<ApiResponse<PublicReservationPageDto>> {
+    return this.withApiKey('GET', `/v1/reservations${query}`, apiKey);
+  }
+
+  publicCreateReservation(
+    apiKey: string,
+    idempotencyKey: string | undefined,
+    body: CreateReservationRequest
+  ): Promise<ApiResponse<PublicReservationDto>> {
+    return this.withApiKey('POST', '/v1/reservations', apiKey, body, idempotencyKey ? { 'idempotency-key': idempotencyKey } : {});
+  }
+
+  publicAvailability(apiKey: string, from: string, to: string): Promise<ApiResponse<AvailabilityDto>> {
+    return this.withApiKey('GET', `/v1/availability?from=${from}&to=${to}`, apiKey);
+  }
+
+  // ── Integration console (T4.2, FR-25-05/06) ────────────────
+  listApiKeys(): Promise<ApiResponse<ApiKeyDto[]>> {
+    return this.request('GET', '/integrations/api-keys');
+  }
+
+  createApiKey(body: CreateApiKeyRequest): Promise<ApiResponse<CreatedApiKeyDto>> {
+    return this.request('POST', '/integrations/api-keys', body);
+  }
+
+  revokeApiKey(id: string): Promise<ApiResponse<ApiKeyDto>> {
+    return this.request('POST', `/integrations/api-keys/${id}/revoke`, {});
+  }
+
+  listWebhookEndpoints(): Promise<ApiResponse<WebhookEndpointDto[]>> {
+    return this.request('GET', '/integrations/webhooks');
+  }
+
+  createWebhookEndpoint(body: CreateWebhookEndpointRequest): Promise<ApiResponse<WebhookEndpointDto>> {
+    return this.request('POST', '/integrations/webhooks', body);
+  }
+
+  setWebhookEnabled(id: string, enabled: boolean): Promise<ApiResponse<WebhookEndpointDto>> {
+    return this.request('PATCH', `/integrations/webhooks/${id}`, { enabled });
+  }
+
+  rotateWebhookSecret(id: string): Promise<ApiResponse<WebhookSecretDto>> {
+    return this.request('POST', `/integrations/webhooks/${id}/rotate-secret`, {});
+  }
+
+  revealWebhookSecret(id: string): Promise<ApiResponse<WebhookSecretDto>> {
+    return this.request('GET', `/integrations/webhooks/${id}/secret`);
+  }
+
+  dispatchWebhooks(): Promise<ApiResponse<WebhookDispatchResultDto>> {
+    return this.request('POST', '/integrations/webhooks/dispatch', {});
+  }
+
+  listWebhookDeliveries(): Promise<ApiResponse<WebhookDeliveryDto[]>> {
+    return this.request('GET', '/integrations/deliveries');
+  }
+
+  retryWebhookDelivery(id: string): Promise<ApiResponse<WebhookDeliveryDto>> {
+    return this.request('POST', `/integrations/deliveries/${id}/retry`, {});
+  }
+
+  replayWebhookDelivery(id: string): Promise<ApiResponse<WebhookDeliveryDto>> {
+    return this.request('POST', `/integrations/deliveries/${id}/replay`, {});
   }
 
   /** Cast an error response body to the standard shape for assertions. */

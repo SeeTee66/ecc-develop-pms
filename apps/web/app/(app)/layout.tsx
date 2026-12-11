@@ -16,6 +16,7 @@ const NAV = [
   { href: '/revenue', label: 'Revenue' },
   { href: '/operations', label: 'Report' },
   { href: '/automation', label: 'Automazioni' },
+  { href: '/integrations', label: 'Integrazioni' },
   { href: '/messages', label: 'Messaggi' },
   { href: '/housekeeping', label: 'Housekeeping' },
   { href: '/cashiering', label: 'Cassa' },

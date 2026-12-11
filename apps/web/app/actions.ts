@@ -552,3 +552,105 @@ export async function runAutomationDispatch(): Promise<void> {
   revalidatePath("/automation");
   if (res.status > 299) redirect("/automation?error=conflict");
 }
+
+// ── Integrations (T4.2, FR-25-04/05/06) ───────────────────────
+
+const FLASH_MAX_AGE = 300;
+
+/** New secrets are flashed in an httpOnly cookie, never in the URL or server log. */
+async function setFlash(name: string, value: string): Promise<void> {
+  (await cookies()).set(name, value, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: FLASH_MAX_AGE });
+}
+
+export async function createApiKeyAction(formData: FormData): Promise<void> {
+  const name = String(formData.get('name') ?? '').trim();
+  const scopes = formData.getAll('scopes').map(String);
+  if (!name || scopes.length === 0) redirect('/integrations?error=invalid');
+
+  const res = await apiFetch<{ key: string }>('/integrations/api-keys', {
+    method: 'POST',
+    body: JSON.stringify({ name, scopes })
+  });
+  if (res.status >= 300) redirect('/integrations?error=invalid');
+  await setFlash('resmart_new_api_key', res.data.key);
+  revalidatePath('/integrations');
+  redirect('/integrations?created=key');
+}
+
+export async function revokeApiKeyAction(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  if (!id) redirect('/integrations?error=invalid');
+  await apiFetch(`/integrations/api-keys/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: JSON.stringify({}) });
+  revalidatePath('/integrations');
+}
+
+export async function createWebhookEndpointAction(formData: FormData): Promise<void> {
+  const url = String(formData.get('url') ?? '').trim();
+  const description = String(formData.get('description') ?? '').trim();
+  const events = formData.getAll('events').map(String);
+  if (!url || events.length === 0) redirect('/integrations?error=invalid');
+
+  const res = await apiFetch<{ id: string }>('/integrations/webhooks', {
+    method: 'POST',
+    body: JSON.stringify({ url, description: description || undefined, events })
+  });
+  if (res.status >= 300) redirect('/integrations?error=endpoint');
+
+  // Show the signing secret once, immediately after registration.
+  const secret = await apiFetch<{ secret: string }>(`/integrations/webhooks/${res.data.id}/secret`);
+  if (secret.status < 300) await setFlash('resmart_new_webhook_secret', secret.data.secret);
+  revalidatePath('/integrations');
+  redirect('/integrations?created=webhook');
+}
+
+export async function toggleWebhookEndpointAction(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const enabled = String(formData.get('enabled') ?? '') === 'true';
+  if (!id) redirect('/integrations?error=invalid');
+  await apiFetch(`/integrations/webhooks/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled })
+  });
+  revalidatePath('/integrations');
+}
+
+export async function rotateWebhookSecretAction(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  if (!id) redirect('/integrations?error=invalid');
+  const res = await apiFetch<{ secret: string }>(`/integrations/webhooks/${encodeURIComponent(id)}/rotate-secret`, {
+    method: 'POST',
+    body: JSON.stringify({})
+  });
+  if (res.status >= 300) redirect('/integrations?error=invalid');
+  await setFlash('resmart_new_webhook_secret', res.data.secret);
+  revalidatePath('/integrations');
+  redirect('/integrations?rotated=1');
+}
+
+export async function dispatchWebhooksAction(): Promise<void> {
+  const res = await apiFetch('/integrations/webhooks/dispatch', { method: 'POST', body: JSON.stringify({}) });
+  revalidatePath('/integrations');
+  redirect(res.status >= 300 ? '/integrations?error=dispatch' : '/integrations?dispatched=1');
+}
+
+export async function retryWebhookDeliveryAction(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  if (!id) redirect('/integrations?error=invalid');
+  const res = await apiFetch(`/integrations/deliveries/${encodeURIComponent(id)}/retry`, {
+    method: 'POST',
+    body: JSON.stringify({})
+  });
+  revalidatePath('/integrations');
+  if (res.status >= 300) redirect('/integrations?error=delivery');
+}
+
+export async function replayWebhookDeliveryAction(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  if (!id) redirect('/integrations?error=invalid');
+  const res = await apiFetch(`/integrations/deliveries/${encodeURIComponent(id)}/replay`, {
+    method: 'POST',
+    body: JSON.stringify({})
+  });
+  revalidatePath('/integrations');
+  if (res.status >= 300) redirect('/integrations?error=replay');
+}

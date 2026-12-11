@@ -1,8 +1,8 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 11 dicembre 2026, 12:25 UTC — typecheck, lint, unit domain 9 file/80 test + unit API 1/1, integrazione API 33 file/156 test, E2E 18 test (stack reale), build api+web
+**Verifica:** 11 dicembre 2026, 13:25 UTC — typecheck, lint, unit domain 9 file/80 test + unit API 1/1, integrazione API 34 file/167 test, E2E 19 test (stack reale), build api+web
 **Checkout canonico:** `/opt/data/ecc-develop-pms` — branch `main`, working tree pulito; `origin` configurato ma **nessun push eseguito** (credenziali assenti). Il conteggio commit e l'hash HEAD si leggono da `git log`, non da questo documento.
-**Specifiche:** `docs/specifica-resmart-pms.md` v1.0; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`
+**Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
 
 > Lo stato del codice si riferisce solo al checkout canonico. Il vecchio checkout sotto `/opt/data/profiles/ecc-develop/cache/scratch/ecc-develop-pms` (HEAD `157e45d`) è divergente e non è una fonte valida per il codice corrente.
@@ -15,11 +15,11 @@
 | **T1 — Core operativo** | **Completa (T1.1–T1.6)**: tariffe, snapshot prezzo, planning con blocchi, folio/cassa con quadratura, task/housekeeping, manutenzione. Restano i complementi FR-06-03/04 (restrizioni, supplementi) come estensione non bloccante |
 | **T2 — Base commercializzabile** | In corso — **T2.1 booking engine**, **T2.3 caparra 30% + webhook**, **T2.4 policy cancellazione flex7**, **T2.2 ARI push (sandbox)**, **T2.5 export commercialista**, **T2.6 KPI/analytics**, **T2.7 email transazionali (sandbox)** consegnati. T2 è **completa** sul perimetro implementabile senza credenziali live. Provider decisi il 9/12: Stripe sandbox, SiteMinder, Resend; fiscalità senza provider (export per commercialista). Restano analytics/onboarding e le integrazioni live (SiteMinder/Stripe non eseguite) |
 | **T3 — Differenziazione** | In corso — **T3.1 CRM ospiti**, **T3.2 pace/pickup**, **T3.3 portale ospite**, **T3.4 inbox ospiti**, **T3.5 AI in sola lettura**, **T3.6 upselling**, **T3.7 sales e gruppi**, **T3.8 revenue assistito**, **T3.9 report operativi** consegnati. T3 è completa sul perimetro implementabile senza dati/provider esterni |
-| **T4 — Automazione e AI avanzata** | In corso — **T4.1 automation engine deterministico** consegnato (regole su eventi, azioni solo task, ledger idempotente, simulazione, kill switch). Restano T4.2 API pubblica/webhook e T4.3 multi-proprietà |
+| **T4 — Automazione e AI avanzata** | In corso — **T4.1 automation engine deterministico** consegnato (regole su eventi, azioni solo task, ledger idempotente, simulazione, kill switch). **T4.2 API pubblica + webhook firmati** consegnata (API `/v1` con chiavi a scope, paginazione e idempotenza; webhook HMAC con retry, log, replay e segreti ruotabili). Resta T4.3 multi-proprietà |
 
 ## Implementazione osservata nel checkout canonico
 
-### Backend NestJS (`apps/api/src`) — 26 moduli, ~78 file .ts
+### Backend NestJS (`apps/api/src`) — 27 moduli, ~84 file .ts
 
 | Modulo | Responsabilità |
 |---|---|
@@ -55,18 +55,19 @@
 | **revenue** (T3.8) | Suggerimenti prezzo deterministici e spiegati da occupazione e pickup, salvati come raccomandazioni con floor/ceiling; nessun endpoint applica la tariffa (autonomia A1) |
 | **operations** (T3.9) | Report operativi in sola lettura: performance housekeeping (stati, tempo medio, assegnatari), forecast deterministico con prenotato vs stimato separati, segmenti da legami reali (diretta, booking engine, gruppo) |
 | **automation** (T4.1) | Regole deterministiche su eventi outbox con azioni limitate a task operativi, ledger esecuzioni idempotente (una causa = un effetto), simulazione senza scritture, pausa/kill switch tenant |
+| **integrations** (T4.2) | API pubblica `/v1` con chiavi a scope (hash SHA-256, revoca immediata), paginazione e idempotenza; console webhook con endpoint per tenant, segreto cifrato AES-256-GCM, firma HMAC-SHA256, retry con backoff, registro consegne, replay entro 30 giorni e rotazione segreto. Nessun provider esterno: il ricevitore è scelto dall'hotel |
 
 ### Database
-- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets`, `booking_holds`, `booking_idempotency`, `payments`, `payment_events`, `channel_pushes`, `email_log`, `guests`, `guest_requests`, `ai_suggestions`, `upsell_offers`, `upsell_sales`, `group_blocks` — RLS fail-closed su tutte le tabelle tenant-scoped
-- 24 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`, `0013_payments`, `0014_cancellation_terms`, `0015_channel_pushes`, `0016_email_log`, `0017_guests`, `0018_guest_portal`, `0019_guest_messages`, `0020_ai_suggestions`, `0021_upselling`, `0022_group_blocks`, `0023_pricing_suggestions`, `0024_automation`
+- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets`, `booking_holds`, `booking_idempotency`, `payments`, `payment_events`, `channel_pushes`, `email_log`, `guests`, `guest_requests`, `ai_suggestions`, `upsell_offers`, `upsell_sales`, `group_blocks`, `pricing_suggestions`, `automation_rules`, `automation_runs`, `automation_settings`, `api_keys`, `webhook_endpoints`, `webhook_deliveries`, `api_idempotency` — RLS fail-closed su tutte le tabelle tenant-scoped
+- 25 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`, `0013_payments`, `0014_cancellation_terms`, `0015_channel_pushes`, `0016_email_log`, `0017_guests`, `0018_guest_portal`, `0019_guest_messages`, `0020_ai_suggestions`, `0021_upselling`, `0022_group_blocks`, `0023_pricing_suggestions`, `0024_automation`, `0025_public_api_webhooks`
 - **Nuovo:** `drizzle/meta/_journal.json` — journal nel formato drizzle-kit, richiesto dal migratore ufficiale (prima assente: QA-25 non era eseguibile)
 
 ### Frontend Next.js (`apps/web`) — nuovo, scaffoldato in questo incremento
 - Next.js **16.5.1** App Router, React 19.3.1, Tailwind CSS 4.3.5
-- Route: `/` login, `/book/[slug]` booking pubblico, `/analytics`, `/onboarding`, `/guests`, `/messages`, `/groups`, `/revenue`, `/operations`, `/automation`, `/stay/[token]`, `/rooms`, `/planning` (griglia + blocchi), `/reservations` (lista, creazione con totale venduto, stati, disponibilità), `/stays` (apertura soggiorno, check-in/out), `/housekeeping` (coda operativa), `/cashiering` (cassa, incassi, chiusura), `/rates` (piani, preventivo, ritiro), `/close`
+- Route: `/` login, `/book/[slug]` booking pubblico, `/integrations` (chiavi API, webhook, registro consegne), `/analytics`, `/onboarding`, `/guests`, `/messages`, `/groups`, `/revenue`, `/operations`, `/automation`, `/stay/[token]`, `/rooms`, `/planning` (griglia + blocchi), `/reservations` (lista, creazione con totale venduto, stati, disponibilità), `/stays` (apertura soggiorno, check-in/out), `/housekeeping` (coda operativa), `/cashiering` (cassa, incassi, chiusura), `/rates` (piani, preventivo, ritiro), `/close`
 - `lib/api.ts`: fetch server-side verso l'API con token dal cookie; nessuna logica di business duplicata
 - Config: `next.config.ts`, `tsconfig.json` (bundler/JSX), `postcss.config.mjs`
-- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 18 test sul flusso front-office T0 + T1 + booking pubblico + KPI + ospiti + portale + messaggi (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa)
+- **E2E Playwright** (`apps/web/e2e`, `playwright.config.ts`): 19 test sul flusso front-office T0 + T1 + booking pubblico + KPI + ospiti + portale + messaggi + integrazioni (login, camere, prenotazioni, soggiorno + task, chiusura, tariffe, planning, cassa, chiave API e webhook)
 
 ### Packages
 - `packages/domain`: business date, business-close, money, reservation, room, stay, errors
@@ -110,6 +111,7 @@
 | `integration/operations.spec.ts` | Integrazione | **T3.9** housekeeping (create/completate/tempo medio), forecast booked vs stimato, segmenti diretta/engine/gruppo con ricavi, finestra invalida, isolamento |
 | `integration/automation.spec.ts` | Integrazione | **T4.1** regola da evento, duplicato nome, simulazione senza effetti, esecuzione singola con ledger, replay senza doppio task, kill switch, regola disattivata, isolamento |
 | `integration/maintenance.spec.ts` | Integrazione | **T1.6** priorità, ciclo di risoluzione, guardie, isolamento |
+| `integration/integrations.spec.ts` | Integrazione | **T4.2** chiavi API e scope, isolamento via chiave, paginazione, idempotenza, firma HMAC verificata su ricevitore loopback, retry con backoff, replay entro 30 giorni e per endpoint disabilitato, rotazione segreto, revoca immediata |
 | `integration/di-probe.spec.ts` | Integrazione | Dependency injection |
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
 | `packages/domain/test/rates.test.ts` | Unitario | Notti, precedenza, ambiguità, clamp, determinismo (13 test) |
@@ -122,12 +124,12 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 |---|---|---|
 | Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 9 file / 80 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 1 file / 1 test |
-| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 33 file / 156 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 34 file / 167 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
 | Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 11 route web compilate |
 | UI reale | API su PostgreSQL embedded + `next start`; prova browser su `/rooms`, `/reservations`, `/close`, `/stays` | **PASS** — vedi sotto |
-| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 18 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa, manutenzione, booking pubblico) |
+| **E2E Playwright** | `pnpm test:e2e` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 19 test (login, camere, prenotazioni, soggiorno+task, chiusura, tariffe, planning, cassa, manutenzione, booking pubblico, chiave API + webhook) |
 
 ### Dettaglio gate T0
 
@@ -143,6 +145,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 - **T3.7 gruppi/allotment: VERIFICATO** — il contratto blocca le camere tramite `room_date_blocks` con `group_block_id` (stessa fonte di verità di availability/planning/prenotazioni, nessun secondo modello inventario). Il pickup intero rilascia la riga e crea una prenotazione confermata al prezzo di contratto (snapshot notte per notte); il pickup parziale divide il segmento (testa/coda mantengono il blocco); il rilascio residuo libera solo le notti non ritirate e conserva le prenotazioni. Cutoff superato ⇒ `GROUP_CUTOFF_PASSED`; ritiro fuori finestra ⇒ `GROUP_PICKUP_OUT_OF_RANGE`; camera non nel blocco ⇒ `GROUP_ROOM_NOT_IN_BLOCK`; rooming list con camera duplicata ⇒ `GROUP_ROOM_DUPLICATE`. **QA-03 coperto**: pickup + rilascio residuo lasciano inventario coerente e nessun doppio conteggio (verificato su availability prima/dopo).- **T1.5 coda operativa: VERIFICATO** — il check-out crea la pulizia nella stessa transazione; l'assegnazione porta a `in_progress`; la chiusura è terminale e auditata.
 - **T3.8 revenue assistito: VERIFICATO** — generazione deterministica per camera/notte da occupazione reale (notti vendute da `reservation_rate_nights`) e pickup a 7 giorni. Regole documentate: occupazione ≥85% ⇒ +10%, ≤40% ⇒ −10%, pickup ≥ camere vendibili ⇒ +5, nessun pickup e occupazione <70% ⇒ −5; suggerimento sempre dentro la banda corrente ±15% (floor/ceiling persistiti). Rigiocare la generazione aggiorna la stessa proposta aperta (indice unico parziale), non ne duplica. Non esiste alcuna superficie che applichi la tariffa: `listRooms`/`listRates` restano invariati nel test. Dismiss tracciato con audit; isolamento cross-tenant verificato.
 - **T3.9 report operativi: VERIFICATO** — housekeeping: attività create nella finestra per stato, completate, tempo medio di chiusura e conteggio per assegnatario (nome letto con grant di colonna, mai `select *` su users). Forecast: notti prenotate da `reservation_rate_nights` (provisional/confirmed/completed) più stima deterministica dal pickup medio a 14 giorni, limitata alla capacità; booked e projected restano campi distinti e il metodo è dichiarato nella risposta. Segmenti: diretta / booking engine (hold consumato) / gruppo (`group_block_id`), con prenotazioni, notti e ricavo; nessun campo inventato. Isolamento cross-tenant e finestra invalida (422) verificati.- **UI base: VERIFICATO** — login page 200; `/` con cookie di sessione ⇒ 307 a `/rooms`; `/rooms`, `/reservations`, `/close`, `/stays` ⇒ 200 con dati reali dell'API; prova manuale (creazione camera, prenotazione confermata, pulizia, apertura soggiorno con check-in/out, chiusura) ora coperta da **16 E2E automatici** (`apps/web/e2e/front-office.spec.ts`) che girano sullo stack completo con tenant sintetico creato per ogni test. **NON verificato**: accessibilità, responsive, browser diversi da Chromium.
+- **T4.2 API pubblica e webhook: VERIFICATO** — `/v1/rooms`, `/v1/reservations`, `/v1/availability` rispondono solo con chiave valida e scope adeguato (401 senza chiave/malformata/revocata, 403 `API_SCOPE_DENIED`); la chiave incorpora il tenant ma i dati restano filtrati da RLS, verificato con due tenant. Paginazione `page`/`limit` con `total`/`hasMore`. `POST /v1/reservations` richiede `Idempotency-Key` (8–200 caratteri): stesso payload ⇒ stessa prenotazione e nessun doppio evento, payload diverso ⇒ 409 `IDEMPOTENCY_CONFLICT`. Webhook: endpoint per tenant, segreto mai restituito alla creazione e conservato cifrato; consegna reale su ricevitore HTTP loopback con header `x-resmart-signature: t=<unix>,v1=<HMAC-SHA256>` verificato indipendentemente; risposta 500 ⇒ stato `pending` con backoff e tentativo registrato, retry manuale ⇒ consegna al secondo tentativo; replay crea una nuova riga (`replay_of`) e conserva l'originale; replay oltre 30 giorni ⇒ `REPLAY_WINDOW_EXPIRED`; endpoint disabilitato ⇒ `ENDPOINT_DISABLED`; rotazione segreto invalida la firma precedente; revoca chiave immediata (401). **Limiti**: dispatcher invocato esplicitamente (endpoint/UI), nessuno scheduler; nessun rate limiting sulle chiavi API; verifica live con un ricevitore reale non eseguita per assenza di un endpoint dell'hotel.
 - **T4.1 automation engine: VERIFICATO** — regole per evento outbox con azioni solo task (nessun pagamento, messaggio o prezzo: FR-23-04/DEC-16). Ledger automation_runs con indice unico (tenant, regola, evento): il replay della stessa causa non crea un secondo task. dispatch elabora eventi pendenti o uno specifico, marca published_at solo dopo aver considerato le regole e registra per ogni run esito, versione regola, evento e task. Simulazione in sola lettura senza scritture. Kill switch tenant (paused) blocca nuove esecuzioni con 409 AUTOMATION_PAUSED; regola disattivata non produce effetti. Limite dichiarato: il drain e invocato esplicitamente da endpoint/UI, non da uno scheduler; trigger su data relativa (FR-23-03) e retry/compensazione (FR-23-08) restano gap.
 
 ### Difetti trovati e corretti in questo incremento
@@ -191,7 +194,8 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 
 ## Prossimi passi verificabili
 
-2. **T4 — prossimo item di backlog:** **T4.2 API pubblica + webhook in uscita** (firma, retry, log), poi T4.3 multi-proprieta; i trasversali X.1–X.5 (DR, security review, carico, migrazione legacy, runbook) precedono il go-live (DEC-17).
+2. **T4 — prossimo item di backlog:** **T4.3 Multi-proprietà / catene** (aggregazione, permessi cross-tenant espliciti); i trasversali X.1–X.5 (DR, security review, carico, migrazione legacy, runbook) precedono il go-live (DEC-17).
+2. **T4.2 limiti operativi**: pianificare uno scheduler per il drain dei webhook (oggi invocato da UI/endpoint) e un rate limit per chiave API prima dell'esposizione pubblica.
 2. **T2 — Base commercializzabile**: sbloccare PSP / channel manager / fiscale (DEC-03a/b/c, DEC-06), poi booking engine, connettore canali, adempimenti, analytics e onboarding.
 3. **Push e primo run CI** (autorizzazione al commit già data; il push richiede remote e credenziale).
 4. **Rate limiting** su `/auth/login` e bootstrap tenant.

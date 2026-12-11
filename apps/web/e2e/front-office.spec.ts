@@ -348,6 +348,9 @@ test('analytics: occupancy, ADR and RevPAR come from the sold nights', async ({ 
   await expect(page.getByTestId('revpar')).toHaveText('200.00 EUR');
   await expect(page.getByTestId('revenue')).toHaveText('400.00 EUR'); // 2 notti × 200
   await expect(page.getByText('2 di 2 notti disponibili')).toBeVisible();
+  await expect(page.getByTestId('pace-occupancy')).toHaveText('100.0%');
+  await expect(page.getByTestId('pace-pickup-nights')).toHaveText('2');
+  await expect(page.getByTestId('pace-pickup-revenue')).toHaveText('400.00 EUR');
 });
 
 test('guests: create a profile, register consent and anonymise it (GDPR)', async ({ page }) => {

@@ -18,6 +18,7 @@ import type {
   ChannelPushDto,
   ChannelPushResultDto,
   AnalyticsDto,
+  AnalyticsPaceDto,
   GuestDto,
   RoomDto,
   StayDto,
@@ -169,6 +170,10 @@ export class ApiClient {
 
   anonymiseGuest(id: string): Promise<ApiResponse<GuestDto>> {
     return this.request('DELETE', `/guests/${id}`);
+  }
+
+  getPace(from: string, to: string, windowDays = 7): Promise<ApiResponse<AnalyticsPaceDto>> {
+    return this.request('GET', `/analytics/pace?from=${from}&to=${to}&windowDays=${windowDays}`);
   }
 
   getAnalytics(from: string, to: string): Promise<ApiResponse<AnalyticsDto>> {

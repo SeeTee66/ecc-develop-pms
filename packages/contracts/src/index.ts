@@ -540,6 +540,31 @@ export const analyticsDto = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Pace / forecast (T3.2) — on-the-books vs recent pickup
+// ---------------------------------------------------------------------------
+
+export const analyticsPaceDto = z.object({
+  from: isoDate,
+  to: isoDate,
+  windowDays: z.number().int(),
+  onBooks: z.object({
+    soldNights: z.number().int(),
+    availableNights: z.number().int(),
+    occupancy: z.number().min(0).max(1),
+    revenue: moneyDto,
+    adr: moneyDto,
+    revpar: moneyDto
+  }),
+  pickup: z.object({
+    reservations: z.number().int(),
+    roomNights: z.number().int(),
+    revenue: moneyDto,
+    since: isoDateTime
+  }),
+  byDay: z.array(analyticsDayDto)
+});
+
+// ---------------------------------------------------------------------------
 // Channel manager outbound ARI (T2.2, DEC-03b)
 // ---------------------------------------------------------------------------
 
@@ -776,6 +801,7 @@ export type CreateGuestRequest = z.input<typeof createGuestRequest>;
 export type UpdateGuestRequest = z.input<typeof updateGuestRequest>;
 export type SetGuestConsentRequest = z.input<typeof setGuestConsentRequest>;
 export type AnalyticsDayDto = z.infer<typeof analyticsDayDto>;
+export type AnalyticsPaceDto = z.infer<typeof analyticsPaceDto>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;

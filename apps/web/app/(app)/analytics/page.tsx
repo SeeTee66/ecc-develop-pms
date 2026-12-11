@@ -7,6 +7,12 @@ interface MoneyDto {
   currency: string;
 }
 
+interface AnalyticsPaceDto {
+  windowDays: number;
+  onBooks: { occupancy: number; soldNights: number; availableNights: number; revenue: MoneyDto };
+  pickup: { reservations: number; roomNights: number; revenue: MoneyDto; since: string };
+}
+
 interface AnalyticsDto {
   from: string;
   to: string;
@@ -40,7 +46,10 @@ export default async function AnalyticsPage({
   const from = sp.from ?? iso(0);
   const to = sp.to ?? iso(7);
 
-  const res = await apiFetch<AnalyticsDto>(`/analytics/kpis?from=${from}&to=${to}`);
+  const [res, pace] = await Promise.all([
+    apiFetch<AnalyticsDto>(`/analytics/kpis?from=${from}&to=${to}`),
+    apiFetch<AnalyticsPaceDto>(`/analytics/pace?from=${from}&to=${to}&windowDays=7`)
+  ]);
 
   return (
     <div className="space-y-6">
@@ -110,6 +119,38 @@ export default async function AnalyticsPage({
               </p>
             </article>
           </section>
+
+          {pace.status <= 299 ? (
+            <section className="rounded-xl border border-stone-200 bg-white p-4">
+              <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+                Pace e pickup (ultimi {pace.data.windowDays} giorni)
+              </h3>
+              <dl className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-stone-500">Occupazione on the books</dt>
+                  <dd className="text-lg font-semibold" data-testid="pace-occupancy">
+                    {(pace.data.onBooks.occupancy * 100).toFixed(1)}%
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-stone-500">Notti raccolte (pickup)</dt>
+                  <dd className="text-lg font-semibold" data-testid="pace-pickup-nights">
+                    {pace.data.pickup.roomNights}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-stone-500">Ricavo raccolto</dt>
+                  <dd className="text-lg font-semibold" data-testid="pace-pickup-revenue">
+                    {euro(pace.data.pickup.revenue)}
+                  </dd>
+                </div>
+              </dl>
+              <p className="mt-2 text-xs text-stone-500">
+                Proiezione in sola lettura: nessun cambio prezzo automatico. Pickup = prenotazioni create dal{' '}
+                {pace.data.pickup.since.slice(0, 10)}.
+              </p>
+            </section>
+          ) : null}
 
           <section className="rounded-xl border border-stone-200 bg-white p-4">
             <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Dettaglio per giorno</h3>

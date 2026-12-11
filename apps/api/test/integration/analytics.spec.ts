@@ -73,6 +73,23 @@ describe('analytics KPIs (T2.6)', () => {
     expect(kpis.data.adr.amount).toBe(0);
   });
 
+  it('reports on-the-books numbers and recent pickup', async () => {
+    const pace = await admin.getPace('2026-05-10', '2026-05-13', 7);
+    expect(pace.status).toBe(200);
+    expect(pace.data.onBooks.soldNights).toBe(2);
+    expect(pace.data.onBooks.availableNights).toBe(3);
+    expect(pace.data.onBooks.revenue.amount).toBe(20000);
+
+    // The reservation was created in this test run, so it is pickup of the last 7 days.
+    expect(pace.data.pickup.reservations).toBe(1);
+    expect(pace.data.pickup.roomNights).toBe(2);
+    expect(pace.data.pickup.revenue.amount).toBe(20000);
+    expect(pace.data.byDay).toHaveLength(3);
+
+    const invalid = await admin.getPace('2026-05-10', '2026-05-13', 400);
+    expect(invalid.status).toBe(422);
+  });
+
   it('keeps tenants apart', async () => {
     const foreign = await other.getAnalytics('2026-05-10', '2026-05-13');
     expect(foreign.status).toBe(200);

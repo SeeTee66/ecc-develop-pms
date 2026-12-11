@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
 import { addIsoDays } from '@resmart/domain';
-import type { AnalyticsDto } from '@resmart/contracts';
+import type { AnalyticsDto, AnalyticsPaceDto } from '@resmart/contracts';
 
 /**
  * Commercial KPIs (T2.6): occupancy, ADR, RevPAR — computed from the immutable
@@ -73,6 +73,57 @@ export class AnalyticsService {
           soldNights: byDay.get(day)!.soldNights,
           revenue: { amount: byDay.get(day)!.revenueMinor, currency }
         }))
+      };
+    });
+  }
+
+  /**
+   * Pace (T3.2): the same on-the-books numbers as the KPIs, plus what was picked
+   * up in the recent window. Pickup counts reservations created since the cutoff
+   * in an inventory-holding state — a cancelled booking is not pickup.
+   */
+  async pace(tenantId: string, from: string, to: string, windowDays: number): Promise<AnalyticsPaceDto> {
+    const kpis = await this.kpis(tenantId, from, to);
+    const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
+
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const recent = await db
+        .select({
+          reservationId: schema.reservations.id,
+          nights: sql<number>`count(${schema.reservationRateNights.id})::int`,
+          revenueMinor: sql<number>`coalesce(sum(${schema.reservationRateNights.amountMinor}), 0)::int`
+        })
+        .from(schema.reservations)
+        .leftJoin(schema.reservationRateNights, eq(schema.reservationRateNights.reservationId, schema.reservations.id))
+        .where(
+          and(
+            inArray(schema.reservations.state, ['provisional', 'confirmed']),
+            sql`${schema.reservations.createdAt} >= ${since.toISOString()}`
+          )
+        )
+        .groupBy(schema.reservations.id);
+
+      const currency = kpis.revenue.currency;
+
+      return {
+        from,
+        to,
+        windowDays,
+        onBooks: {
+          soldNights: kpis.soldNights,
+          availableNights: kpis.availableNights,
+          occupancy: kpis.occupancy,
+          revenue: kpis.revenue,
+          adr: kpis.adr,
+          revpar: kpis.revpar
+        },
+        pickup: {
+          reservations: recent.length,
+          roomNights: recent.reduce((sum, row) => sum + Number(row.nights), 0),
+          revenue: { amount: recent.reduce((sum, row) => sum + Number(row.revenueMinor), 0), currency },
+          since: since.toISOString()
+        },
+        byDay: kpis.byDay
       };
     });
   }

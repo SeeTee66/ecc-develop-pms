@@ -34,7 +34,7 @@ ecc-develop-pms/
 │   │   │   ├── automation/ (regole deterministiche)
 │   │   │   ├── users/ (account, sessioni, inviti), organizations/ (multi-proprietà)
 │   │   │   ├── restrictions/, calendar/ (batch prezzi e restrizioni)
-│   │   │   ├── migration/ (migrazione legacy: dry run, riconciliazione, gate di cutover)
+│   │   │   ├── migration/ (migrazione legacy: dry run, riconciliazione, gate di cutover, applicazione transazionale)
 │   │   │   └── integrations/ (API /v1, webhook, segreti cifrati)
 │   │   ├── drizzle/               # 0001…0035 migrazioni SQL + meta/_journal.json (35 tag)
 │   │   ├── scripts/               # e2e-db, pg-backup, pg-restore, bench-seed, load-test

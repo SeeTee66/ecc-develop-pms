@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { approveMigrationRequest, createMigrationDryRunRequest } from '@resmart/contracts';
+import { applyMigrationRequest, approveMigrationRequest, createMigrationDryRunRequest } from '@resmart/contracts';
 import type { MigrationRunDto } from '@resmart/contracts';
 import { RequirePermission } from '../auth/roles.guard';
 import { ValidationError } from '../common/errors';
@@ -48,5 +48,17 @@ export class MigrationController {
     const parsed = approveMigrationRequest.safeParse(raw);
     if (!parsed.success) throw new ValidationError(parsed.error.issues.map((i) => i.path.join('.') + ': ' + i.message).join('; '));
     return this.migration.approve(req.tenantId!, req.userId!, id, parsed.data.note);
+  }
+
+  /**
+   * APPLY phase (X.4b). The approved envelope must be presented again: the write
+   * is accepted only if its sha256 matches the payload the dry run reconciled.
+   */
+  @Post('runs/:id/apply')
+  @RequirePermission('migration.manage')
+  async apply(@Req() req: AuthedRequest, @Param('id') id: string, @Body() raw: unknown): Promise<MigrationRunDto> {
+    const parsed = applyMigrationRequest.safeParse(raw);
+    if (!parsed.success) throw new ValidationError(parsed.error.issues.map((i) => i.path.join('.') + ': ' + i.message).join('; '));
+    return this.migration.apply(req.tenantId!, req.userId!, id, parsed.data.envelope, parsed.data.note);
   }
 }

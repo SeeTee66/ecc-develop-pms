@@ -253,6 +253,13 @@
       "when": 1796482200000,
       "tag": "0036_connector_states",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796482800000,
+      "tag": "0037_migration_apply",
+      "breakpoints": true
     }
   ]
 }

@@ -1929,12 +1929,25 @@ export const migrationReconciliationDto = z.object({
   matched: z.boolean()
 });
 
+export const migrationAppliedCountsDto = z.object({
+  roomsCreated: z.number().int(),
+  roomsReused: z.number().int(),
+  guestsCreated: z.number().int(),
+  guestsReused: z.number().int(),
+  reservations: z.number().int(),
+  rateNights: z.number().int(),
+  stays: z.number().int(),
+  folios: z.number().int(),
+  openingBalanceMinor: z.number().int(),
+  openingBalancesSkipped: z.number().int()
+});
+
 export const migrationRunDto = z.object({
   id: uuid,
   sourceLabel: z.string(),
   format: z.string(),
   payloadSha256: z.string(),
-  status: z.enum(['dry_run', 'approved']),
+  status: z.enum(['dry_run', 'approved', 'applied']),
   blockingCount: z.number().int(),
   warningCount: z.number().int(),
   summary: migrationSummaryDto,
@@ -1944,7 +1957,11 @@ export const migrationRunDto = z.object({
   createdAt: isoDateTime,
   approvedBy: uuid.nullable(),
   approvedAt: isoDateTime.nullable(),
-  approvalNote: z.string().nullable()
+  approvalNote: z.string().nullable(),
+  appliedBy: uuid.nullable(),
+  appliedAt: isoDateTime.nullable(),
+  applyNote: z.string().nullable(),
+  appliedCounts: migrationAppliedCountsDto.nullable()
 });
 
 export const createMigrationDryRunRequest = z.object({
@@ -1954,6 +1971,15 @@ export const createMigrationDryRunRequest = z.object({
 
 export const approveMigrationRequest = z.object({ note: z.string().min(3).max(500) });
 
+/**
+ * APPLY phase (X.4b): the approved envelope is presented again, never reloaded
+ * from storage, so the write must hash to the sha256 the dry run reconciled.
+ */
+export const applyMigrationRequest = z.object({
+  envelope: legacyExportEnvelope,
+  note: z.string().min(3).max(500)
+});
+
 export type LegacyExportEnvelope = z.infer<typeof legacyExportEnvelope>;
 export type MigrationIssueDto = z.infer<typeof migrationIssueDto>;
 export type MigrationSummaryDto = z.infer<typeof migrationSummaryDto>;
@@ -1961,6 +1987,8 @@ export type MigrationReconciliationDto = z.infer<typeof migrationReconciliationD
 export type MigrationRunDto = z.infer<typeof migrationRunDto>;
 export type CreateMigrationDryRunRequest = z.input<typeof createMigrationDryRunRequest>;
 export type ApproveMigrationRequest = z.input<typeof approveMigrationRequest>;
+export type ApplyMigrationRequest = z.input<typeof applyMigrationRequest>;
+export type MigrationAppliedCountsDto = z.infer<typeof migrationAppliedCountsDto>;
 
 // ---------------------------------------------------------------------------
 // Integration console — connector health (FR-25-06)

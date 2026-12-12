@@ -1284,7 +1284,7 @@ export const migrationRuns = pgTable(
     status: text('status')
       .notNull()
       .default('dry_run')
-      .$type<'dry_run' | 'approved'>(),
+      .$type<'dry_run' | 'approved' | 'applied'>(),
     blockingCount: integer('blocking_count').notNull().default(0),
     warningCount: integer('warning_count').notNull().default(0),
     summary: jsonb('summary').notNull(),
@@ -1294,7 +1294,15 @@ export const migrationRuns = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     approvedBy: uuid('approved_by').references(() => users.id, { onDelete: 'set null' }),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
-    approvalNote: text('approval_note')
+    approvalNote: text('approval_note'),
+    // APPLY phase (X.4b): the transactional write of the approved envelope.
+    // A run is applied once; the counts are the evidence of what was created vs
+    // reused, never guest PII. The payload itself is presented again at apply
+    // time and must hash to payload_sha256.
+    appliedBy: uuid('applied_by').references(() => users.id, { onDelete: 'set null' }),
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
+    applyNote: text('apply_note'),
+    appliedCounts: jsonb('applied_counts')
   },
   (t) => [index('migration_runs_tenant_idx').on(t.tenantId, t.createdAt)]
 );

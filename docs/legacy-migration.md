@@ -14,7 +14,7 @@ bloccato da un input esterno.
 | Mapping | implementato come contratto esplicito (`resmart.legacy-export/1`): un adattatore traduce i codici legacy nell’envelope | questo documento |
 | Riconciliazione | implementata: crediti e incassi dichiarati vs righe esportate | campo `reconciliation` del run |
 | Approvazione cutover | implementata: rifiutata se esiste una sola differenza bloccante, auditata | `POST /migration/runs/:id/approve` |
-| Attivazione (scritture reali) | **NON IMPLEMENTATA — bloccata**: serve il campione reale di export (formato, campi, volumi) e la mappa codici | backlog X.4b |
+| Applicazione — APPLY (scritture reali) | **implementata**: scrive solo i run approvati e solo il payload il cui sha256 coincide con quello riconciliato; provata su export sintetici | `POST /migration/runs/:id/apply`, UI `/migration` |
 
 La strategia di cutover è già decisa: **big bang in finestra notturna**, vecchio sistema spento
 (DEC-23). L’approvazione registrata dal PMS è il gate che autorizza quella finestra; non scrive
@@ -96,23 +96,58 @@ La riconciliazione economica è riportata nel run come `declared*`, `computed*`,
 | POST | `/migration/dry-runs` | `migration.manage` | body `{ sourceLabel, envelope }`; 201 con il run, 422 se l’envelope non rispetta il contratto |
 | GET | `/migration/runs` | `migration.read` | ultimi 50 run della proprietà |
 | GET | `/migration/runs/:id` | `migration.read` | 404 se il run è di un’altra proprietà |
-| POST | `/migration/runs/:id/approve` | `migration.manage` | body `{ note }`; 409 `MIGRATION_BLOCKED` se esistono bloccanti, 409 `MIGRATION_ALREADY_APPROVED` se già approvato |
+| POST | `/migration/runs/:id/approve` | `migration.manage` | body `{ note }`; 409 `MIGRATION_BLOCKED` se esistono bloccanti, 409 `MIGRATION_ALREADY_APPROVED` se già approvato, 409 `MIGRATION_ALREADY_APPLIED` se già applicato |
+| POST | `/migration/runs/:id/apply` | `migration.manage` | body `{ envelope, note }`; 409 `MIGRATION_NOT_APPROVED`, `MIGRATION_PAYLOAD_MISMATCH`, `MIGRATION_ALREADY_APPLIED`, `MIGRATION_BLOCKED`; 201 con i conteggi applicati |
 
 Ogni dry run e ogni approvazione scrivono una voce di audit (`migration.dry_run`,
 `migration.cutover_approved`) con attore e motivo. I run sono isolati per tenant dalla RLS
 (`0030_migration_runs`).
 
-## Cosa manca per completare X.4
+## Fase di applicazione — APPLY (X.4b)
+
+L’applicazione **scrive** l’export approvato nella proprietà. È vincolata a quattro condizioni
+verificate nella stessa transazione:
+
+1. il run esiste ed è nello stato `approved` (altrimenti 409 `MIGRATION_NOT_APPROVED`);
+2. non è già stato applicato (409 `MIGRATION_ALREADY_APPLIED`; anche la riapprovazione di un run
+   applicato è rifiutata);
+3. l’esportazione presentata ora ha lo **stesso sha256** registrato dal dry run
+   (409 `MIGRATION_PAYLOAD_MISMATCH`): il payload non viene ricaricato da storage, quindi i dati
+   scritti sono esattamente quelli riconciliati e approvati;
+4. l’analisi viene **rieseguita** sul target corrente: una notte venduta tra approvazione e
+   applicazione blocca l’import (409 `MIGRATION_BLOCKED`) invece di sovrascriverla.
+
+Tutte le scritture avvengono in un’unica transazione: un cutover parziale è impossibile.
+
+### Cosa scrive
+
+| Entità | Regola |
+|---|---|
+| Camere | riconciliate per **nome** (il target non ha il codice legacy): se esiste già una camera con lo stesso nome viene riusata, altrimenti creata con tariffa base e valuta della proprietà; una camera riusata **non** viene riprezzata |
+| Ospiti | riconciliati per **email** (il target tiene un ospite per email): email già presente ⇒ record riusato, altrimenti creato; il consenso marketing dichiarato dal vecchio sistema è registrato con `consentSource = 'legacy_import'` e va ri-validato prima dell’uso |
+| Prenotazioni | create con stato, date, totale dichiarato, `subtotalMinor` = somma delle notti, valuta e `pricedAt` di importazione |
+| Notti | una riga `reservation_rate_nights` per notte (BR-07): lo snapshot è quello esportato, non un ricalcolo |
+| Soggiorni | creati solo per prenotazioni `provisional`/`confirmed` (`awaiting`) e `completed` (`finished`); cancellate e no-show restano storia commerciale |
+| Casse | per ogni saldo aperto su una prenotazione con soggiorno: una cassa `open` e un movimento `charge` `manual` con descrizione che cita il run, pari al saldo dichiarato |
+| Pagamenti | **non** riprodotti: sono evidenza di riconciliazione, non ricevute (perimetro non fiscale, DEC-06) |
+| Saldi senza soggiorno | non scritti, contati in `openingBalancesSkipped` |
+
+Il run registra `appliedBy`, `appliedAt`, `applyNote` e `appliedCounts` (camere create/riusate,
+ospiti creati/riusati, prenotazioni, notti, soggiorni, casse, saldo iniziale, saldi scartati) e
+scrive l’audit `migration.applied`.
+
+## Cosa manca per completare X.4 (X.4c)
 
 1. **Campione reale di export** (formato, campi, volumi) e **mappa codici** del PMS legacy. Oggi il
    contratto `resmart.legacy-export/1` è definito dal PMS: serve un adattatore che traduca l’export
    reale in questo documento. Senza il campione l’adattatore sarebbe scritto a intuito.
-2. **Fase di applicazione**: la scrittura transazionale di camere, ospiti, prenotazioni con snapshot
-   notturno, soggiorni aperti, casse e saldi. Va progettata su volumi reali e provata in finestra
-   notturna (DEC-23), con verifica delle vendite avvenute dopo il cutover.
+2. **Prova in finestra reale**: APPLY è implementata e coperta da test su export sintetici
+   (`migration-apply.spec.ts`, 5 integrazione + E2E), ma non è mai stata eseguita su volumi reali né
+   su un export del vecchio gestionale. Serve la finestra notturna autorizzata (DEC-23) con il
+   referente del sistema legacy e la verifica delle vendite avvenute dopo il cutover.
 
 Entrambi i punti richiedono un input del Product Owner (campione e autorizzazione alla finestra):
-sono tracciati come X.4b nel backlog.
+sono tracciati come **X.4c** nel backlog. X.4b (fase di applicazione) è consegnata.
 
 Le email degli ospiti sono validate come indirizzi reali: un dominio sintetico (per esempio
 `ospite@hotel.e2e`) viene rifiutato con 422, mentre `example.test` è accettato.

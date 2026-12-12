@@ -1,6 +1,6 @@
 import type { MigrationRunDto } from '@resmart/contracts';
 
-import { approveMigrationCutover, runMigrationDryRun } from '@/app/actions';
+import { applyMigrationCutover, approveMigrationCutover, runMigrationDryRun } from '@/app/actions';
 import { apiFetch } from '@/lib/api';
 
 function money(amount: number, currency: string): string {
@@ -12,18 +12,21 @@ const ERROR_MESSAGE: Record<string, string> = {
   json: 'Il testo incollato non è JSON valido.',
   envelope: 'L’esportazione non rispetta il formato resmart.legacy-export/1: controlla i campi segnalati.',
   note: 'Per approvare il cutover serve una nota di almeno 3 caratteri (finestra e responsabile).',
-  blocked: 'Approvazione rifiutata: l’analisi ha differenze bloccanti. Correggi l’export e lancia un nuovo dry run.'
+  blocked: 'Approvazione rifiutata: l’analisi ha differenze bloccanti. Correggi l’export e lancia un nuovo dry run.',
+  payload: 'Applicazione rifiutata: l’esportazione incollata non è identica a quella approvata (sha256 diverso). Ripeti lo stesso file.',
+  applied: 'Applicazione già eseguita per questa analisi: i dati sono già stati scritti.'
 };
 
 const STATUS_LABEL: Record<string, string> = {
   dry_run: 'Analisi (dry run)',
-  approved: 'Cutover approvato'
+  approved: 'Cutover approvato',
+  applied: 'Import applicato'
 };
 
 export default async function MigrationPage({
   searchParams
 }: {
-  searchParams: Promise<{ error?: string; created?: string; approved?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; approved?: string; applied?: string }>;
 }) {
   const sp = await searchParams;
   const runs = await apiFetch<MigrationRunDto[]>('/migration/runs');
@@ -52,6 +55,11 @@ export default async function MigrationPage({
         {sp.approved ? (
           <p data-testid="migration-approved" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
             Cutover approvato e registrato a log.
+          </p>
+        ) : null}
+        {sp.applied ? (
+          <p data-testid="migration-applied" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            Import applicato: camere, ospiti, prenotazioni con notti congelate, soggiorni e saldi iniziali sono stati scritti nella proprietà.
           </p>
         ) : null}
       </header>
@@ -159,9 +167,50 @@ export default async function MigrationPage({
                   ) : null}
 
                   {run.status === 'approved' ? (
-                    <p className="mt-3 text-sm text-emerald-800">
-                      Approvato il {run.approvedAt ? run.approvedAt.replace('T', ' ').slice(0, 16) : '—'} · nota: {run.approvalNote}
-                    </p>
+                    <div className="mt-3 space-y-3">
+                      <p className="text-sm text-emerald-800">
+                        Approvato il {run.approvedAt ? run.approvedAt.replace('T', ' ').slice(0, 16) : '—'} · nota: {run.approvalNote}
+                      </p>
+                      <form action={applyMigrationCutover} className="grid gap-2 rounded-lg bg-stone-50 p-3">
+                        <input type="hidden" name="id" value={run.id} />
+                        <label className="flex flex-col gap-1 text-sm">
+                          Riesporta l’esportazione approvata (deve essere identica: sha256 {run.payloadSha256.slice(0, 12)}…)
+                          <textarea
+                            name="envelope"
+                            required
+                            rows={6}
+                            className="rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1 text-sm">
+                          Nota di applicazione (responsabile della finestra)
+                          <input name="note" required minLength={3} className="rounded-lg border border-stone-300 px-3 py-2" />
+                        </label>
+                        <button
+                          type="submit"
+                          className="justify-self-start rounded-lg bg-emerald-700 px-4 py-2 text-white hover:bg-emerald-600"
+                        >
+                          Applica import
+                        </button>
+                      </form>
+                    </div>
+                  ) : null}
+
+                  {run.status === 'applied' ? (
+                    <div data-testid="migration-applied-counts" className="mt-3 space-y-1 text-sm text-emerald-900">
+                      <p>
+                        Applicato il {run.appliedAt ? run.appliedAt.replace('T', ' ').slice(0, 16) : '—'} · nota: {run.applyNote}
+                      </p>
+                      {run.appliedCounts ? (
+                        <p>
+                          camere create {run.appliedCounts.roomsCreated} · riusate {run.appliedCounts.roomsReused} · ospiti creati{' '}
+                          {run.appliedCounts.guestsCreated} · riusati {run.appliedCounts.guestsReused} · prenotazioni{' '}
+                          {run.appliedCounts.reservations} · notti {run.appliedCounts.rateNights} · soggiorni {run.appliedCounts.stays} ·
+                          casse {run.appliedCounts.folios} · saldo iniziale {money(run.appliedCounts.openingBalanceMinor, currency)}
+                        </p>
+                      ) : null}
+                      <p className="text-xs text-stone-500">I dati non sono più riapplicabili: un nuovo import richiede un nuovo dry run.</p>
+                    </div>
                   ) : null}
                 </li>
               );

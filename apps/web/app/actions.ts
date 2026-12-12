@@ -1007,6 +1007,44 @@ export async function approveMigrationCutover(formData: FormData): Promise<void>
   redirect('/migration?approved=1');
 }
 
+/** APPLY phase (X.4b): the approved export must be presented again so the write
+ *  is accepted only when its sha256 matches the payload the dry run reconciled. */
+export async function applyMigrationCutover(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const note = String(formData.get('note') ?? '').trim();
+  const rawEnvelope = String(formData.get('envelope') ?? '').trim();
+  if (!id || note.length < 3 || !rawEnvelope) redirect('/migration?error=note');
+
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(rawEnvelope);
+  } catch {
+    redirect('/migration?error=json');
+  }
+
+  const res = await apiFetch<{ code?: string }>('/migration/runs/' + encodeURIComponent(id) + '/apply', {
+    method: 'POST',
+    body: JSON.stringify({ envelope, note })
+  });
+  revalidatePath('/migration');
+  if (res.status > 299) {
+    const code = res.data?.code;
+    redirect(
+      '/migration?error=' +
+        (code === 'MIGRATION_PAYLOAD_MISMATCH'
+          ? 'payload'
+          : code === 'MIGRATION_BLOCKED'
+            ? 'blocked'
+            : code === 'MIGRATION_ALREADY_APPLIED'
+              ? 'applied'
+              : res.status === 422
+                ? 'envelope'
+                : 'invalid')
+    );
+  }
+  redirect('/migration?applied=1');
+}
+
 /** Create a staff account (FR-25-02 partial). Invitations/email are not implemented yet:
  *  the administrator sets the initial password and hands it over out of band. */
 export async function createStaffUser(formData: FormData): Promise<void> {

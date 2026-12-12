@@ -32,8 +32,9 @@ ecc-develop-pms/
 │   │   │   ├── guests/, portal/ (portale ospite + messaggi), messages/, ai/, upsells/
 │   │   │   ├── groups/, revenue/, operations/ (report)
 │   │   │   ├── automation/ (regole deterministiche)
+│   │   │   ├── migration/ (migrazione legacy: dry run, riconciliazione, gate di cutover)
 │   │   │   └── integrations/ (API /v1, webhook, segreti cifrati)
-│   │   ├── drizzle/               # 0001…0025 migrazioni SQL + meta/_journal.json
+│   │   ├── drizzle/               # 0001…0030 migrazioni SQL + meta/_journal.json
 │   │   ├── scripts/               # e2e-db, pg-backup, pg-restore, bench-seed, load-test
 │   │   └── test/                  # unit (vitest) + test/integration/*.spec.ts
 │   └── web/
@@ -44,7 +45,7 @@ ecc-develop-pms/
 │       │   └── (app)/             # console staff: rooms, planning, reservations, stays,
 │       │                          # guests, groups, revenue, operations, automation,
 │       │                          # integrations, messages, housekeeping, cashiering,
-│       │                          # rates, analytics, onboarding, close
+│       │                          # rates, analytics, onboarding, migration, close
 │       ├── lib/api.ts             # fetch server-side con token da cookie
 │       ├── e2e/                   # Playwright: front-office, integrations, security
 │       └── playwright.config.ts
@@ -57,7 +58,7 @@ ecc-develop-pms/
 
 ## Note di manutenzione
 
-- 31 moduli Nest con `*.module.ts` in `apps/api/src`; `pricing` è un loader condiviso senza modulo.
+- 35 file `*.module.ts` in `apps/api/src` (moduli applicativi e di infrastruttura); `pricing` è un loader condiviso senza modulo.
 - 20 route web (`page.tsx`), di cui 17 nella console `(app)`, più login, booking e portale.
 - Le migrazioni sono SQL scritte a mano: ogni nuovo file deve avere una voce nel journal, altrimenti il migratore non lo esegue.
 - Non esistono `docker/Dockerfile.*`: API e web si avviano con Node/Next. Aggiornare questo documento se si aggiungono.

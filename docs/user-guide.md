@@ -34,6 +34,10 @@ La tabella completa è nel file citato; modificarla è un cambio di configurazio
 
 Checklist non bloccante: struttura configurata, camere censite, tariffe attive, canale di distribuzione. Indica quanti passi sono completati e collega alle pagine. Il canale reale resta da attivare (contratto SiteMinder), quindi il passo resta aperto.
 
+## 2.1 Migrazione da un PMS legacy (`/migration`)
+
+Solo per amministratori. Si incolla l’esportazione del vecchio gestionale (formato `resmart.legacy-export/1`, vedi `docs/legacy-migration.md`) e si lancia l’**analisi**: nessuna camera, ospite o prenotazione viene scritta. L’analisi elenca le differenze bloccanti (riferimenti mancanti, notti senza dettaglio prezzo, sovrapposizioni con vendite già in casa, saldi dichiarati che non quadrano) e la riconciliazione tra crediti e incassi dichiarati e le righe esportate. Il pulsante **Approva cutover** compare solo per le analisi senza differenze bloccanti, richiede una nota (finestra e responsabile) e resta a log. La fase che scrive i dati non è ancora disponibile: richiede il campione reale di esportazione.
+
 ## 3. Camere (`/rooms`)
 
 - **Nuova camera**: nome, capienza, tariffa base.

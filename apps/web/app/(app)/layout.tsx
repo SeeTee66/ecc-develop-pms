@@ -28,6 +28,7 @@ const NAV = [
   { href: '/restrictions', label: 'Restrizioni' },
   { href: '/analytics', label: 'Andamento' },
   { href: '/onboarding', label: 'Avvio' },
+  { href: '/migration', label: 'Migrazione' },
   { href: '/close', label: 'Chiusura giornata' }
 ];
 

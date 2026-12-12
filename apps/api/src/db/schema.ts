@@ -913,6 +913,7 @@ export type AutomationSettingsRow = typeof automationSettings.$inferSelect;
 export type ApiKeyRow = typeof apiKeys.$inferSelect;
 export type WebhookEndpointRow = typeof webhookEndpoints.$inferSelect;
 export type WebhookDeliveryRow = typeof webhookDeliveries.$inferSelect;
+export type MigrationRunRow = typeof migrationRuns.$inferSelect;
 
 // ---------------------------------------------------------------------------
 // Group blocks / allotment (T3.7, FR-10-04) — a contract that holds inventory
@@ -1147,8 +1148,44 @@ export const apiIdempotency = pgTable(
   (t) => [primaryKey({ columns: [t.tenantId, t.key] }), index('api_idempotency_created_idx').on(t.tenantId, t.createdAt)]
 );
 
+
+// ---------------------------------------------------------------------------
+// Legacy migration runs (X.4, E2E-15)
+// ---------------------------------------------------------------------------
+// A run is the evidence of an import DRY RUN: what the export declared, what the
+// analysis found, and which differences would block the cutover. Approval is a
+// gate on that evidence (DEC-23); the table never stores guest data.
+
+export const migrationRuns = pgTable(
+  'migration_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    sourceLabel: text('source_label').notNull(),
+    format: text('format').notNull().$type<'resmart.legacy-export/1'>(),
+    payloadSha256: text('payload_sha256').notNull(),
+    status: text('status')
+      .notNull()
+      .default('dry_run')
+      .$type<'dry_run' | 'approved'>(),
+    blockingCount: integer('blocking_count').notNull().default(0),
+    warningCount: integer('warning_count').notNull().default(0),
+    summary: jsonb('summary').notNull(),
+    issues: jsonb('issues').notNull(),
+    reconciliation: jsonb('reconciliation').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    approvedBy: uuid('approved_by').references(() => users.id, { onDelete: 'set null' }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    approvalNote: text('approval_note')
+  },
+  (t) => [index('migration_runs_tenant_idx').on(t.tenantId, t.createdAt)]
+);
+
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions, dateRates] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions, dateRates, migrationRuns] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

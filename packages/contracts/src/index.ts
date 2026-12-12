@@ -1698,3 +1698,129 @@ export type RestrictionViolationDto = z.infer<typeof restrictionViolationDto>;
 export type DateRestrictionDto = z.infer<typeof dateRestrictionDto>;
 export type UpsertDateRestrictionRequest = z.input<typeof upsertDateRestrictionRequest>;
 export type DateRestrictionCheckDto = z.infer<typeof dateRestrictionCheckDto>;
+
+// ---------------------------------------------------------------------------
+// Legacy migration (X.4, E2E-15) — canonical export envelope + analysis DTOs
+// ---------------------------------------------------------------------------
+// The envelope is the contract an export must satisfy to be analysed. It is
+// deliberately explicit: nightly detail per reservation (BR-07), a legacy total
+// per reservation (BR-09) and the totals the old system declares, so the dry run
+// can prove the two reconcile before anyone approves a cutover.
+
+export const LEGACY_EXPORT_FORMAT = 'resmart.legacy-export/1';
+
+export const legacyRoom = z.object({
+  code: z.string().min(1).max(40),
+  name: z.string().min(1).max(120),
+  baseRateMinor: z.number().int().nonnegative()
+});
+
+export const legacyRatePlan = z.object({
+  code: z.string().min(1).max(40),
+  roomCode: z.string().min(1).max(40).nullable(),
+  name: z.string().min(1).max(120),
+  amountMinor: z.number().int().nonnegative(),
+  validFrom: isoDate,
+  validTo: isoDate,
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).optional()
+});
+
+export const legacyGuest = z.object({
+  code: z.string().min(1).max(40),
+  firstName: z.string().min(1).max(120),
+  lastName: z.string().min(1).max(120),
+  email: z.string().email().nullable(),
+  phone: z.string().max(40).nullable(),
+  marketingConsent: z.boolean().optional()
+});
+
+export const legacyNight = z.object({ date: isoDate, amountMinor: z.number().int().nonnegative() });
+
+export const legacyReservation = z.object({
+  code: z.string().min(1).max(60),
+  roomCode: z.string().min(1).max(40),
+  guestCode: z.string().min(1).max(40).nullable(),
+  guestName: z.string().min(1).max(200),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  state: z.enum(['provisional', 'confirmed', 'cancelled', 'no_show', 'completed']),
+  totalMinor: z.number().int().nonnegative(),
+  currency: currencyCode.optional(),
+  nightly: z.array(legacyNight).min(1)
+});
+
+export const legacyOpenBalance = z.object({ reservationCode: z.string().min(1).max(60), balanceMinor: z.number().int() });
+export const legacyPayment = z.object({ reservationCode: z.string().min(1).max(60), amountMinor: z.number().int() });
+
+export const legacyExportEnvelope = z.object({
+  format: z.literal(LEGACY_EXPORT_FORMAT),
+  property: z.object({ name: z.string().min(1).max(200), timezone: z.string().min(1), currency: currencyCode }),
+  rooms: z.array(legacyRoom),
+  ratePlans: z.array(legacyRatePlan).default([]),
+  guests: z.array(legacyGuest),
+  reservations: z.array(legacyReservation),
+  openBalances: z.array(legacyOpenBalance).default([]),
+  payments: z.array(legacyPayment).default([]),
+  totals: z.object({ receivableMinor: z.number().int(), paymentsMinor: z.number().int() })
+});
+
+export const migrationIssueDto = z.object({
+  severity: z.enum(['blocking', 'warning']),
+  code: z.string(),
+  entity: z.string(),
+  ref: z.string(),
+  message: z.string()
+});
+
+export const migrationSummaryDto = z.object({
+  rooms: z.number().int(),
+  ratePlans: z.number().int(),
+  guests: z.number().int(),
+  reservations: z.number().int(),
+  nights: z.number().int(),
+  openBalances: z.number().int(),
+  payments: z.number().int()
+});
+
+export const migrationReconciliationDto = z.object({
+  declaredReceivableMinor: z.number().int(),
+  computedReceivableMinor: z.number().int(),
+  receivableDifferenceMinor: z.number().int(),
+  declaredPaymentsMinor: z.number().int(),
+  computedPaymentsMinor: z.number().int(),
+  paymentsDifferenceMinor: z.number().int(),
+  matched: z.boolean()
+});
+
+export const migrationRunDto = z.object({
+  id: uuid,
+  sourceLabel: z.string(),
+  format: z.string(),
+  payloadSha256: z.string(),
+  status: z.enum(['dry_run', 'approved']),
+  blockingCount: z.number().int(),
+  warningCount: z.number().int(),
+  summary: migrationSummaryDto,
+  issues: z.array(migrationIssueDto),
+  reconciliation: migrationReconciliationDto,
+  createdBy: uuid.nullable(),
+  createdAt: isoDateTime,
+  approvedBy: uuid.nullable(),
+  approvedAt: isoDateTime.nullable(),
+  approvalNote: z.string().nullable()
+});
+
+export const createMigrationDryRunRequest = z.object({
+  sourceLabel: z.string().min(1).max(120),
+  envelope: legacyExportEnvelope
+});
+
+export const approveMigrationRequest = z.object({ note: z.string().min(3).max(500) });
+
+export type LegacyExportEnvelope = z.infer<typeof legacyExportEnvelope>;
+export type MigrationIssueDto = z.infer<typeof migrationIssueDto>;
+export type MigrationSummaryDto = z.infer<typeof migrationSummaryDto>;
+export type MigrationReconciliationDto = z.infer<typeof migrationReconciliationDto>;
+export type MigrationRunDto = z.infer<typeof migrationRunDto>;
+export type CreateMigrationDryRunRequest = z.input<typeof createMigrationDryRunRequest>;
+export type ApproveMigrationRequest = z.input<typeof approveMigrationRequest>;

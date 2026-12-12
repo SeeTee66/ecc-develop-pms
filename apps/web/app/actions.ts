@@ -897,3 +897,43 @@ export async function sellUpsell(formData: FormData): Promise<void> {
   }
   redirect('/upsells?sold=1');
 }
+
+/**
+ * X.4 / E2E-15 — migration console. The UI only submits an export to the dry run:
+ * nothing is written to inventory, guests or reservations, and the approval is a
+ * separate, audited action that the API refuses when a blocking issue exists.
+ */
+export async function runMigrationDryRun(formData: FormData): Promise<void> {
+  const sourceLabel = String(formData.get('sourceLabel') ?? '').trim();
+  const rawEnvelope = String(formData.get('envelope') ?? '').trim();
+  if (!sourceLabel || !rawEnvelope) redirect('/migration?error=invalid');
+
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(rawEnvelope);
+  } catch {
+    redirect('/migration?error=json');
+  }
+
+  const res = await apiFetch<{ code?: string }>('/migration/dry-runs', {
+    method: 'POST',
+    body: JSON.stringify({ sourceLabel, envelope })
+  });
+  revalidatePath('/migration');
+  if (res.status > 299) redirect('/migration?error=' + (res.status === 422 ? 'envelope' : 'invalid'));
+  redirect('/migration?created=1');
+}
+
+export async function approveMigrationCutover(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '');
+  const note = String(formData.get('note') ?? '').trim();
+  if (!id || note.length < 3) redirect('/migration?error=note');
+
+  const res = await apiFetch<{ code?: string }>('/migration/runs/' + encodeURIComponent(id) + '/approve', {
+    method: 'POST',
+    body: JSON.stringify({ note })
+  });
+  revalidatePath('/migration');
+  if (res.status > 299) redirect('/migration?error=' + (res.data?.code === 'MIGRATION_BLOCKED' ? 'blocked' : 'invalid'));
+  redirect('/migration?approved=1');
+}

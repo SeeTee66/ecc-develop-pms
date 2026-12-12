@@ -30,6 +30,7 @@
     { "idx": 25, "version": "7", "when": 1796476200000, "tag": "0026_date_restrictions", "breakpoints": true },
     { "idx": 26, "version": "7", "when": 1796476800000, "tag": "0027_date_rates", "breakpoints": true },
     { "idx": 27, "version": "7", "when": 1796477400000, "tag": "0028_rate_adjustments", "breakpoints": true },
-    { "idx": 28, "version": "7", "when": 1796478000000, "tag": "0029_organizations", "breakpoints": true }
+    { "idx": 28, "version": "7", "when": 1796478000000, "tag": "0029_organizations", "breakpoints": true },
+    { "idx": 29, "version": "7", "when": 1796478600000, "tag": "0030_migration_runs", "breakpoints": true }
   ]
 }

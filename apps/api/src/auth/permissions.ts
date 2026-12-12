@@ -130,6 +130,10 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   // Accountant exports (DEC-06) — non-fiscal documents
   'reports.export': ['admin', 'duty_manager', 'accounting'],
 
+  // Legacy migration console (X.4, E2E-15) — approving a cutover is an admin call
+  "migration.read": ["admin", "duty_manager", "accounting"],
+  "migration.manage": ["admin"],
+
   // Session (current user + tenant context)
   'me.get': ['admin', 'duty_manager', 'reception', 'housekeeping', 'accounting'],
 

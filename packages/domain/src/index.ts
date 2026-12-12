@@ -11,3 +11,4 @@ export * from './cancellation';
 export * from './restrictions';
 export * from './calendar';
 export * from './adjustments';
+export * from './migration';

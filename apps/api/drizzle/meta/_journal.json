@@ -239,6 +239,13 @@
       "when": 1796481000000,
       "tag": "0034_user_status_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796481600000,
+      "tag": "0035_user_invites",
+      "breakpoints": true
     }
   ]
 }

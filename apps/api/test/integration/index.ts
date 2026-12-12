@@ -622,6 +622,24 @@ export class ApiClient {
     return this.request('POST', '/auth/logout', {});
   }
 
+  /** FR-25-02: invite a colleague (users.manage). */
+  createInvite(body: CreateUserInviteRequest): Promise<ApiResponse<UserInviteCreatedDto>> {
+    return this.request('POST', '/users/invites', body);
+  }
+
+  listInvites(): Promise<ApiResponse<UserInviteDto[]>> {
+    return this.request('GET', '/users/invites');
+  }
+
+  revokeInvite(id: string): Promise<ApiResponse<UserInviteDto>> {
+    return this.request('PATCH', '/users/invites/' + id + '/revoke');
+  }
+
+  /** Public acceptance; no bearer token involved. */
+  acceptInvite(token: string, body: AcceptUserInviteRequest): Promise<ApiResponse<{ user: UserDto }>> {
+    return this.request('POST', '/public/invites/' + token + '/accept', body);
+  }
+
   /** Cast an error response body to the standard shape for assertions. */
   static errorOf<T = ApiError>(res: ApiResponse<unknown>): T {
     return res.data as T;

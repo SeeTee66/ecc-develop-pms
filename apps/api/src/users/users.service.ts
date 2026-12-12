@@ -1,10 +1,22 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { createHash, randomBytes } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
-import type { CreateUserRequest, UpdateUserStatusRequest, UserDto } from '@resmart/contracts';
+import type {
+  CreateUserInviteRequest,
+  CreateUserRequest,
+  UpdateUserStatusRequest,
+  UserDto,
+  UserInviteCreatedDto,
+  UserInviteDto
+} from '@resmart/contracts';
 import { AuditService } from '../audit/audit.service';
+import { EmailsService } from '../emails/emails.service';
+
+/** Invitation lifetime: a week is enough to hand the link over, long enough not to chase. */
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 type UserRow = {
   id: string;
@@ -61,7 +73,8 @@ const userColumns = {
 export class UsersService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
-    private readonly audit: AuditService
+    private readonly audit: AuditService,
+    private readonly emails: EmailsService
   ) {}
 
   async list(tenantId: string): Promise<UserDto[]> {
@@ -164,6 +177,238 @@ export class UsersService {
         actorId
       });
       return toDto(row!);
+    });
+  }
+
+  // ── Staff invitations (FR-25-02) ────────────────────────────────────────
+
+  /** One-time token for the acceptance link; only the SHA-256 is stored. */
+  private static inviteToken(): { token: string; hash: string } {
+    const token = randomBytes(32).toString('base64url');
+    return { token, hash: createHash('sha256').update(token).digest('hex') };
+  }
+
+  private static inviteStatus(row: { acceptedAt: Date | null; revokedAt: Date | null; expiresAt: Date }): UserInviteDto['status'] {
+    if (row.acceptedAt) return 'accepted';
+    if (row.revokedAt) return 'revoked';
+    if (row.expiresAt.getTime() <= Date.now()) return 'expired';
+    return 'pending';
+  }
+
+  private static toInviteDto(row: {
+    id: string;
+    email: string;
+    name: string;
+    role: UserInviteDto['role'];
+    acceptedAt: Date | null;
+    revokedAt: Date | null;
+    expiresAt: Date;
+    createdAt: Date;
+  }): UserInviteDto {
+    return {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      role: row.role,
+      status: UsersService.inviteStatus(row),
+      expiresAt: row.expiresAt.toISOString(),
+      createdAt: row.createdAt.toISOString()
+    };
+  }
+
+  private static inviteBaseUrl(): string {
+    return process.env.WEB_APP_URL ?? process.env.PUBLIC_APP_URL ?? 'http://localhost:3200';
+  }
+
+  /**
+   * Invite a colleague (FR-25-02): the administrator picks identity and role,
+   * the person picks the password. A new invite replaces the pending one for the
+   * same email (the partial unique index keeps one live invitation).
+   */
+  async createInvite(
+    tenantId: string,
+    actorId: string | undefined,
+    body: CreateUserInviteRequest
+  ): Promise<UserInviteCreatedDto> {
+    const email = body.email.trim().toLowerCase();
+    const { token, hash } = UsersService.inviteToken();
+    const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
+    const acceptPath = '/invite/' + token;
+
+    const created = await this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [existingUser] = await db
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(eq(schema.users.email, email))
+        .limit(1);
+      if (existingUser) {
+        throw new ConflictException({ code: 'USER_EMAIL_TAKEN', message: 'email already registered' });
+      }
+      // Supersede a previous pending invite for the same address.
+      await db
+        .update(schema.userInvites)
+        .set({ revokedAt: sql`now()` })
+        .where(
+          sql`${schema.userInvites.tenantId} = ${tenantId} and ${schema.userInvites.email} = ${email}
+              and ${schema.userInvites.acceptedAt} is null and ${schema.userInvites.revokedAt} is null`
+        );
+      const [row] = await db
+        .insert(schema.userInvites)
+        .values({
+          tenantId,
+          email,
+          name: body.name.trim(),
+          role: body.role,
+          tokenHash: hash,
+          expiresAt,
+          createdBy: actorId ?? null
+        })
+        .returning({
+          id: schema.userInvites.id,
+          email: schema.userInvites.email,
+          name: schema.userInvites.name,
+          role: schema.userInvites.role,
+          acceptedAt: schema.userInvites.acceptedAt,
+          revokedAt: schema.userInvites.revokedAt,
+          expiresAt: schema.userInvites.expiresAt,
+          createdAt: schema.userInvites.createdAt
+        });
+      await this.audit.log(db, tenantId, {
+        entityType: 'user',
+        entityId: row!.id,
+        action: 'user.invited',
+        reason: email + ' (' + body.role + ')',
+        actorId
+      });
+      return row!;
+    });
+
+    // Email is best effort: the invite row is the source of truth and the admin
+    // gets the acceptance path back even when the provider is sandbox.
+    await this.emails.sendStaffInvite(tenantId, {
+      to: email,
+      name: created.name,
+      roleLabel: created.role,
+      acceptUrl: UsersService.inviteBaseUrl() + acceptPath,
+      expiresOn: created.expiresAt.toISOString().slice(0, 10)
+    });
+
+    return { ...UsersService.toInviteDto(created), acceptPath };
+  }
+
+  async listInvites(tenantId: string): Promise<UserInviteDto[]> {
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const rows = await db
+        .select({
+          id: schema.userInvites.id,
+          email: schema.userInvites.email,
+          name: schema.userInvites.name,
+          role: schema.userInvites.role,
+          acceptedAt: schema.userInvites.acceptedAt,
+          revokedAt: schema.userInvites.revokedAt,
+          expiresAt: schema.userInvites.expiresAt,
+          createdAt: schema.userInvites.createdAt
+        })
+        .from(schema.userInvites)
+        .where(eq(schema.userInvites.tenantId, tenantId))
+        .orderBy(desc(schema.userInvites.createdAt));
+      return rows.map((row) => UsersService.toInviteDto(row));
+    });
+  }
+
+  async revokeInvite(tenantId: string, actorId: string | undefined, inviteId: string): Promise<UserInviteDto> {
+    return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [row] = await db
+        .update(schema.userInvites)
+        .set({ revokedAt: sql`now()` })
+        .where(
+          sql`${schema.userInvites.id} = ${inviteId} and ${schema.userInvites.tenantId} = ${tenantId}
+              and ${schema.userInvites.acceptedAt} is null and ${schema.userInvites.revokedAt} is null`
+        )
+        .returning({
+          id: schema.userInvites.id,
+          email: schema.userInvites.email,
+          name: schema.userInvites.name,
+          role: schema.userInvites.role,
+          acceptedAt: schema.userInvites.acceptedAt,
+          revokedAt: schema.userInvites.revokedAt,
+          expiresAt: schema.userInvites.expiresAt,
+          createdAt: schema.userInvites.createdAt
+        });
+      if (!row) {
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'pending invite not found' });
+      }
+      await this.audit.log(db, tenantId, {
+        entityType: 'user',
+        entityId: row.id,
+        action: 'user.invite_revoked',
+        reason: row.email,
+        actorId
+      });
+      return UsersService.toInviteDto(row);
+    });
+  }
+
+  /**
+   * Accept an invite (public route). The token is the only credential: it must
+   * exist, be unexpired, unused and unrevoked. The account takes identity and
+   * role from the invite and the password chosen by the person; the invite is
+   * marked accepted in the same transaction, so the link cannot be reused.
+   */
+  async acceptInvite(token: string, password: string): Promise<UserDto> {
+    const hash = createHash('sha256').update(token).digest('hex');
+    const invite = await this.tenantDb.withAdmin(async (db) => {
+      const [row] = await db
+        .select()
+        .from(schema.userInvites)
+        .where(eq(schema.userInvites.tokenHash, hash))
+        .limit(1);
+      return row;
+    });
+    if (!invite) {
+      throw new NotFoundException({ code: 'INVITE_INVALID', message: 'invitation not found' });
+    }
+    if (invite.acceptedAt) {
+      throw new ConflictException({ code: 'INVITE_USED', message: 'invitation already accepted' });
+    }
+    if (invite.revokedAt) {
+      throw new ConflictException({ code: 'INVITE_REVOKED', message: 'invitation has been revoked' });
+    }
+    if (invite.expiresAt.getTime() <= Date.now()) {
+      throw new ConflictException({ code: 'INVITE_EXPIRED', message: 'invitation has expired' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    return this.tenantDb.withTenantTx(invite.tenantId, async (db) => {
+      try {
+        const [row] = await db
+          .insert(schema.users)
+          .values({
+            tenantId: invite.tenantId,
+            email: invite.email,
+            name: invite.name,
+            role: invite.role,
+            passwordHash
+          })
+          .returning(userColumns);
+        await db
+          .update(schema.userInvites)
+          .set({ acceptedAt: sql`now()` })
+          .where(eq(schema.userInvites.id, invite.id));
+        await this.audit.log(db, invite.tenantId, {
+          entityType: 'user',
+          entityId: row!.id,
+          action: 'user.invite_accepted',
+          reason: invite.email + ' (' + invite.role + ')',
+          actorId: row!.id
+        });
+        return toDto(row!);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new ConflictException({ code: 'USER_EMAIL_TAKEN', message: 'email already registered' });
+        }
+        throw error;
+      }
     });
   }
 }

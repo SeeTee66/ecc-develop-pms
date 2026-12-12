@@ -66,6 +66,30 @@ export class EmailsService {
     });
   }
 
+
+  /**
+   * Staff invitation (FR-25-02). The message carries the one-time acceptance
+   * link and the role; the invitee chooses the password. Sandbox status stays
+   * 'recorded' — it is never presented as delivered.
+   */
+  async sendStaffInvite(
+    tenantId: string,
+    vars: { to: string; name: string; roleLabel: string; acceptUrl: string; expiresOn: string }
+  ): Promise<void> {
+    const subject = 'Invito a RESMART PMS';
+    const lines = [
+      `Gentile ${vars.name},`,
+      '',
+      `sei stato invitato a gestire la struttura su RESMART PMS con il ruolo ${vars.roleLabel}.`,
+      `Apri il link entro il ${vars.expiresOn} e scegli la tua password:`,
+      vars.acceptUrl,
+      '',
+      'Il link è personale, vale una sola volta e non contiene la tua password.',
+      'RESMART PMS'
+    ];
+    await this.deliver(tenantId, 'staff_invite', { to: vars.to, subject, text: lines.join('\n') });
+  }
+
   async list(tenantId: string, limit = 20): Promise<EmailLogDto[]> {
     return this.tenantDb.withTenant(tenantId, async (db) => {
       const rows = await db

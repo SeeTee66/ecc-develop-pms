@@ -14,10 +14,10 @@ test('role-based navigation follows the created account permissions', async ({ p
   // The admin sees the staff management entry and creates a housekeeping account.
   await expect(page.getByRole('link', { name: 'Utenti', exact: true })).toBeVisible();
   await page.goto('/users');
-  await page.getByLabel('Nome', { exact: true }).fill('Sara Pulizie');
-  await page.getByLabel('Email', { exact: true }).fill(tenant.email.replace('admin-', 'sara-'));
-  await page.locator('select[name="role"]').selectOption('housekeeping');
-  await page.getByLabel('Password iniziale').fill('pulizie-pass-1');
+  await page.getByTestId('user-form').getByLabel('Nome', { exact: true }).fill('Sara Pulizie');
+  await page.getByTestId('user-form').getByLabel('Email', { exact: true }).fill(tenant.email.replace('admin-', 'sara-'));
+  await page.getByTestId('user-form').locator('select[name="role"]').selectOption('housekeeping');
+  await page.getByTestId('user-form').getByLabel('Password iniziale').fill('pulizie-pass-1');
   await page.getByRole('button', { name: 'Crea utente' }).click();
 
   const row = page.getByTestId('user-row').filter({ hasText: 'Sara Pulizie' });
@@ -54,10 +54,10 @@ test('a disabled account loses access until an administrator reactivates it', as
 
   // The administrator creates the account and sees it active.
   await page.goto('/users');
-  await page.getByLabel('Nome', { exact: true }).fill('Elena Turno');
-  await page.getByLabel('Email', { exact: true }).fill(staffEmail);
-  await page.locator('select[name="role"]').selectOption('reception');
-  await page.getByLabel('Password iniziale').fill('elena-pass-1');
+  await page.getByTestId('user-form').getByLabel('Nome', { exact: true }).fill('Elena Turno');
+  await page.getByTestId('user-form').getByLabel('Email', { exact: true }).fill(staffEmail);
+  await page.getByTestId('user-form').locator('select[name="role"]').selectOption('reception');
+  await page.getByTestId('user-form').getByLabel('Password iniziale').fill('elena-pass-1');
   await page.getByRole('button', { name: 'Crea utente' }).click();
 
   const row = page.getByTestId('user-row').filter({ hasText: 'Elena Turno' });
@@ -86,4 +86,41 @@ test('a disabled account loses access until an administrator reactivates it', as
   const again = page.getByTestId('user-row').filter({ hasText: 'Elena Turno' });
   await again.getByRole('button', { name: 'Riattiva' }).click();
   await expect(again).toContainText('Attivo');
+});
+
+test('an invited colleague chooses the password and signs in', async ({ page }) => {
+  const tenant = await seedTenant();
+  const invitee = tenant.email.replace('admin-', 'paolo-');
+  await login(page, tenant);
+
+  // The administrator sends an invitation from the real form.
+  await page.goto('/users');
+  const form = page.getByTestId('invite-form');
+  await form.getByLabel('Nome', { exact: true }).fill('Paolo Invitato');
+  await form.getByLabel('Email', { exact: true }).fill(invitee);
+  await form.locator('select[name="role"]').selectOption('reception');
+  await form.getByRole('button', { name: 'Invia invito' }).click();
+
+  const banner = page.getByTestId('invite-link');
+  await expect(banner).toContainText('Invito creato');
+  const link = (await banner.locator('code').innerText()).trim();
+  expect(link.startsWith('/invite/')).toBe(true);
+  const row = page.getByTestId('invite-row').filter({ hasText: 'Paolo Invitato' });
+  await expect(row).toContainText('In attesa');
+
+  // The administrator signs out; the invitee uses the link on a clean session.
+  await page.getByRole('button', { name: 'Esci' }).click();
+  await page.waitForURL('**/');
+
+  // The invitee opens the personal link and chooses the password.
+  await page.goto(link);
+  await page.getByLabel('Password').fill('paolo-scelta-1');
+  await page.getByRole('button', { name: 'Attiva account' }).click();
+  await page.waitForURL('**/?account=creato');
+
+  // The new account signs in through the normal form.
+  await page.getByLabel('Email').fill(invitee);
+  await page.getByLabel('Password').fill('paolo-scelta-1');
+  await page.getByRole('button', { name: 'Accedi' }).click();
+  await page.waitForURL('**/rooms');
 });

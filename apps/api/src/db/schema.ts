@@ -68,6 +68,32 @@ export const userSessions = pgTable(
     revokedAt: timestamp('revoked_at', { withTimezone: true })
   },
   (t) => [index('user_sessions_user_idx').on(t.userId, t.issuedAt)]
+  );
+
+/**
+ * Staff invitations (FR-25-02). The administrator invites a colleague instead of
+ * choosing a password for them: the invite carries the role, expires, is single
+ * use and keeps only the SHA-256 of the token. Accepted/revoked rows stay as
+ * evidence; one live invite per (tenant, email) is enforced by a partial index.
+ */
+export const userInvites = pgTable(
+  'user_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    name: text('name').notNull(),
+    role: text('role').notNull().$type<import('@resmart/contracts').UserRole>(),
+    tokenHash: text('token_hash').notNull(), // sha256(token); the token itself is never stored
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex('user_invites_pending_unique').on(t.tenantId, t.email).where(sql`accepted_at is null and revoked_at is null`)]
 );
 
 // ---------------------------------------------------------------------------

@@ -832,6 +832,46 @@ export const createUserRequest = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Staff invitations (FR-25-02) — the administrator invites, the person accepts
+// ---------------------------------------------------------------------------
+
+/**
+ * Invite lifecycle. `expired` is derived at read time from `expiresAt`; the
+ * stored states are pending/accepted/revoked. A used or revoked token can never
+ * create a second account.
+ */
+export const inviteStatusSchema = z.enum(['pending', 'accepted', 'revoked', 'expired']);
+
+export const userInviteDto = z.object({
+  id: uuid,
+  email: z.string().email(),
+  name: z.string(),
+  role: userRoleSchema,
+  status: inviteStatusSchema,
+  expiresAt: isoDateTime,
+  createdAt: isoDateTime
+});
+
+export const createUserInviteRequest = z.object({
+  email: z.string().email(),
+  name: z.string().min(1).max(200),
+  role: userRoleSchema
+});
+
+/** The invitee chooses the password; the role and identity come from the invite. */
+export const acceptUserInviteRequest = z.object({
+  password: z.string().min(8).max(100)
+});
+
+/**
+ * Creation response. `acceptPath` is the web path of the invitation (the token
+ * is not echoed back separately): the administrator can hand the link over
+ * directly when the sandbox email provider is in use.
+ */
+export const userInviteCreatedDto = userInviteDto.extend({
+  acceptPath: z.string()
+});
+// ---------------------------------------------------------------------------
 // Business-date close (spec §3.3, FR-04-06, E2E-08) — resumable, checkpointed
 // ---------------------------------------------------------------------------
 
@@ -1461,6 +1501,11 @@ export type UserRole = z.infer<typeof userRoleSchema>;
 export type UserDto = z.infer<typeof userDto>;
 export type CreateUserRequest = z.input<typeof createUserRequest>;
 export type UpdateUserStatusRequest = z.input<typeof updateUserStatusRequest>;
+export type UserInviteDto = z.infer<typeof userInviteDto>;
+export type InviteStatus = z.infer<typeof inviteStatusSchema>;
+export type CreateUserInviteRequest = z.input<typeof createUserInviteRequest>;
+export type AcceptUserInviteRequest = z.input<typeof acceptUserInviteRequest>;
+export type UserInviteCreatedDto = z.infer<typeof userInviteCreatedDto>;
 export type UserStatus = z.infer<typeof userStatusSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;
 export type LoginResponse = z.infer<typeof loginResponse>;

@@ -1043,3 +1043,47 @@ export async function setStaffUserStatus(formData: FormData): Promise<void> {
   }
   redirect('/users');
 }
+
+/** Invite a colleague (FR-25-02): identity and role now, password chosen by them. */
+export async function createStaffInvite(formData: FormData): Promise<void> {
+  const email = String(formData.get('email') ?? '').trim();
+  const name = String(formData.get('name') ?? '').trim();
+  const role = String(formData.get('role') ?? '').trim();
+  if (!email || !name || !role) redirect('/users?error=invite-invalid');
+
+  const res = await apiFetch('/users/invites', {
+    method: 'POST',
+    body: JSON.stringify({ email, name, role })
+  });
+  revalidatePath('/users');
+  if (res.status > 299) redirect('/users?error=invite-rejected');
+  const link = (res.data as { acceptPath?: string } | undefined)?.acceptPath ?? '';
+  redirect('/users?invited=' + encodeURIComponent(link));
+}
+
+/** Revoke a pending invitation (the link stops working immediately). */
+export async function revokeStaffInvite(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '').trim();
+  if (!id) redirect('/users?error=invite-rejected');
+  const res = await apiFetch('/users/invites/' + id + '/revoke', { method: 'PATCH' });
+  revalidatePath('/users');
+  if (res.status > 299) redirect('/users?error=invite-rejected');
+  redirect('/users');
+}
+
+/** Public acceptance of an invitation: the invitee chooses the password. */
+export async function acceptStaffInvite(formData: FormData): Promise<void> {
+  const token = String(formData.get('token') ?? '').trim();
+  const password = String(formData.get('password') ?? '');
+  if (!token || password.length < 8) redirect('/invite/' + encodeURIComponent(token) + '?error=short');
+
+  const res = await apiFetch('/public/invites/' + encodeURIComponent(token) + '/accept', {
+    method: 'POST',
+    body: JSON.stringify({ password })
+  });
+  if (res.status > 299) {
+    const code = (res.data as { code?: string } | undefined)?.code ?? 'rejected';
+    redirect('/invite/' + encodeURIComponent(token) + '?error=' + code);
+  }
+  redirect('/?account=creato');
+}

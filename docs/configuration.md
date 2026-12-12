@@ -38,6 +38,7 @@ Il file di riferimento è `.env.example` nella root. I valori tra parentesi quad
 |---|---|---|---|
 | `API_URL` | sì in deploy | `http://127.0.0.1:4000` | URL server-side dell'API (non esposta al browser) |
 | `SESSION_COOKIE_SECURE` | no | auto | `true` forza il cookie `Secure`. Il default lo attiva quando `x-forwarded-proto` è `https`; dietro TLS terminato dal proxy non serve impostarla |
+| `WEB_APP_URL` | consigliata | `http://localhost:3200` | Base URL del frontend usata nei link degli inviti staff (FR-25-02) |
 
 ### Docker Compose / backup
 
@@ -101,8 +102,7 @@ Timer systemd ogni 6 ore, retention 14 giorni, verifica post-backup: installazio
 
 ## 7. Limiti noti di configurazione
 
-- Nessun secret manager/vault: i segreti stanno in variabili d'ambiente del processo (NFR-02 parzialmente coperto).
-- Nessun `db:migrate` CLI: vedi §2.
+- `pnpm db:migrate` è consegnato (X.6); vedi §2 per i limiti (ruolo applicativo e grant del cluster restano bootstrap separato).
 - `docker-compose.yml` non avvia API/web, non esistono Dockerfile applicativi e non c'è un reverse proxy TLS.
-- Nessun rate limit per chiave API e nessuno scheduler per i webhook (vedi `docs/api-public.md`).
-- MFA, revoca JWT e CSP non sono implementati (follow-up in `docs/security-review.md`).
+- Rate limit per chiave API e worker webhook sono consegnati (T4.2b); restano in-process e per istanza.
+- MFA e CSP non sono implementati (follow-up in `docs/security-review.md`); la revoca delle sessioni è consegnata (T3.15, sessioni in PostgreSQL) e gli inviti staff usano `WEB_APP_URL` per costruire il link (T3.16).

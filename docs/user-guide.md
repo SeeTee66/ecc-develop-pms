@@ -34,7 +34,8 @@ La tabella completa è nel file citato; modificarla è un cambio di configurazio
 
 - Solo l'amministratore crea gli account (nome, email, ruolo, password iniziale di almeno 8 caratteri): la password viene salvata come hash bcrypt e non è più leggibile da UI o API. Il direttore può consultare l'elenco, non creare account.
 - **Disattivare un account**: pulsante *Disattiva* sulla riga. L account non può accedere (messaggio esplicito "Account disattivato") e le sessioni già aperte smettono di funzionare subito; lo storico resta nell audit. *Riattiva* riapre l accesso, ma la persona deve effettuare un nuovo login: i token precedenti restano revocati. Il proprio account non ha il pulsante (nessuno può chiudersi fuori da solo).
-- Non ancora disponibili: inviti via email, MFA e revoca selettiva delle sessioni altrui (un amministratore può disattivare l account, revocando tutte le sue sessioni).
+- **Invitare un collega**: nel riquadro *Invita un collega* si indicano nome, email e ruolo. La persona riceve un link personale (valido 7 giorni, una sola volta) e sceglie da sé la password: nessuno deve conoscere la password di un altro. La pagina elenca gli inviti con lo stato (in attesa, accettato, annullato, scaduto) e permette di **annullare** un invito ancora aperto. Un nuovo invito per la stessa email sostituisce quello precedente. In ambiente sandbox l email è registrata ma non consegnata: il link compare anche dopo la creazione, da consegnare a mano.
+- Non ancora disponibili: MFA e revoca selettiva delle sessioni altrui (un amministratore può disattivare l account, revocando tutte le sue sessioni).
 
 ## 2. Avvio struttura (`/onboarding`)
 

@@ -1,6 +1,6 @@
-import { createStaffUser, setStaffUserStatus } from '@/app/actions';
+import { createStaffInvite, createStaffUser, revokeStaffInvite, setStaffUserStatus } from '@/app/actions';
 import { apiFetch } from '@/lib/api';
-import type { MeDto, UserDto } from '@resmart/contracts';
+import type { MeDto, UserDto, UserInviteDto } from '@resmart/contracts';
 
 const ROLE_LABELS: Record<UserDto['role'], string> = {
   admin: 'Amministratore',
@@ -10,27 +10,37 @@ const ROLE_LABELS: Record<UserDto['role'], string> = {
   accounting: 'Contabilita'
 };
 
+const INVITE_LABELS: Record<UserInviteDto['status'], string> = {
+  pending: 'In attesa',
+  accepted: 'Accettato',
+  revoked: 'Annullato',
+  expired: 'Scaduto'
+};
+
 const ERROR_MESSAGES: Record<string, string> = {
   invalid: 'Compila tutti i campi: la password deve avere almeno 8 caratteri.',
   rejected: 'Operazione rifiutata: email gia registrata, ruolo o utente non valido.',
   self: 'Non puoi disattivare il tuo stesso account.',
-  lastadmin: 'Non puoi disattivare l ultimo amministratore attivo della struttura.'
+  'invite-invalid': 'Compila nome, email e ruolo per inviare l invito.',
+  'invite-rejected': 'Invito rifiutato: email già registrata o dati non validi.'
 };
 
 export default async function UsersPage({
   searchParams
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; invited?: string }>;
 }) {
-  const [sp, me, users] = await Promise.all([
-    searchParams,
-    apiFetch<MeDto>('/me'),
-    apiFetch<UserDto[]>('/users')
-  ]);
-
+  const [sp, me] = await Promise.all([searchParams, apiFetch<MeDto>('/me')]);
+  const canRead = me.status === 200 && me.data.permissions.includes('users.read');
   const canManage = me.status === 200 && me.data.permissions.includes('users.manage');
   const ownId = me.status === 200 ? me.data.user.id : null;
+
+  const [users, invites] = canRead
+    ? await Promise.all([apiFetch<UserDto[]>('/users'), apiFetch<UserInviteDto[]>('/users/invites')])
+    : [{ status: 0, data: [] as UserDto[] }, { status: 0, data: [] as UserInviteDto[] }];
+
   const list = users.status === 200 ? users.data : [];
+  const inviteList = invites.status === 200 ? invites.data : [];
   const error = sp.error ? ERROR_MESSAGES[sp.error] ?? ERROR_MESSAGES.rejected : null;
 
   return (
@@ -51,6 +61,13 @@ export default async function UsersPage({
       {error ? (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
+        </p>
+      ) : null}
+
+      {sp.invited ? (
+        <p data-testid="invite-link" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          Invito creato. Link da consegnare alla persona:{' '}
+          <code className="break-all font-mono text-xs">{sp.invited}</code>
         </p>
       ) : null}
 
@@ -82,6 +99,33 @@ export default async function UsersPage({
             </label>
             <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">
               Crea utente
+            </button>
+          </form>
+
+          <h3 className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-stone-500">
+            Invita un collega (sceglie lui la password)
+          </h3>
+          <form action={createStaffInvite} data-testid="invite-form" className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1 text-sm">
+              Nome
+              <input name="name" required className="rounded-lg border border-stone-300 px-3 py-2" />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Email
+              <input name="email" type="email" required className="rounded-lg border border-stone-300 px-3 py-2" />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Ruolo
+              <select name="role" required defaultValue="reception" className="rounded-lg border border-stone-300 px-3 py-2">
+                {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium hover:bg-stone-100">
+              Invia invito
             </button>
           </form>
         </section>
@@ -140,6 +184,57 @@ export default async function UsersPage({
               <tr>
                 <td colSpan={canManage ? 5 : 4} className="px-4 py-6 text-center text-stone-500">
                   Nessun utente visibile.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+        <h3 className="px-4 pt-4 text-sm font-semibold uppercase tracking-wide text-stone-500">Inviti</h3>
+        <table className="mt-2 w-full text-sm">
+          <thead className="bg-stone-100 text-left text-xs uppercase tracking-wide text-stone-500">
+            <tr>
+              <th className="px-4 py-2">Nome</th>
+              <th className="px-4 py-2">Email</th>
+              <th className="px-4 py-2">Ruolo</th>
+              <th className="px-4 py-2">Stato</th>
+              <th className="px-4 py-2">Scade</th>
+              {canManage ? <th className="px-4 py-2">Azioni</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {inviteList.map((invite) => (
+              <tr key={invite.id} data-testid="invite-row" className="border-t border-stone-100">
+                <td className="px-4 py-2">{invite.name}</td>
+                <td className="px-4 py-2">{invite.email}</td>
+                <td className="px-4 py-2">{ROLE_LABELS[invite.role] ?? invite.role}</td>
+                <td className="px-4 py-2">{INVITE_LABELS[invite.status] ?? invite.status}</td>
+                <td className="px-4 py-2">{invite.expiresAt.slice(0, 10)}</td>
+                {canManage ? (
+                  <td className="px-4 py-2">
+                    {invite.status === 'pending' ? (
+                      <form action={revokeStaffInvite}>
+                        <input type="hidden" name="id" value={invite.id} />
+                        <button
+                          type="submit"
+                          className="rounded-lg border border-stone-300 px-3 py-1 text-xs hover:bg-stone-200"
+                        >
+                          Annulla invito
+                        </button>
+                      </form>
+                    ) : (
+                      <span className="text-xs text-stone-400">—</span>
+                    )}
+                  </td>
+                ) : null}
+              </tr>
+            ))}
+            {inviteList.length === 0 ? (
+              <tr>
+                <td colSpan={canManage ? 6 : 5} className="px-4 py-6 text-center text-stone-500">
+                  Nessun invito inviato.
                 </td>
               </tr>
             ) : null}

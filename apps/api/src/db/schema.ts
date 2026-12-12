@@ -907,6 +907,7 @@ export type DateRestrictionRow = typeof dateRestrictions.$inferSelect;
 export type DateRateRow = typeof dateRates.$inferSelect;
 export type GroupBlockRow = typeof groupBlocks.$inferSelect;
 export type PricingSuggestionRow = typeof pricingSuggestions.$inferSelect;
+export type RestrictionSuggestionRow = typeof restrictionSuggestions.$inferSelect;
 export type AutomationRuleRow = typeof automationRules.$inferSelect;
 export type AutomationRunRow = typeof automationRuns.$inferSelect;
 export type AutomationSettingsRow = typeof automationSettings.$inferSelect;
@@ -985,6 +986,40 @@ export const pricingSuggestions = pgTable(
       .on(t.tenantId, t.roomId, t.stayDate)
       .where(sql`status = $$open$$`),
     index("pricing_suggestions_window_idx").on(t.tenantId, t.stayDate)
+  ]
+);
+
+// Restriction advice sits next to price advice and follows the same rule: it is
+// stored so staff can read it and dismiss it, and there is no endpoint that
+// writes a date_restrictions row from it (FR-07-04, DEC-07b/DEC-08, autonomy A1).
+
+export const restrictionSuggestions = pgTable(
+  "restriction_suggestions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    stayDate: date("stay_date", { mode: "string" }).notNull(),
+    currentMinStay: integer("current_min_stay"),
+    suggestedMinStay: integer("suggested_min_stay").notNull(),
+    occupancy: integer("occupancy_pct").notNull(),
+    pickupNights: integer("pickup_nights").notNull(),
+    rationale: text("rationale").notNull(),
+    status: text("status").notNull().$type<"open" | "dismissed">(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    dismissedBy: uuid("dismissed_by").references(() => users.id, { onDelete: "set null" })
+  },
+  (t) => [
+    uniqueIndex("restriction_suggestions_open_uniq")
+      .on(t.tenantId, t.roomId, t.stayDate)
+      .where(sql`status = $$open$$`),
+    index("restriction_suggestions_window_idx").on(t.tenantId, t.stayDate)
   ]
 );
 

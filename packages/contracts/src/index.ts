@@ -1280,6 +1280,21 @@ export const revenueSuggestionDto = z.object({
   createdAt: isoDateTime
 });
 
+/** FR-07-04: minimum-stay advice for one room/night. Advice only, never applied. */
+export const restrictionSuggestionDto = z.object({
+  id: uuid,
+  roomId: uuid,
+  roomName: z.string(),
+  date: isoDate,
+  currentMinStay: z.number().int().nullable(),
+  suggestedMinStay: z.number().int(),
+  occupancy: z.number().min(0).max(1),
+  pickupNights: z.number().int(),
+  rationale: z.string(),
+  status: z.enum(["open", "dismissed"]),
+  createdAt: isoDateTime
+});
+
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -1408,6 +1423,7 @@ export type ReleaseGroupBlockRequest = z.input<typeof releaseGroupBlockRequest>;
 
 export type GenerateRevenueSuggestionsRequest = z.input<typeof generateRevenueSuggestionsRequest>;
 export type RevenueSuggestionDto = z.infer<typeof revenueSuggestionDto>;
+export type RestrictionSuggestionDto = z.infer<typeof restrictionSuggestionDto>;
 
 // ---------------------------------------------------------------------------
 // Operational reports (T3.9, FR-17/22) — housekeeping, forecast, segments

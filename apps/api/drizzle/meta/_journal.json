@@ -2,35 +2,222 @@
   "version": "7",
   "dialect": "postgresql",
   "entries": [
-    { "idx": 0, "version": "7", "when": 1796461200000, "tag": "0001_init", "breakpoints": true },
-    { "idx": 1, "version": "7", "when": 1796461800000, "tag": "0002_rbac_events", "breakpoints": true },
-    { "idx": 2, "version": "7", "when": 1796462400000, "tag": "0003_global_user_email", "breakpoints": true },
-    { "idx": 3, "version": "7", "when": 1796463000000, "tag": "0004_close", "breakpoints": true },
-    { "idx": 4, "version": "7", "when": 1796463600000, "tag": "0005_rate_plans", "breakpoints": true },
-    { "idx": 5, "version": "7", "when": 1796464200000, "tag": "0006_reservation_price", "breakpoints": true },
-    { "idx": 6, "version": "7", "when": 1796464800000, "tag": "0007_planning_blocks", "breakpoints": true },
-    { "idx": 7, "version": "7", "when": 1796465400000, "tag": "0008_folio", "breakpoints": true },
-    { "idx": 8, "version": "7", "when": 1796466000000, "tag": "0009_tasks", "breakpoints": true },
-    { "idx": 9, "version": "7", "when": 1796466600000, "tag": "0010_users_column_grant", "breakpoints": true },
-    { "idx": 10, "version": "7", "when": 1796467200000, "tag": "0011_maintenance_tickets", "breakpoints": true },
-    { "idx": 11, "version": "7", "when": 1796467800000, "tag": "0012_booking_engine", "breakpoints": true },
-    { "idx": 12, "version": "7", "when": 1796468400000, "tag": "0013_payments", "breakpoints": true },
-    { "idx": 13, "version": "7", "when": 1796469000000, "tag": "0014_cancellation_terms", "breakpoints": true },
-    { "idx": 14, "version": "7", "when": 1796469600000, "tag": "0015_channel_pushes", "breakpoints": true },
-    { "idx": 15, "version": "7", "when": 1796470200000, "tag": "0016_email_log", "breakpoints": true },
-    { "idx": 16, "version": "7", "when": 1796470800000, "tag": "0017_guests", "breakpoints": true },
-    { "idx": 17, "version": "7", "when": 1796471400000, "tag": "0018_guest_portal", "breakpoints": true },
-    { "idx": 18, "version": "7", "when": 1796472000000, "tag": "0019_guest_messages", "breakpoints": true },
-    { "idx": 19, "version": "7", "when": 1796472600000, "tag": "0020_ai_suggestions", "breakpoints": true },
-    { "idx": 20, "version": "7", "when": 1796473200000, "tag": "0021_upselling", "breakpoints": true },
-    { "idx": 21, "version": "7", "when": 1796473800000, "tag": "0022_group_blocks", "breakpoints": true },
-    { "idx": 22, "version": "7", "when": 1796474400000, "tag": "0023_pricing_suggestions", "breakpoints": true },
-    { "idx": 23, "version": "7", "when": 1796475000000, "tag": "0024_automation", "breakpoints": true },
-    { "idx": 24, "version": "7", "when": 1796475600000, "tag": "0025_public_api_webhooks", "breakpoints": true },
-    { "idx": 25, "version": "7", "when": 1796476200000, "tag": "0026_date_restrictions", "breakpoints": true },
-    { "idx": 26, "version": "7", "when": 1796476800000, "tag": "0027_date_rates", "breakpoints": true },
-    { "idx": 27, "version": "7", "when": 1796477400000, "tag": "0028_rate_adjustments", "breakpoints": true },
-    { "idx": 28, "version": "7", "when": 1796478000000, "tag": "0029_organizations", "breakpoints": true },
-    { "idx": 29, "version": "7", "when": 1796478600000, "tag": "0030_migration_runs", "breakpoints": true }
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796461200000,
+      "tag": "0001_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796461800000,
+      "tag": "0002_rbac_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796462400000,
+      "tag": "0003_global_user_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796463000000,
+      "tag": "0004_close",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796463600000,
+      "tag": "0005_rate_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796464200000,
+      "tag": "0006_reservation_price",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796464800000,
+      "tag": "0007_planning_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796465400000,
+      "tag": "0008_folio",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796466000000,
+      "tag": "0009_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796466600000,
+      "tag": "0010_users_column_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796467200000,
+      "tag": "0011_maintenance_tickets",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796467800000,
+      "tag": "0012_booking_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796468400000,
+      "tag": "0013_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796469000000,
+      "tag": "0014_cancellation_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796469600000,
+      "tag": "0015_channel_pushes",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796470200000,
+      "tag": "0016_email_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796470800000,
+      "tag": "0017_guests",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796471400000,
+      "tag": "0018_guest_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796472000000,
+      "tag": "0019_guest_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796472600000,
+      "tag": "0020_ai_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796473200000,
+      "tag": "0021_upselling",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796473800000,
+      "tag": "0022_group_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796474400000,
+      "tag": "0023_pricing_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796475000000,
+      "tag": "0024_automation",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796475600000,
+      "tag": "0025_public_api_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796476200000,
+      "tag": "0026_date_restrictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796476800000,
+      "tag": "0027_date_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796477400000,
+      "tag": "0028_rate_adjustments",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796478000000,
+      "tag": "0029_organizations",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796478600000,
+      "tag": "0030_migration_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796479200000,
+      "tag": "0031_restriction_suggestions",
+      "breakpoints": true
+    }
   ]
 }

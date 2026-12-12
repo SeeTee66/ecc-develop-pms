@@ -117,7 +117,8 @@ Solo per amministratori. Si incolla l’esportazione del vecchio gestionale (for
 ## 14. Revenue assistito (`/revenue`)
 
 - Suggerimenti di prezzo deterministici e spiegati (occupazione, pickup) con floor/ceiling.
-- **Nessun pulsante applica il prezzo**: le raccomandazioni si possono solo leggere o archiviare (autonomia A1). L'applicazione resta manuale in `/rates`.
+- **Permanenza minima consigliata** per camera e notte: 3 notti sulle notti vendute (95% e oltre), 2 da 85%, 1 notte su una notte vuota senza pickup. Ogni riga riporta il minimo in vigore, il minimo proposto e la motivazione; rigenerando, un consiglio non piu giustificato viene rimosso.
+- **Nessun pulsante applica prezzi o restrizioni**: le raccomandazioni si possono solo leggere o archiviare (autonomia A1). Prezzi e restrizioni si cambiano a mano in `/rates` e `/restrictions`.
 
 ## 15. Report (`/operations`, `/analytics`)
 

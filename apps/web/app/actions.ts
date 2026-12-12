@@ -556,6 +556,37 @@ export async function dismissRevenueSuggestion(formData: FormData): Promise<void
   redirect(from && to ? `/revenue?from=${from}&to=${to}` : "/revenue");
 }
 
+/** FR-07-04: generate minimum-stay advice. Nothing is applied to restrictions. */
+export async function generateRestrictionSuggestions(formData: FormData): Promise<void> {
+  const from = String(formData.get("from") ?? "").trim();
+  const to = String(formData.get("to") ?? "").trim();
+  if (!from || !to || to <= from) redirect("/revenue?error=invalid");
+
+  const res = await apiFetch("/revenue/restriction-suggestions", {
+    method: "POST",
+    body: JSON.stringify({ from, to })
+  });
+  revalidatePath("/revenue");
+  if (res.status > 299) redirect("/revenue?error=invalid");
+  redirect(`/revenue?from=${from}&to=${to}`);
+}
+
+/** Dismiss a minimum-stay suggestion. Restrictions themselves are untouched. */
+export async function dismissRestrictionSuggestion(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  const from = String(formData.get("from") ?? "").trim();
+  const to = String(formData.get("to") ?? "").trim();
+  if (!id) redirect("/revenue?error=invalid");
+
+  const res = await apiFetch(`/revenue/restriction-suggestions/${encodeURIComponent(id)}/dismiss`, {
+    method: "PATCH",
+    body: "{}"
+  });
+  revalidatePath("/revenue");
+  if (res.status > 299) redirect("/revenue?error=invalid");
+  redirect(from && to ? `/revenue?from=${from}&to=${to}` : "/revenue");
+}
+
 /** Automation (T4.1): create a task-only rule. */
 export async function createAutomationRule(formData: FormData): Promise<void> {
   const name = String(formData.get("name") ?? "").trim();

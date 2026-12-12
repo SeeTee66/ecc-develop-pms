@@ -541,6 +541,25 @@ test("revenue: suggestions follow occupancy and are never applied automatically"
   await expect(page.getByTestId("revenue-delta").filter({ hasText: "-15%" })).toHaveCount(1);
   await expect(rows.first()).toContainText("nessuna applicazione automatica");
 
+  // FR-07-04: the same demand inputs also advise a minimum stay. The sold-out
+  // night asks for 3 nights, the empty one reopens short stays with 1.
+  const generateRestrictions = page.locator("form").filter({ has: page.getByRole("button", { name: "Genera restrizioni" }) });
+  await generateRestrictions.locator("input[name=from]").fill(from);
+  await generateRestrictions.locator("input[name=to]").fill(to);
+  await generateRestrictions.getByRole("button", { name: "Genera restrizioni" }).click();
+
+  const restrictionRows = page.getByTestId("restriction-row");
+  await expect(restrictionRows).toHaveCount(2);
+  await expect(page.getByTestId("restriction-suggested").filter({ hasText: "3 notti" })).toHaveCount(1);
+  await expect(page.getByTestId("restriction-suggested").filter({ hasText: "1 notte" })).toHaveCount(1);
+  await expect(restrictionRows.first()).toContainText("nessuna applicazione automatica");
+
+  // The advice is not applied: no restriction exists for those nights.
+  await page.goto("/restrictions");
+  await expect(page.getByText("Nessuna restrizione")).toBeVisible();
+
+  await page.goto(`/revenue?from=${from}&to=${to}`);
+
   // Dismissing removes it from the open list; nothing changes on the room price.
   await rows.first().getByRole("button", { name: "Ignora" }).click();
   await expect(page.getByTestId("revenue-row")).toHaveCount(1);

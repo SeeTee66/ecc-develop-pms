@@ -54,6 +54,7 @@ import type {
   GroupPickupRequest,
   GroupPickupResultDto,
   RevenueSuggestionDto,
+  RestrictionSuggestionDto,
   OperationsReportDto,
   AutomationRuleDto,
   AutomationRunDto,
@@ -259,6 +260,18 @@ export class ApiClient {
   dismissRevenueSuggestion(id: string): Promise<ApiResponse<RevenueSuggestionDto>> {
     return this.request("PATCH", `/revenue/suggestions/${id}/dismiss`, {});
   }
+  generateRestrictionSuggestions(from: string, to: string): Promise<ApiResponse<RestrictionSuggestionDto[]>> {
+    return this.request("POST", "/revenue/restriction-suggestions", { from, to });
+  }
+
+  listRestrictionSuggestions(from: string, to: string, status = "open"): Promise<ApiResponse<RestrictionSuggestionDto[]>> {
+    return this.request("GET", `/revenue/restriction-suggestions?from=${from}&to=${to}&status=${status}`);
+  }
+
+  dismissRestrictionSuggestion(id: string): Promise<ApiResponse<RestrictionSuggestionDto>> {
+    return this.request("PATCH", `/revenue/restriction-suggestions/${id}/dismiss`, {});
+  }
+
   // ── Operational reports (T3.9, FR-17/22) ────────────────────
   getOperationsReport(from: string, to: string): Promise<ApiResponse<OperationsReportDto>> {
     return this.request("GET", `/operations/reports?from=${from}&to=${to}`);

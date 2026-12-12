@@ -46,3 +46,44 @@ test('role-based navigation follows the created account permissions', async ({ p
   await expect(page.getByText('Alta stagione')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Utenti', exact: true })).toHaveCount(0);
 });
+
+test('a disabled account loses access until an administrator reactivates it', async ({ page }) => {
+  const tenant = await seedTenant();
+  const staffEmail = tenant.email.replace('admin-', 'elena-');
+  await login(page, tenant);
+
+  // The administrator creates the account and sees it active.
+  await page.goto('/users');
+  await page.getByLabel('Nome', { exact: true }).fill('Elena Turno');
+  await page.getByLabel('Email', { exact: true }).fill(staffEmail);
+  await page.locator('select[name="role"]').selectOption('reception');
+  await page.getByLabel('Password iniziale').fill('elena-pass-1');
+  await page.getByRole('button', { name: 'Crea utente' }).click();
+
+  const row = page.getByTestId('user-row').filter({ hasText: 'Elena Turno' });
+  await expect(row).toContainText('Attivo');
+
+  // Nobody can disable themselves: the current account has no action.
+  const own = page.getByTestId('user-row').filter({ hasText: 'Admin E2E' });
+  await expect(own.getByRole('button', { name: 'Disattiva' })).toHaveCount(0);
+
+  // Disable the account: the roster reflects the lifecycle state.
+  await row.getByRole('button', { name: 'Disattiva' }).click();
+  await expect(row).toContainText('Disattivato');
+
+  // The disabled account cannot sign in and gets an explicit message.
+  await page.getByRole('button', { name: 'Esci' }).click();
+  await page.waitForURL('**/');
+  await page.getByLabel('Email').fill(staffEmail);
+  await page.getByLabel('Password').fill('elena-pass-1');
+  await page.getByRole('button', { name: 'Accedi' }).click();
+  await expect(page.getByText('Account disattivato')).toBeVisible();
+  expect(page.url()).not.toContain('/rooms');
+
+  // Reactivation restores access through a fresh login.
+  await login(page, tenant);
+  await page.goto('/users');
+  const again = page.getByTestId('user-row').filter({ hasText: 'Elena Turno' });
+  await again.getByRole('button', { name: 'Riattiva' }).click();
+  await expect(again).toContainText('Attivo');
+});

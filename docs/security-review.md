@@ -66,7 +66,7 @@ major pianificati.
 | Rischio | Gravità | Owner | Condizione di chiusura |
 |---|---|---|---|
 | Nessun MFA per ruoli privilegiati (NFR-02) | Alta | Product Owner + sviluppo | Decisione di prodotto su TOTP/WebAuthn, poi UI e test |
-| JWT non revocabile per 12 h (logout non invalida il token) | Media | sviluppo | Session store/denylist condivisa; richiede decisione su Redis (vedi X.3) |
+| JWT non revocabile per 12 h (logout non invalida il token) | Media | sviluppo — **chiuso (T3.15)** | Chiuso: sessioni in `user_sessions`, il token porta `sid` e la guard rilegge la sessione a ogni chiamata; logout e disattivazione revocano subito. Nessun Redis richiesto. Residuo: nessun job di pulizia delle sessioni scadute (pruning al login) |
 | Rate limit login in-memory, per istanza | Media | sviluppo/infrastruttura | Contatori su store condiviso quando si scala oltre una réplica API |
 | Quota `/v1` in memoria e per istanza; bootstrap tenant ancora senza quota | Bassa | sviluppo | Contatori su store condiviso quando si scala oltre una réplica API; limiter dedicato sul bootstrap prima dell’esposizione pubblica |
 | Nessuna CSP sulla web app | Media | sviluppo | Nonce/hash per gli script Next; richiede verifica con la UI reale |

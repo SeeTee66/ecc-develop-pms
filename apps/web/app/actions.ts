@@ -47,6 +47,9 @@ export async function login(_previous: LoginState | null, formData: FormData): P
 
   // Nest answers 201 for a POST unless the route overrides the code: accept any 2xx.
   if (res.status >= 300 || !res.data?.token) {
+    if (res.status === 403 && (res.data as { code?: string } | undefined)?.code === 'ACCOUNT_DISABLED') {
+      return { error: 'Account disattivato: contattare un amministratore della struttura.' };
+    }
     return { error: 'Credenziali non valide.' };
   }
 
@@ -55,6 +58,12 @@ export async function login(_previous: LoginState | null, formData: FormData): P
 }
 
 export async function logout(): Promise<void> {
+  // Revoke the server-side session first (FR-25-02); a local logout always proceeds.
+  try {
+    await apiFetch('/auth/logout', { method: 'POST' });
+  } catch {
+    // A network failure must not trap the operator in a session they want to close.
+  }
   (await cookies()).delete(TOKEN_COOKIE);
   redirect('/');
 }
@@ -1013,5 +1022,24 @@ export async function createStaffUser(formData: FormData): Promise<void> {
   });
   revalidatePath('/users');
   if (res.status > 299) redirect('/users?error=rejected');
+  redirect('/users');
+}
+
+/** Disable or reactivate a staff account (FR-25-02). The reason is mandatory and audited. */
+export async function setStaffUserStatus(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '').trim();
+  const status = String(formData.get('status') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim() || `operatore: ${status}`;
+  if (!id || (status !== 'active' && status !== 'disabled')) redirect('/users?error=invalid');
+
+  const res = await apiFetch('/users/' + id + '/status', {
+    method: 'PATCH',
+    body: JSON.stringify({ status, reason })
+  });
+  revalidatePath('/users');
+  if (res.status > 299) {
+    const code = (res.data as { code?: string } | undefined)?.code;
+    redirect('/users?error=' + (code === 'USER_SELF_DISABLE' ? 'self' : code === 'LAST_ADMIN_REQUIRED' ? 'lastadmin' : 'rejected'));
+  }
   redirect('/users');
 }

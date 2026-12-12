@@ -1,7 +1,7 @@
-import { Body, Controller, HttpException, Inject, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpException, Inject, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import * as bcrypt from 'bcryptjs';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { TENANT_DB } from '../db/tenant-db';
 import type { TenantDb } from '../db/tenant-db';
@@ -10,9 +10,12 @@ import type { Pool } from 'pg';
 import { loginRequest, userRoleSchema } from '@resmart/contracts';
 import type { LoginResponse } from '@resmart/contracts';
 import { Public } from './public.decorator';
-import { signUserToken } from './jwt';
+import { signUserToken, SESSION_TTL_MS } from './jwt';
 import { DomainError, ValidationError } from '../common/errors';
 import { LoginRateLimiter } from './login-rate-limit';
+import { AuditService } from '../audit/audit.service';
+
+type AuthedRequest = Request & { tenantId?: string; userId?: string; sessionId?: string };
 
 /**
  * POST /auth/login — the only public route besides tenant bootstrap.
@@ -23,13 +26,18 @@ import { LoginRateLimiter } from './login-rate-limit';
  * every subsequent request. Passwords are bcrypt-hashed; the hash is never
  * returned by any endpoint. Failed attempts are rate-limited per (IP, account)
  * and per IP (X.2): a 429 carries Retry-After and the counters reset on success.
+ *
+ * A successful login opens a session row (FR-25-02): the token carries its id,
+ * the guard checks it on every call, and logout/deactivation revoke it.
+ * A disabled account cannot sign in (`ACCOUNT_DISABLED`).
  */
 @Controller('auth')
 export class AuthController {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     @Inject(PG_POOL) private readonly adminPool: Pool,
-    private readonly loginLimiter: LoginRateLimiter
+    private readonly loginLimiter: LoginRateLimiter,
+    private readonly audit: AuditService
   ) {}
 
   @Post('login')
@@ -63,14 +71,59 @@ export class AuthController {
       this.loginLimiter.recordFailure(ip, email);
       throw new DomainError('INVALID_CREDENTIALS', 'invalid email or password');
     }
+    // Correct credentials on a disabled account: state is explicit (FR-25-02).
+    if (row.status !== 'active') {
+      throw new HttpException({ code: 'ACCOUNT_DISABLED', message: 'account is disabled' }, 403);
+    }
 
     this.loginLimiter.resetAccount(ip, email);
     const role = userRoleSchema.parse(row.role); // fail closed on unknown roles
+    const sessionId = await this.tenantDb.withTenantTx(row.tenantId, async (db) => {
+      // Housekeeping: expired sessions of this user can go; revoked ones stay as evidence.
+      await db.delete(schema.userSessions).where(sql`${schema.userSessions.userId} = ${row.id} and ${schema.userSessions.expiresAt} <= now()`);
+      const [session] = await db
+        .insert(schema.userSessions)
+        .values({
+          tenantId: row.tenantId,
+          userId: row.id,
+          expiresAt: new Date(Date.now() + SESSION_TTL_MS)
+        })
+        .returning({ id: schema.userSessions.id });
+      return session!.id;
+    });
+
     return {
-      token: signUserToken({ tenantId: row.tenantId, userId: row.id, role }),
+      token: signUserToken({ tenantId: row.tenantId, userId: row.id, role, sid: sessionId }),
       tenantId: row.tenantId,
       userId: row.id,
       role
     };
+  }
+
+  /**
+   * POST /auth/logout — revokes the caller's session (FR-25-02, NFR-02).
+   * The token is stateless, so the row is the authority: the guard refuses a
+   * revoked session. Idempotent; audit keeps who closed which session.
+   */
+  @Post('logout')
+  @HttpCode(200)
+  async logout(@Req() req: AuthedRequest): Promise<{ status: 'revoked' }> {
+    const tenantId = req.tenantId!;
+    const userId = req.userId!;
+    const sessionId = req.sessionId!;
+    await this.tenantDb.withTenantTx(tenantId, async (db) => {
+      await db
+        .update(schema.userSessions)
+        .set({ revokedAt: sql`now()` })
+        .where(sql`${schema.userSessions.id} = ${sessionId} and ${schema.userSessions.revokedAt} is null`);
+      await this.audit.log(db, tenantId, {
+        entityType: 'user',
+        entityId: userId,
+        action: 'user.session_revoked',
+        reason: 'logout',
+        actorId: userId
+      });
+    });
+    return { status: 'revoked' };
   }
 }

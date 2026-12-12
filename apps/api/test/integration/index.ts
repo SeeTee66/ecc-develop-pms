@@ -27,6 +27,7 @@ import type {
   UpdateRoomCleaningRequest,
   UpdateRoomTechnicalRequest,
   UpdateStayStateRequest,
+  UpdateUserStatusRequest,
   CreateRatePlanRequest,
   RatePlanDto,
   RateQuoteDto,
@@ -609,6 +610,16 @@ export class ApiClient {
 
   createUser(body: CreateUserRequest): Promise<ApiResponse<UserDto>> {
     return this.request('POST', '/users', body);
+  }
+
+  /** FR-25-02: disable/reactivate an account (needs users.manage). */
+  setUserStatus(id: string, body: UpdateUserStatusRequest): Promise<ApiResponse<UserDto>> {
+    return this.request('PATCH', '/users/' + id + '/status', body);
+  }
+
+  /** FR-25-02: revoke every session of the caller. */
+  logout(): Promise<ApiResponse<{ status: string }>> {
+    return this.request('POST', '/auth/logout', {});
   }
 
   /** Cast an error response body to the standard shape for assertions. */

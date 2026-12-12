@@ -33,8 +33,8 @@ La tabella completa è nel file citato; modificarla è un cambio di configurazio
 ## 1.1 Utenti della struttura (`/users`)
 
 - Solo l'amministratore crea gli account (nome, email, ruolo, password iniziale di almeno 8 caratteri): la password viene salvata come hash bcrypt e non è più leggibile da UI o API. Il direttore può consultare l'elenco, non creare account.
-- Il ruolo scelto determina subito menu e permessi dell'account. Un'email già registrata viene rifiutata (anche se appartiene a un'altra struttura).
-- Non ancora disponibili: inviti via email, disattivazione/riattivazione account, MFA e revoca delle sessioni attive.
+- **Disattivare un account**: pulsante *Disattiva* sulla riga. L account non può accedere (messaggio esplicito "Account disattivato") e le sessioni già aperte smettono di funzionare subito; lo storico resta nell audit. *Riattiva* riapre l accesso, ma la persona deve effettuare un nuovo login: i token precedenti restano revocati. Il proprio account non ha il pulsante (nessuno può chiudersi fuori da solo).
+- Non ancora disponibili: inviti via email, MFA e revoca selettiva delle sessioni altrui (un amministratore può disattivare l account, revocando tutte le sue sessioni).
 
 ## 2. Avvio struttura (`/onboarding`)
 

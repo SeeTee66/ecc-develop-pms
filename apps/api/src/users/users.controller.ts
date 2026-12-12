@@ -1,12 +1,14 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { createUserRequest } from '@resmart/contracts';
+import { createUserRequest, updateUserStatusRequest } from '@resmart/contracts';
 import type { UserDto } from '@resmart/contracts';
 import { RequirePermission } from '../auth/roles.guard';
 import { ValidationError } from '../common/errors';
 import { UsersService } from './users.service';
 
 type AuthedRequest = Request & { tenantId?: string; userId?: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Controller('users')
 export class UsersController {
@@ -26,5 +28,17 @@ export class UsersController {
       throw new ValidationError(parsed.error.issues.map((i) => i.path.join('.') + ': ' + i.message).join('; '));
     }
     return this.users.create(req.tenantId!, req.userId, parsed.data);
+  }
+
+  /** Disable / reactivate an account (FR-25-02). A reason is mandatory (audit). */
+  @Patch(':id/status')
+  @RequirePermission('users.manage')
+  async setStatus(@Req() req: AuthedRequest, @Param('id') id: string, @Body() raw: unknown): Promise<UserDto> {
+    if (!UUID.test(id)) throw new ValidationError('id: invalid uuid');
+    const parsed = updateUserStatusRequest.safeParse(raw);
+    if (!parsed.success) {
+      throw new ValidationError(parsed.error.issues.map((i) => i.path.join('.') + ': ' + i.message).join('; '));
+    }
+    return this.users.setStatus(req.tenantId!, req.userId, id, parsed.data);
   }
 }

@@ -795,18 +795,31 @@ export const loginResponse = z.object({
 // ---------------------------------------------------------------------------
 // Staff users (FR-25-02) — property accounts created by the administrator
 // ---------------------------------------------------------------------------
+/**
+ * Account lifecycle (FR-25-02). `disabled` blocks login and invalidates every
+ * token issued before the change; re-enabling does not resurrect old tokens.
+ */
+export const userStatusSchema = z.enum(['active', 'disabled']);
+
+export const updateUserStatusRequest = z.object({
+  status: userStatusSchema,
+  // Same reason discipline as the other audited state changes (BR-02).
+  reason: z.string().min(3).max(200)
+});
 
 /**
  * Staff users (FR-25-02, partial): an administrator creates the accounts of the
  * property; the role is a configurable model (spec §2.2), checked server-side.
  * The password is hashed on write and never returned. Invitations and MFA are
- * still open (see docs/project-status.md).
+ * still open (see docs/project-status.md). Deactivation and session revocation
+ * are delivered; `status` is part of the contract.
  */
 export const userDto = z.object({
   id: uuid,
   email: z.string().email(),
   name: z.string(),
   role: userRoleSchema,
+  status: userStatusSchema,
   createdAt: isoDateTime
 });
 
@@ -1447,6 +1460,8 @@ export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type UserDto = z.infer<typeof userDto>;
 export type CreateUserRequest = z.input<typeof createUserRequest>;
+export type UpdateUserStatusRequest = z.input<typeof updateUserStatusRequest>;
+export type UserStatus = z.infer<typeof userStatusSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;
 export type LoginResponse = z.infer<typeof loginResponse>;
 export type EventDto = z.infer<typeof eventDto>;

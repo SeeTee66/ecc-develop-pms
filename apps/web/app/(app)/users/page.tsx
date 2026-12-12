@@ -1,4 +1,4 @@
-import { createStaffUser } from '@/app/actions';
+import { createStaffUser, setStaffUserStatus } from '@/app/actions';
 import { apiFetch } from '@/lib/api';
 import type { MeDto, UserDto } from '@resmart/contracts';
 
@@ -8,6 +8,13 @@ const ROLE_LABELS: Record<UserDto['role'], string> = {
   reception: 'Reception',
   housekeeping: 'Housekeeping',
   accounting: 'Contabilita'
+};
+
+const ERROR_MESSAGES: Record<string, string> = {
+  invalid: 'Compila tutti i campi: la password deve avere almeno 8 caratteri.',
+  rejected: 'Operazione rifiutata: email gia registrata, ruolo o utente non valido.',
+  self: 'Non puoi disattivare il tuo stesso account.',
+  lastadmin: 'Non puoi disattivare l ultimo amministratore attivo della struttura.'
 };
 
 export default async function UsersPage({
@@ -22,23 +29,28 @@ export default async function UsersPage({
   ]);
 
   const canManage = me.status === 200 && me.data.permissions.includes('users.manage');
+  const ownId = me.status === 200 ? me.data.user.id : null;
   const list = users.status === 200 ? users.data : [];
+  const error = sp.error ? ERROR_MESSAGES[sp.error] ?? ERROR_MESSAGES.rejected : null;
 
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Utenti</h2>
         <p className="text-sm text-stone-600">
-          Account della proprieta e ruolo assegnato. Il ruolo decide cosa l'utente vede e puo fare: ogni
+          Account della proprieta e ruolo assegnato. Il ruolo decide cosa l utente vede e puo fare: ogni
           operazione resta verificata dal server, la navigazione mostra solo le aree consentite.
+        </p>
+        <p className="text-sm text-stone-600">
+          Un account disattivato non puo accedere e le sessioni gia aperte smettono di funzionare subito;
+          lo storico resta consultabile nell audit. Riattivandolo servono nuove credenziali di accesso:
+          i token precedenti restano revocati.
         </p>
       </section>
 
-      {sp.error ? (
+      {error ? (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {sp.error === 'invalid'
-            ? 'Compila tutti i campi: la password deve avere almeno 8 caratteri.'
-            : 'Creazione rifiutata: email gia registrata o ruolo non valido.'}
+          {error}
         </p>
       ) : null}
 
@@ -82,6 +94,8 @@ export default async function UsersPage({
               <th className="px-4 py-2">Nome</th>
               <th className="px-4 py-2">Email</th>
               <th className="px-4 py-2">Ruolo</th>
+              <th className="px-4 py-2">Stato</th>
+              {canManage ? <th className="px-4 py-2">Azioni</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -90,11 +104,41 @@ export default async function UsersPage({
                 <td className="px-4 py-2">{user.name}</td>
                 <td className="px-4 py-2">{user.email}</td>
                 <td className="px-4 py-2">{ROLE_LABELS[user.role] ?? user.role}</td>
+                <td className="px-4 py-2" data-testid="user-status">
+                  {user.status === 'disabled' ? (
+                    <span className="rounded-full bg-stone-200 px-2 py-0.5 text-xs text-stone-700">Disattivato</span>
+                  ) : (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">Attivo</span>
+                  )}
+                </td>
+                {canManage ? (
+                  <td className="px-4 py-2">
+                    {user.id === ownId ? (
+                      <span className="text-xs text-stone-400">Account corrente</span>
+                    ) : (
+                      <form action={setStaffUserStatus}>
+                        <input type="hidden" name="id" value={user.id} />
+                        <input type="hidden" name="status" value={user.status === 'active' ? 'disabled' : 'active'} />
+                        <input
+                          type="hidden"
+                          name="reason"
+                          value={user.status === 'active' ? 'disattivazione da elenco utenti' : 'riattivazione da elenco utenti'}
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-lg border border-stone-300 px-3 py-1 text-xs hover:bg-stone-200"
+                        >
+                          {user.status === 'active' ? 'Disattiva' : 'Riattiva'}
+                        </button>
+                      </form>
+                    )}
+                  </td>
+                ) : null}
               </tr>
             ))}
             {list.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={canManage ? 5 : 4} className="px-4 py-6 text-center text-stone-500">
                   Nessun utente visibile.
                 </td>
               </tr>

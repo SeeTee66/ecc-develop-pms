@@ -38,9 +38,36 @@ export const users = pgTable(
       .notNull()
       .$type<import('@resmart/contracts').UserRole>(),
     passwordHash: text('password_hash').notNull(), // bcrypt; never returned by any endpoint
+    /** Account lifecycle (FR-25-02). A disabled account cannot log in and loses its tokens. */
+    status: text('status').notNull().default('active').$type<import('@resmart/contracts').UserStatus>(),
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   (t) => [unique('users_email_unique').on(t.email)]
+);
+
+/**
+ * Login sessions (FR-25-02, NFR-02). One row per login; the JWT carries the
+ * session id (`sid`), and the guard refuses a token whose row is missing,
+ * revoked or expired — so logout and deactivation take effect immediately on
+ * every API instance, with PostgreSQL as the only store. Expired rows are
+ * pruned at login; revoked rows stay as evidence.
+ */
+export const userSessions = pgTable(
+  'user_sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true })
+  },
+  (t) => [index('user_sessions_user_idx').on(t.userId, t.issuedAt)]
 );
 
 // ---------------------------------------------------------------------------

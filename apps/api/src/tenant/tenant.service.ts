@@ -7,7 +7,7 @@ import type { TenantDb } from '../db/tenant-db';
 import { assertTimezone, todayIn } from '@resmart/domain';
 import { DomainError, ValidationError } from '../common/errors';
 import type { CreateTenantRequest, TenantDto } from '@resmart/contracts';
-import { signUserToken } from '../auth/jwt';
+import { signUserToken, SESSION_TTL_MS } from '../auth/jwt';
 
 function isAdminEmailUniqueViolation(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
@@ -86,6 +86,18 @@ export class TenantService {
 
         if (!admin) throw new DomainError('INTERNAL', 'admin insert returned no row');
 
+        // The bootstrap token is a real session (FR-25-02): it carries a session id
+        // and can be revoked like any other login.
+        const [session] = await db
+          .insert(schema.userSessions)
+          .values({
+            tenantId: tenant.id,
+            userId: admin.id,
+            expiresAt: new Date(Date.now() + SESSION_TTL_MS)
+          })
+          .returning({ id: schema.userSessions.id });
+        if (!session) throw new DomainError('INTERNAL', 'session insert returned no row');
+
         return {
           id: tenant.id,
           slug: tenant.slug,
@@ -94,7 +106,7 @@ export class TenantService {
           currency: tenant.currency,
           businessDate: tenant.businessDate,
           createdAt: tenant.createdAt.toISOString(),
-          token: signUserToken({ tenantId: tenant.id, userId: admin.id, role: 'admin' })
+          token: signUserToken({ tenantId: tenant.id, userId: admin.id, role: 'admin', sid: session.id })
         };
       });
     } catch (error) {

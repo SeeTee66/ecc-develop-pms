@@ -34,6 +34,7 @@ live, dispositivi degli utenti.
 | 3 | **Nessun rate limit sul login**: brute force/credential stuffing illimitato | Alta | `LoginRateLimiter`: 10 tentativi/5 min per (IP, account) e 50 per IP, 429 + `Retry-After`, reset al successo | `security.spec.ts`: 10 fallimenti → 429, poi login corretto dopo reset — PASS |
 | 4 | **Header assenti** su API e web (`x-powered-by`, framing, sniffing) | Bassa | `applySecurityHeaders` (API) e `headers()` in `next.config.ts` (web), `poweredByHeader: false` | `security.spec.ts` (API, 401) + `e2e/security.spec.ts` (web) — PASS |
 | 5 | **Dipendenze vulnerabili** | Alta (aggregata) | Override pnpm `multer 2.5.0`, `qs 6.16.1`, `body-parser 1.20.9`, `file-type 21.3.2`; upgrade `drizzle-orm 0.44.7 → 0.45.4` (fix SQL injection nel quoting degli identificatori) | `pnpm audit`: **25 → 7** vulnerabilità; typecheck, unit 81, integrazione 176, E2E 20 verdi dopo l'upgrade |
+| 6 | **Nessuna Content-Security-Policy** sulla web app: uno script iniettato avrebbe potuto eseguire | Media | `apps/web/proxy.ts` (proxy Next 16) + `apps/web/lib/csp.ts`: nonce per richiesta, `script-src 'self' 'nonce-…' 'strict-dynamic'`, niente `unsafe-inline`, `default-src 'self'`, `object-src 'none'`, `base-uri`/`form-action 'self'`, `frame-ancestors 'none'`; il renderer timbra il nonce su chunk e payload di flight | `e2e/security.spec.ts`: CSP presente, nonce su ogni `<script>`, rotazione per richiesta, suite E2E 38/38 — PASS |
 
 ## 3. Audit dipendenze — stato residuo
 
@@ -69,7 +70,7 @@ major pianificati.
 | JWT non revocabile per 12 h (logout non invalida il token) | Media | sviluppo — **chiuso (T3.15)** | Chiuso: sessioni in `user_sessions`, il token porta `sid` e la guard rilegge la sessione a ogni chiamata; logout e disattivazione revocano subito. Nessun Redis richiesto. Residuo: nessun job di pulizia delle sessioni scadute (pruning al login) |
 | Rate limit login in-memory, per istanza | Media | sviluppo/infrastruttura | Contatori su store condiviso quando si scala oltre una réplica API |
 | Quota `/v1` in memoria e per istanza; bootstrap tenant ancora senza quota | Bassa | sviluppo | Contatori su store condiviso quando si scala oltre una réplica API; limiter dedicato sul bootstrap prima dell’esposizione pubblica |
-| Nessuna CSP sulla web app | Media | sviluppo | Nonce/hash per gli script Next; richiede verifica con la UI reale |
+| CSP sulla web app | Media | sviluppo — **chiuso (X.7)** | Chiuso: `apps/web/proxy.ts` + `lib/csp.ts` servono ogni documento con nonce per richiesta e `strict-dynamic`; `e2e/security.spec.ts` verifica header, nonce su tutti gli script e rotazione (38 E2E verdi). Residui: nessun endpoint di reporting, policy da estendere/verificare sul reverse proxy di produzione, CSP non applicata alle risposte JSON dell'API |
 | Segreti in variabili d'ambiente, nessun vault | Media | infrastruttura | Vault/secret manager in ARCH-02; rotazione documentata |
 | Major non aggiornate (zod 4, Nest 11, vitest 4) | Media | sviluppo | Piano di upgrade con suite completa verde |
 | Nessun penetration test esterno | Media | Product Owner | Prima del go-live commerciale |
@@ -78,7 +79,7 @@ major pianificati.
 ## 6. Cosa NON è stato verificato
 
 - Penetration test, fuzzing, test di carico su superfici pubbliche.
-- MFA, revoca sessione, CSP, gestione segreti: non implementati (vedi §5).
+- MFA e gestione segreti: non implementati (vedi §5). Revoca sessione chiusa in T3.15, CSP chiusa in X.7.
 - Configurazione TLS, HSTS, WAF, rete del VPS: dipendono dall'ambiente reale, non esistente.
 - Consegna webhook verso un ricevitore reale dell'hotel: solo loopback sintetico.
 - Audit delle immagini Docker e della supply chain oltre `pnpm audit`.

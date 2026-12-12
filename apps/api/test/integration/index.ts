@@ -74,7 +74,10 @@ import type {
   WebhookDispatchResultDto,
   PublicRoomPageDto,
   PublicReservationPageDto,
-  PublicReservationDto
+  PublicReservationDto,
+  MeDto,
+  UserDto,
+  CreateUserRequest
 } from '@resmart/contracts';
 
 /** ISO date (YYYY-MM-DD) `offsetDays` days from today — keeps specs valid as time passes. */
@@ -589,6 +592,23 @@ export class ApiClient {
     if (preview.status !== 200) return { preview, applied: null };
     const applied = await this.applyCalendar({ ...body, previewToken: preview.data.previewToken, reason } as CalendarApplyPayload);
     return { preview, applied };
+  }
+
+  // ── Session and staff users (FR-25-02) ─────────────────────
+  me(): Promise<ApiResponse<MeDto>> {
+    return this.request('GET', '/me');
+  }
+
+  login(email: string, password: string): Promise<ApiResponse<{ token: string }>> {
+    return this.request('POST', '/auth/login', { email, password });
+  }
+
+  listUsers(): Promise<ApiResponse<UserDto[]>> {
+    return this.request('GET', '/users');
+  }
+
+  createUser(body: CreateUserRequest): Promise<ApiResponse<UserDto>> {
+    return this.request('POST', '/users', body);
   }
 
   /** Cast an error response body to the standard shape for assertions. */

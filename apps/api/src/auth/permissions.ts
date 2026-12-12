@@ -79,6 +79,11 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
   'guests.write': ['admin', 'duty_manager', 'reception'],
   'guests.erase': ['admin', 'duty_manager'],
 
+  // Staff users (FR-25-02) — creating accounts is an administrator action;
+  // reading the roster is also allowed to the duty manager.
+  'users.read': ['admin', 'duty_manager'],
+  'users.manage': ['admin'],
+
   // Organizations over properties (T4.3)
   'organization.read': ['admin', 'duty_manager'],
   'organization.manage': ['admin'],
@@ -143,3 +148,15 @@ export const PERMISSIONS: Record<string, readonly UserRole[]> = {
 
 /** Permission key for a route handler, set via @RequirePermission. */
 export const PERMISSION_KEY = 'resmart:permission';
+
+/**
+ * Permission keys a role holds, derived from the single PERMISSIONS map so the
+ * shell can hide what the role cannot use (spec §2.2, UX-01). This is display
+ * metadata only: every route still enforces its permission server-side.
+ */
+export function permissionsForRole(role: UserRole): string[] {
+  return Object.entries(PERMISSIONS)
+    .filter(([, roles]) => roles.includes(role))
+    .map(([key]) => key)
+    .sort();
+}

@@ -6,30 +6,35 @@ import type { MeDto } from '@resmart/contracts';
 import { logout } from '@/app/actions';
 import { apiFetch } from '@/lib/api';
 
-const NAV = [
-  { href: '/rooms', label: 'Camere' },
-  { href: '/planning', label: 'Planning' },
-  { href: '/reservations', label: 'Prenotazioni' },
-  { href: '/stays', label: 'Soggiorni' },
-  { href: '/guests', label: 'Ospiti' },
-  { href: '/groups', label: 'Gruppi' },
-  { href: '/revenue', label: 'Revenue' },
-  { href: '/operations', label: 'Report' },
-  { href: '/automation', label: 'Automazioni' },
-  { href: '/integrations', label: 'Integrazioni' },
-  { href: '/organization', label: 'Organizzazione' },
-  { href: '/messages', label: 'Messaggi' },
-  { href: '/housekeeping', label: 'Housekeeping' },
-  { href: '/cashiering', label: 'Cassa' },
-  { href: '/rates', label: 'Tariffe' },
-  { href: '/upsells', label: 'Upselling' },
-  { href: '/emails', label: 'Email' },
-  { href: '/calendar', label: 'Calendario prezzi' },
-  { href: '/restrictions', label: 'Restrizioni' },
-  { href: '/analytics', label: 'Andamento' },
-  { href: '/onboarding', label: 'Avvio' },
-  { href: '/migration', label: 'Migrazione' },
-  { href: '/close', label: 'Chiusura giornata' }
+type NavItem = { href: string; label: string; permission: string };
+
+// Each entry declares the permission the target page needs (spec §2.2, UX-01:
+// out-of-scope areas do not appear). The API re-checks every call server-side.
+const NAV: NavItem[] = [
+  { href: '/rooms', label: 'Camere', permission: 'rooms.list' },
+  { href: '/planning', label: 'Planning', permission: 'planning.read' },
+  { href: '/reservations', label: 'Prenotazioni', permission: 'reservations.list' },
+  { href: '/stays', label: 'Soggiorni', permission: 'stays.list' },
+  { href: '/guests', label: 'Ospiti', permission: 'guests.read' },
+  { href: '/groups', label: 'Gruppi', permission: 'groups.read' },
+  { href: '/revenue', label: 'Revenue', permission: 'revenue.read' },
+  { href: '/operations', label: 'Report', permission: 'reports.operations' },
+  { href: '/automation', label: 'Automazioni', permission: 'automation.read' },
+  { href: '/integrations', label: 'Integrazioni', permission: 'integrations.read' },
+  { href: '/organization', label: 'Organizzazione', permission: 'organization.read' },
+  { href: '/users', label: 'Utenti', permission: 'users.read' },
+  { href: '/messages', label: 'Messaggi', permission: 'messages.read' },
+  { href: '/housekeeping', label: 'Housekeeping', permission: 'housekeeping.read' },
+  { href: '/cashiering', label: 'Cassa', permission: 'folios.read' },
+  { href: '/rates', label: 'Tariffe', permission: 'rates.list' },
+  { href: '/upsells', label: 'Upselling', permission: 'upsells.read' },
+  { href: '/emails', label: 'Email', permission: 'emails.read' },
+  { href: '/calendar', label: 'Calendario prezzi', permission: 'calendar.read' },
+  { href: '/restrictions', label: 'Restrizioni', permission: 'restrictions.read' },
+  { href: '/analytics', label: 'Andamento', permission: 'analytics.read' },
+  { href: '/onboarding', label: 'Avvio', permission: 'rooms.list' },
+  { href: '/migration', label: 'Migrazione', permission: 'migration.read' },
+  { href: '/close', label: 'Chiusura giornata', permission: 'close.get' }
 ];
 
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -37,6 +42,9 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   if (me.status !== 200) redirect('/');
 
   const { user, tenant } = me.data;
+  const allowed = new Set(me.data.permissions);
+  // UX-01: only the areas this role can actually use are offered.
+  const nav = NAV.filter((item) => allowed.has(item.permission));
 
   return (
     <div className="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-4 py-6">
@@ -44,7 +52,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
         <div className="flex items-center gap-4">
           <span className="text-lg font-semibold tracking-tight">RESMART</span>
           <nav className="flex gap-1">
-            {NAV.map((item) => (
+            {nav.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

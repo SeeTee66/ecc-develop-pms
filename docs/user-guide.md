@@ -1,6 +1,6 @@
 # Manuale utente — RESMART PMS
 
-**Perimetro:** funzioni effettivamente disponibili nel checkout canonico `apps/web` + API, verificate dai test E2E del 2026-12-11 (20 scenari) e di integrazione (36 file). Non descrive moduli pianificati ma non implementati; le assenze rilevanti sono elencate in fondo.
+**Perimetro:** funzioni effettivamente disponibili nel checkout canonico `apps/web` + API, verificate dai test E2E del 2026-12-12 (33 scenari) e di integrazione (45 file). Non descrive moduli pianificati ma non implementati; le assenze rilevanti sono elencate in fondo.
 
 Il PMS è una console web per il personale della struttura (`/`), più due superfici pubbliche: il booking engine (`/book/<slug>`) e il portale ospite (`/stay/<token>`).
 
@@ -8,7 +8,7 @@ Il PMS è una console web per il personale della struttura (`/`), più due super
 
 - Login con email e password su `/`. La sessione è un cookie httpOnly di 8 ore; **Esci** la chiude.
 - I ruoli sono un modello configurabile e **ogni azione è verificata dal server** (spec §2.2). Ruoli iniziali: `admin`, `duty_manager`, `reception`, `housekeeping`, `accounting`.
-- La barra di navigazione mostra tutte le sezioni: non è ancora filtrata per ruolo. Se il ruolo non ha il permesso, la pagina mostra l'errore restituito dall'API (403) invece di nascondere la voce. Non condividere credenziali amministrative con ruoli operativi.
+- La barra di navigazione è filtrata per ruolo: `GET /me` espone i permessi del ruolo e il menu mostra solo le aree consentite (UX-01). Un URL diretto su un'area non consentita resta protetto dal server, che risponde 403 senza restituire dati.
 
 Permessi per area (estratto di `apps/api/src/auth/permissions.ts`):
 
@@ -29,6 +29,12 @@ Permessi per area (estratto di `apps/api/src/auth/permissions.ts`):
 | AI, messaggi, richieste ospite | ✓ | ✓ | ✓ | – | – |
 
 La tabella completa è nel file citato; modificarla è un cambio di configurazione applicativa, non di UI.
+
+## 1.1 Utenti della struttura (`/users`)
+
+- Solo l'amministratore crea gli account (nome, email, ruolo, password iniziale di almeno 8 caratteri): la password viene salvata come hash bcrypt e non è più leggibile da UI o API. Il direttore può consultare l'elenco, non creare account.
+- Il ruolo scelto determina subito menu e permessi dell'account. Un'email già registrata viene rifiutata (anche se appartiene a un'altra struttura).
+- Non ancora disponibili: inviti via email, disattivazione/riattivazione account, MFA e revoca delle sessioni attive.
 
 ## 2. Avvio struttura (`/onboarding`)
 

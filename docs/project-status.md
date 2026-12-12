@@ -1,6 +1,6 @@
 # RESMART PMS — Stato corrente verificato
 
-   **Verifica:** 12 dicembre 2026, 04:10 UTC — typecheck, lint, unit domain 14 file/146 test + unit API 1/1, integrazione API 44 file/226 test, E2E 32 test (stack reale), build api+web — tutti PASS nel checkout canonico (incremento FR-06-02 tariffe derivate, commit locale; push non eseguito in questa sessione, esito CI GitHub non riverificato)
+   **Verifica:** 12 dicembre 2026, 04:52 UTC — typecheck, lint, unit domain 14 file/146 test + unit API 1/1, integrazione API 45 file/231 test, E2E 33 test (stack reale), build api+web — tutti PASS nel checkout canonico (incremento T3.14: utenti staff e navigazione per ruolo, UX-01/FR-25-02 parziale; commit locale, stato del push da `git log`/`git rev-parse origin/main`)
 **Checkout canonico:** /opt/data/ecc-develop-pms — branch main, working tree pulito; origin su GitHub via deploy key SSH (DEC-18), origin/main allineato al commit locale piu recente (push verificato l 11/12/2026); esito CI GitHub non riverificato in questa sessione. Conteggio commit e hash HEAD da git log, non da questo documento.
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`; calibrazione NFR in `docs/nfr-calibration.md`; manuale utente in `docs/user-guide.md`, configurazione in `docs/configuration.md`, runbook di esercizio in `docs/runbook-operations.md`, migrazione legacy in `docs/legacy-migration.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
@@ -14,19 +14,20 @@
 | **T0 — Fondazioni** | ~98%: backend T0 completo, `apps/web` con camere/prenotazioni/soggiorni/chiusura, QA gate verificati, E2E automatici attivi; restano le decisioni bloccanti sui provider |
 | **T1 — Core operativo** | **Completa (T1.1–T1.6)**: tariffe, snapshot prezzo, planning con blocchi, folio/cassa con quadratura, task/housekeeping, manutenzione. **FR-06-03 restrizioni** consegnate (stop-sell, min/max stay, CTA/CTD, anticipo min/max, canale; precedenza esplicita, motivo verificabile su disponibilità e preventivo); **FR-06-06 modifica batch in calendario** consegnata (anteprima con confronto notte per notte, token anti-stale, esiti per data/tipo/canale, audit); FR-06-04 (supplementi occupazione, sconti e promozioni non fiscali) consegnata; **FR-06-02 tariffe derivate** consegnata (differenza fissa/percentuale, arrotondamento, min/max, catene, rifiuto di basi in uso) |
 | **T2 — Base commercializzabile** | In corso — **T2.1 booking engine**, **T2.3 caparra 30% + webhook**, **T2.4 policy cancellazione flex7**, **T2.2 ARI push (sandbox)**, **T2.5 export commercialista**, **T2.6 KPI/analytics**, **T2.7 email transazionali (sandbox)** consegnati. T2 è **completa** sul perimetro implementabile senza credenziali live. Provider decisi il 9/12: Stripe sandbox, SiteMinder, Resend; fiscalità senza provider (export per commercialista). Restano analytics/onboarding e le integrazioni live (SiteMinder/Stripe non eseguite) |
-| **T3 — Differenziazione** | In corso — **T3.1 CRM ospiti**, **T3.2 pace/pickup**, **T3.3 portale ospite**, **T3.4 inbox ospiti**, **T3.5 AI in sola lettura**, **T3.6 upselling**, **T3.7 sales e gruppi**, **T3.8 revenue assistito**, **T3.9 report operativi** consegnati; **UI upselling da reception** e **registro email** consegnati. T3 è completa sul perimetro implementabile senza dati/provider esterni |
+| **T3 — Differenziazione** | In corso — **T3.1 CRM ospiti**, **T3.2 pace/pickup**, **T3.3 portale ospite**, **T3.4 inbox ospiti**, **T3.5 AI in sola lettura**, **T3.6 upselling**, **T3.7 sales e gruppi**, **T3.8 revenue assistito**, **T3.9 report operativi** consegnati; **UI upselling da reception** e **registro email** consegnati. T3 è completa sul perimetro implementabile senza dati/provider esterni; **T3.14 utenti staff + navigazione per ruolo (UX-01)** consegnata |
 | **T4 — Automazione e AI avanzata** | In corso — **T4.1 automation engine deterministico** consegnato (regole su eventi, azioni solo task, ledger idempotente, simulazione, kill switch). **T4.2 API pubblica + webhook firmati** consegnata (API `/v1` con chiavi a scope, paginazione e idempotenza; webhook HMAC con retry, log, replay e segreti ruotabili). **T4.2b limiti operativi** consegnata: quota per chiave API con 429/`Retry-After` e worker periodico che enqueue/ritenta le consegne in scadenza con lo stesso percorso del dispatch manuale. **T4.3 multi-proprietà/catene** consegnata (DEC-19…DEC-22, opzione B): organizzazione sopra le strutture, aggregazione solo con codice di consenso monouso emesso dall'admin della struttura, grant revocabili, RLS invariata, ogni lettura consolidata auditata (pagina `/organization`). T4 è completa sul perimetro implementabile senza dati o credenziali esterne |
 | **X — Trasversali pre go-live** | In corso — **X.1 backup/restore + procedura DR** consegnato (backup logico firmato e cifrabile, timer systemd 6h con retention, restore provato con RLS, sequence, FK e journal delle migrazioni; runbook in `docs/runbook-backup-restore.md`). **X.2 security review** consegnata (`docs/security-review.md`): guard SSRF webhook, rate limit login, anti formula-injection CSV, security headers API/web, audit dipendenze 25→7 con drizzle 0.45.4. **X.3 calibrazione NFR** consegnata (`docs/nfr-calibration.md`, evidenze in `docs/evidence/`): p95 48–50 ms su 10 worker con 0 errori, restore di 508k righe in 7,5 s. **T4.3 organizzazioni sopra le strutture** consegnata (DEC-19…22, opzione B): aggregazione solo con codice di consenso monouso della struttura, RLS invariata, ogni lettura consolidata auditata. **X.5 documentazione** consegnata: manuale utente per ruolo, configurazione, runbook operativo, README e struttura del repository allineata al codice. **X.4a migrazione legacy** consegnata: contratto di export versionato, dry run in sola lettura con riconciliazione crediti/incassi e blocco delle doppie vendite, approvazione cutover solo a zero bloccanti, UI `/migration` (`docs/legacy-migration.md`); resta X.4b (fase di applicazione) bloccata dal campione reale di export e dalla mappa codici; RPO resta una decisione PO (DEC-09) |
 
 ## Implementazione osservata nel checkout canonico
 
-### Backend NestJS (`apps/api/src`) — 27 moduli, ~84 file .ts
+### Backend NestJS (`apps/api/src`) — 28 moduli, ~87 file .ts
 
 | Modulo | Responsabilità |
 |---|---|
 | **tenant** | Creazione tenant, bootstrap admin, JWT bootstrap token |
 | **auth** | Login (`POST /auth/login`), JWT auth guard globale, RBAC per permesso |
 | **session** | `GET /me` (utente + tenant + data aziendale) |
+| **users** (T3.14) | Account staff: creazione e elenco per il titolare; ruolo validato dal contratto, password bcrypt mai riletta, audit `user.created`, RLS per tenant e inserimento con grant di colonna (0033) |
 | **db** | Schema Drizzle, pool admin/app, `TenantDb` con GUC `resmart.tenant_id` per richiesta |
 | **audit** | Audit log append-only (sola lettura via API) |
 | **events** | Outbox transazionale |
@@ -103,7 +104,7 @@
 - `packages/config`: ESLint + tsconfig base
 - `packages/testkit`: utility per test
 
-### Test suite (44 file .spec.ts di integrazione + unit domain/API)
+### Test suite (45 file .spec.ts di integrazione + unit domain/API)
 
 | File | Tipo | Copre |
 |---|---|---|
@@ -228,7 +229,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 6. **E2E solo Chromium** — Playwright copre un solo browser; Firefox/WebKit non configurati.
 7. **Backup senza PITR né copia off-site** — X.1 fornisce backup logici verificati e un restore provato, ma l'RPO è l'intervallo del timer (6 h) e non esiste replica fuori host: da chiudere con l'infrastruttura reale. Le tabelle sono lette interamente in memoria in restore (accettabile per proprietà piccole).
 8. **Nessun Dockerfile per API/web** — `docker-compose.yml` avvia solo PostgreSQL; mancano immagini applicative e reverse proxy TLS.
-9. **Navigazione non filtrata per ruolo** — le voci di menu restano visibili a tutti i ruoli; una voce senza permesso risponde 403 (upselling e registro email hanno ora una UI dedicata).
+9. **Gestione utenti e navigazione (FR-25-02 parziale)** — filtro della navigazione per ruolo consegnato: `GET /me` espone i permessi del ruolo e il menu mostra solo le aree consentite. Restano aperti: inviti via email, disattivazione account, MFA e revoca sessioni; un URL diretto su un'area non consentita mostra la pagina con dati vuoti, mentre l'API rifiuta con 403 e nessun dato trapela.
 
 ### Minori
 1. **Password sintetiche nei test** (`supersecret1`, `test-password`) — accettabili per ambienti embedded isolati, da non riusare in staging.

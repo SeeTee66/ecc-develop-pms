@@ -5,6 +5,7 @@ import { TENANT_DB } from '../db/tenant-db';
 import type { TenantDb } from '../db/tenant-db';
 import type { MeDto } from '@resmart/contracts';
 import { DomainError } from '../common/errors';
+import { permissionsForRole } from '../auth/permissions';
 
 /**
  * Session context (GET /me) — everything the web shell needs before any other
@@ -40,7 +41,8 @@ export class SessionService {
         currency: tenant.currency,
         businessDate: tenant.businessDate,
         createdAt: tenant.createdAt.toISOString()
-      }
+      },
+      permissions: permissionsForRole(user.role)
     };
   }
 }

@@ -793,6 +793,32 @@ export const loginResponse = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Staff users (FR-25-02) — property accounts created by the administrator
+// ---------------------------------------------------------------------------
+
+/**
+ * Staff users (FR-25-02, partial): an administrator creates the accounts of the
+ * property; the role is a configurable model (spec §2.2), checked server-side.
+ * The password is hashed on write and never returned. Invitations and MFA are
+ * still open (see docs/project-status.md).
+ */
+export const userDto = z.object({
+  id: uuid,
+  email: z.string().email(),
+  name: z.string(),
+  role: userRoleSchema,
+  createdAt: isoDateTime
+});
+
+export const createUserRequest = z.object({
+  email: z.string().email(),
+  name: z.string().min(1).max(200),
+  role: userRoleSchema,
+  // Same floor as the tenant bootstrap admin password.
+  password: z.string().min(8).max(100)
+});
+
+// ---------------------------------------------------------------------------
 // Business-date close (spec §3.3, FR-04-06, E2E-08) — resumable, checkpointed
 // ---------------------------------------------------------------------------
 
@@ -824,7 +850,13 @@ export const meDto = z.object({
     name: z.string(),
     role: userRoleSchema
   }),
-  tenant: tenantDto
+  tenant: tenantDto,
+  /**
+   * Permission keys this role holds, resolved on the server from the single
+   * PERMISSIONS map (spec §2.2, UX-01). The shell uses them to hide what the
+   * role cannot use; every route still re-checks them server-side.
+   */
+  permissions: z.array(z.string())
 });
 
 // ---------------------------------------------------------------------------
@@ -1413,6 +1445,8 @@ export type CreatePortalRequest = z.input<typeof createPortalRequest>;
 export type ResolveGuestRequestRequest = z.input<typeof resolveGuestRequestRequest>;
 export type AuditEntryDto = z.infer<typeof auditEntryDto>;
 export type UserRole = z.infer<typeof userRoleSchema>;
+export type UserDto = z.infer<typeof userDto>;
+export type CreateUserRequest = z.input<typeof createUserRequest>;
 export type LoginRequest = z.infer<typeof loginRequest>;
 export type LoginResponse = z.infer<typeof loginResponse>;
 export type EventDto = z.infer<typeof eventDto>;

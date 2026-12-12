@@ -997,3 +997,21 @@ export async function approveMigrationCutover(formData: FormData): Promise<void>
   if (res.status > 299) redirect('/migration?error=' + (res.data?.code === 'MIGRATION_BLOCKED' ? 'blocked' : 'invalid'));
   redirect('/migration?approved=1');
 }
+
+/** Create a staff account (FR-25-02 partial). Invitations/email are not implemented yet:
+ *  the administrator sets the initial password and hands it over out of band. */
+export async function createStaffUser(formData: FormData): Promise<void> {
+  const email = String(formData.get('email') ?? '').trim();
+  const name = String(formData.get('name') ?? '').trim();
+  const role = String(formData.get('role') ?? '').trim();
+  const password = String(formData.get('password') ?? '');
+  if (!email || !name || !role || password.length < 8) redirect('/users?error=invalid');
+
+  const res = await apiFetch('/users', {
+    method: 'POST',
+    body: JSON.stringify({ email, name, role, password })
+  });
+  revalidatePath('/users');
+  if (res.status > 299) redirect('/users?error=rejected');
+  redirect('/users');
+}

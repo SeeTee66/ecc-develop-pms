@@ -34,8 +34,9 @@ import { CalendarModule } from './calendar/calendar.module';
 import { SessionModule } from './session/session.module';
 import { EventsModule } from './events/events.module';
 import { MigrationModule } from './migration/migration.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
-  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule, FolioModule, TaskModule, MaintenanceModule, PublicBookingModule, PaymentsModule, ChannelsModule, ReportsModule, AnalyticsModule, EmailsModule, GuestsModule, PortalModule, AiModule, UpsellsModule, GroupsModule, RevenueModule, OperationsModule, AutomationModule, IntegrationsModule, RestrictionsModule, CalendarModule, OrganizationsModule, MigrationModule]
+  imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule, FolioModule, TaskModule, MaintenanceModule, PublicBookingModule, PaymentsModule, ChannelsModule, ReportsModule, AnalyticsModule, EmailsModule, GuestsModule, PortalModule, AiModule, UpsellsModule, GroupsModule, RevenueModule, OperationsModule, AutomationModule, IntegrationsModule, RestrictionsModule, CalendarModule, OrganizationsModule, MigrationModule, UsersModule]
 })
 export class AppModule {}

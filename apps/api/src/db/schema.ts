@@ -682,12 +682,34 @@ export const emailLog = pgTable(
     subject: text('subject').notNull(),
     body: text('body'),
     provider: text('provider').notNull().$type<'sandbox' | 'resend'>(),
-    status: text('status').notNull().$type<'recorded' | 'sent' | 'failed'>(),
+    status: text('status').notNull().$type<'recorded' | 'sent' | 'failed' | 'suppressed'>(),
     providerRef: text('provider_ref'),
     error: text('error'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   (t) => [index('email_log_lookup_idx').on(t.tenantId, t.createdAt)]
+);
+
+// ---------------------------------------------------------------------------
+// Connector health and pause (FR-25-06) — per-tenant switches for outbound adapters
+// ---------------------------------------------------------------------------
+// The integration console reports each adapter from its own log and can pause the
+// outward-only ones. Only pausable connectors are stored: an absent row is enabled.
+
+export const connectorStates = pgTable(
+  'connector_states',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    connector: text('connector').notNull().$type<'siteminder_ari' | 'resend_email' | 'openai_ai'>(),
+    enabled: boolean('enabled').notNull().default(true),
+    reason: text('reason'),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [unique('connector_states_tenant_connector_unique').on(t.tenantId, t.connector)]
 );
 
 // ---------------------------------------------------------------------------
@@ -953,6 +975,7 @@ export type BookingHoldRow = typeof bookingHolds.$inferSelect;
 export type PaymentRow = typeof payments.$inferSelect;
 export type ChannelPushRow = typeof channelPushes.$inferSelect;
 export type EmailLogRow = typeof emailLog.$inferSelect;
+export type ConnectorStateRow = typeof connectorStates.$inferSelect;
 export type GuestRow = typeof guests.$inferSelect;
 export type GuestRequestRow = typeof guestRequests.$inferSelect;
 export type AiSuggestionRow = typeof aiSuggestions.$inferSelect;
@@ -1277,7 +1300,7 @@ export const migrationRuns = pgTable(
 );
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions, dateRates, migrationRuns] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, connectorStates, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions, dateRates, migrationRuns] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

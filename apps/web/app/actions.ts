@@ -1087,3 +1087,17 @@ export async function acceptStaffInvite(formData: FormData): Promise<void> {
   }
   redirect('/?account=creato');
 }
+
+/** Pause/resume an outbound connector (FR-25-06). Pausing needs a reason. */
+export async function toggleConnectorAction(formData: FormData): Promise<void> {
+  const key = String(formData.get('key') ?? '');
+  const enabled = String(formData.get('enabled') ?? '') === 'true';
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!key) redirect('/integrations?error=connector');
+  const res = await apiFetch(`/integrations/connectors/${encodeURIComponent(key)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled, reason: reason.length >= 3 ? reason : 'Ripresa manuale dal pannello integrazioni' })
+  });
+  if (res.status >= 300) redirect('/integrations?error=connector');
+  revalidatePath('/integrations');
+}

@@ -1961,3 +1961,43 @@ export type MigrationReconciliationDto = z.infer<typeof migrationReconciliationD
 export type MigrationRunDto = z.infer<typeof migrationRunDto>;
 export type CreateMigrationDryRunRequest = z.input<typeof createMigrationDryRunRequest>;
 export type ApproveMigrationRequest = z.input<typeof approveMigrationRequest>;
+
+// ---------------------------------------------------------------------------
+// Integration console — connector health (FR-25-06)
+// ---------------------------------------------------------------------------
+// Each connector reports what its own log says: attempts and failures in the last
+// 24 hours, the last success/failure and the last error. 'off' is not used yet:
+// every adapter in this product has an offline sandbox that always answers.
+
+export const CONNECTOR_KEYS = ['siteminder_ari', 'resend_email', 'openai_ai', 'stripe_payments', 'webhooks'] as const;
+export const connectorKeySchema = z.enum(CONNECTOR_KEYS);
+export const connectorModeSchema = z.enum(['sandbox', 'live']);
+export const connectorHealthSchema = z.enum(['ok', 'degraded', 'paused', 'off']);
+
+export const connectorDto = z.object({
+  key: connectorKeySchema,
+  label: z.string(),
+  mode: connectorModeSchema,
+  pausable: z.boolean(),
+  enabled: z.boolean(),
+  state: connectorHealthSchema,
+  pausedReason: z.string().nullable(),
+  pausedAt: isoDateTime.nullable(),
+  lastEventAt: isoDateTime.nullable(),
+  lastSuccessAt: isoDateTime.nullable(),
+  lastFailureAt: isoDateTime.nullable(),
+  lastError: z.string().nullable(),
+  /** Hours since the last successful event, None when there is no success yet. */
+  hoursSinceSuccess: z.number().nullable(),
+  attempts24h: z.number().int().nonnegative(),
+  failures24h: z.number().int().nonnegative()
+});
+
+export const updateConnectorRequest = z.object({
+  enabled: z.boolean(),
+  reason: z.string().trim().min(3).max(200)
+});
+
+export type ConnectorKey = z.infer<typeof connectorKeySchema>;
+export type ConnectorDto = z.infer<typeof connectorDto>;
+export type UpdateConnectorRequest = z.infer<typeof updateConnectorRequest>;

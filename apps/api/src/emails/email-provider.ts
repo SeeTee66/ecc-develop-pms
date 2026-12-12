@@ -69,3 +69,8 @@ export function createEmailProvider(): EmailProvider {
     ? new ResendEmailProvider()
     : new SandboxEmailProvider();
 }
+
+/** Which adapter the environment selects — the integration console reports it (FR-25-06). */
+export function emailMode(): 'sandbox' | 'live' {
+  return (process.env.EMAIL_PROVIDER ?? 'sandbox').toLowerCase() === 'resend' ? 'live' : 'sandbox';
+}

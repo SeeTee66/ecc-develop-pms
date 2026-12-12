@@ -11,6 +11,7 @@ import {
   retryWebhookDeliveryAction,
   revokeApiKeyAction,
   rotateWebhookSecretAction,
+  toggleConnectorAction,
   toggleWebhookEndpointAction
 } from '@/app/actions';
 
@@ -48,6 +49,23 @@ interface DeliveryView {
   replayOf: string | null;
   createdAt: string;
 }
+interface ConnectorView {
+  key: string;
+  label: string;
+  mode: 'sandbox' | 'live';
+  pausable: boolean;
+  enabled: boolean;
+  state: 'ok' | 'degraded' | 'paused' | 'off';
+  pausedReason: string | null;
+  pausedAt: string | null;
+  lastEventAt: string | null;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+  lastError: string | null;
+  hoursSinceSuccess: number | null;
+  attempts24h: number;
+  failures24h: number;
+}
 
 const SCOPE_LABEL: Record<string, string> = {
   'rooms:read': 'Camere (lettura)',
@@ -62,6 +80,12 @@ const DELIVERY_LABEL: Record<string, string> = {
   failed: 'Fallita'
 };
 
+const CONNECTOR_STATE_LABEL: Record<string, string> = {
+  ok: 'Operativo',
+  degraded: 'Degradato',
+  paused: 'In pausa',
+  off: 'Non configurato'
+};
 const EVENT_LABEL: Record<string, string> = {
   'reservation.created': 'Prenotazione creata',
   'reservation.confirmed': 'Prenotazione confermata',
@@ -81,10 +105,11 @@ export default async function IntegrationsPage({
   searchParams: Promise<{ error?: string; created?: string; rotated?: string; dispatched?: string }>;
 }) {
   const sp = await searchParams;
-  const [keys, endpoints, deliveries] = await Promise.all([
+  const [keys, endpoints, deliveries, connectors] = await Promise.all([
     apiFetch<ApiKeyView[]>('/integrations/api-keys'),
     apiFetch<EndpointView[]>('/integrations/webhooks'),
-    apiFetch<DeliveryView[]>('/integrations/deliveries?limit=30')
+    apiFetch<DeliveryView[]>('/integrations/deliveries?limit=30'),
+    apiFetch<ConnectorView[]>('/integrations/connectors')
   ]);
   const jar = await cookies();
   const newKey = jar.get('resmart_new_api_key')?.value;
@@ -119,6 +144,56 @@ export default async function IntegrationsPage({
           </span>
         </div>
       </header>
+
+      <section data-testid="connectors" className="rounded-xl border border-stone-200 bg-white p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Connettori</h3>
+        <p className="mb-3 text-sm text-stone-600">
+          Stato reale di ogni adapter, ricavato dai suoi log nelle ultime 24 ore. Un connettore in pausa degrada in modo esplicito:
+          l&apos;invio ARI viene rifiutato, le email sono registrate come &quot;soppresse&quot;, l&apos;AI usa il testo deterministico.
+        </p>
+        <ul className="divide-y divide-stone-100 text-sm">
+          {(connectors.data ?? []).map((c) => (
+            <li key={c.key} data-testid={`connector-${c.key}`} className="flex flex-wrap items-start justify-between gap-3 py-3">
+              <div className="space-y-1">
+                <p className="font-medium">
+                  {c.label}{" "}
+                  <span className="ml-1 rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">{c.mode === "live" ? "live" : "sandbox"}</span>
+                </p>
+                <p className="text-xs text-stone-500">
+                  Stato: <span className="font-medium">{CONNECTOR_STATE_LABEL[c.state] ?? c.state}</span> · Tentativi 24h: {c.attempts24h} · Errori 24h: {c.failures24h}
+                  {c.hoursSinceSuccess !== null ? ` · ultimo successo ${c.hoursSinceSuccess} h fa` : " · nessun successo registrato"}
+                </p>
+                {c.lastError ? <p className="text-xs text-red-700">Ultimo errore: {c.lastError}</p> : null}
+                {c.pausedReason ? <p className="text-xs text-amber-700">In pausa: {c.pausedReason}</p> : null}
+              </div>
+              {c.pausable ? (
+                c.enabled ? (
+                  <form action={toggleConnectorAction} className="flex items-end gap-2">
+                    <input type="hidden" name="key" value={c.key} />
+                    <input type="hidden" name="enabled" value="false" />
+                    <label className="flex flex-col gap-1 text-xs">
+                      Motivo
+                      <input name="reason" required minLength={3} className="rounded-lg border border-stone-300 px-2 py-1" />
+                    </label>
+                    <button type="submit" className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs text-amber-800 hover:bg-amber-50">
+                      Metti in pausa
+                    </button>
+                  </form>
+                ) : (
+                  <form action={toggleConnectorAction}>
+                    <input type="hidden" name="key" value={c.key} />
+                    <input type="hidden" name="enabled" value="true" />
+                    <input type="hidden" name="reason" value="Ripresa manuale dal pannello integrazioni" />
+                    <button type="submit" className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs text-white hover:bg-stone-700">Riprendi</button>
+                  </form>
+                )
+              ) : (
+                <span className="text-xs text-stone-500">Configurato da ambiente</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {newKey ? (
         <section data-testid="new-api-key" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm">

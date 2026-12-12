@@ -7,6 +7,7 @@ import type { ChannelPushDto, ChannelPushRequest, ChannelPushResultDto } from '@
 import { loadRoomQuote } from '../pricing/quote';
 import { AuditService } from '../audit/audit.service';
 import { CHANNEL_MANAGER, type AriEntry, type ChannelManager } from './channel-manager';
+import { ConnectorsService } from '../connectors/connectors.service';
 
 const MAX_DAYS = 62;
 const INVENTORY_STATES = ['provisional', 'confirmed'] as const;
@@ -35,10 +36,14 @@ export class ChannelsService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     @Inject(CHANNEL_MANAGER) private readonly channel: ChannelManager,
-    private readonly audit: AuditService
+    private readonly audit: AuditService,
+    private readonly connectors: ConnectorsService
   ) {}
 
   async push(tenantId: string, actorId: string | undefined, body: ChannelPushRequest): Promise<ChannelPushResultDto> {
+    if (!(await this.connectors.isEnabled(tenantId, 'siteminder_ari'))) {
+      throw new DomainError('the SiteMinder connector is paused for this property', 'CONNECTOR_PAUSED');
+    }
     const days: string[] = [];
     for (let d = body.from; d < body.to; d = addIsoDays(d, 1)) {
       days.push(d);

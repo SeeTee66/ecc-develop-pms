@@ -3,6 +3,7 @@ import { desc, eq, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { TENANT_DB, TenantDb } from '../db/tenant-db';
 import { EMAIL_PROVIDER, type EmailProvider, type OutgoingEmail } from './email-provider';
+import { ConnectorsService } from '../connectors/connectors.service';
 
 export interface BookingConfirmationVars {
   to: string;
@@ -39,7 +40,8 @@ function euro(minor: number): string {
 export class EmailsService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
-    @Inject(EMAIL_PROVIDER) private readonly provider: EmailProvider
+    @Inject(EMAIL_PROVIDER) private readonly provider: EmailProvider,
+    private readonly connectors: ConnectorsService
   ) {}
 
   async sendBookingConfirmation(tenantId: string, vars: BookingConfirmationVars): Promise<void> {
@@ -120,6 +122,9 @@ export class EmailsService {
     body: string,
     to: string
   ): Promise<EmailLogDto> {
+    if (!(await this.connectors.isEnabled(tenantId, 'resend_email'))) {
+      return this.logSuppressed(tenantId, 'guest_message', { to, subject, text: body }, reservationId);
+    }
     const result = await this.provider.send({ to, subject, text: body });
     return this.tenantDb.withTenant(tenantId, async (db) => {
       const [row] = await db
@@ -174,6 +179,10 @@ export class EmailsService {
   }
 
   private async deliver(tenantId: string, kind: string, email: OutgoingEmail): Promise<void> {
+    if (!(await this.connectors.isEnabled(tenantId, 'resend_email'))) {
+      await this.logSuppressed(tenantId, kind, email, null);
+      return;
+    }
     const result = await this.provider.send(email);
     await this.tenantDb.withTenant(tenantId, async (db) => {
       await db.insert(schema.emailLog).values({
@@ -187,6 +196,42 @@ export class EmailsService {
         providerRef: result.ref ?? null,
         error: result.error ?? null
       });
+    });
+  }
+
+  /** The connector is paused: the attempt is recorded as 'suppressed', not sent. */
+  private async logSuppressed(
+    tenantId: string,
+    kind: string,
+    email: OutgoingEmail,
+    reservationId: string | null
+  ): Promise<EmailLogDto> {
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const [row] = await db
+        .insert(schema.emailLog)
+        .values({
+          tenantId,
+          kind,
+          reservationId,
+          recipient: email.to,
+          subject: email.subject,
+          body: email.text,
+          provider: this.provider.name,
+          status: 'suppressed',
+          error: 'connector paused by the property'
+        })
+        .returning();
+      return {
+        id: row!.id,
+        kind: row!.kind,
+        reservationId: row!.reservationId ?? null,
+        body: row!.body ?? null,
+        recipient: row!.recipient,
+        subject: row!.subject,
+        provider: row!.provider,
+        status: row!.status,
+        createdAt: row!.createdAt.toISOString()
+      };
     });
   }
 }

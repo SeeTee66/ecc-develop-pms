@@ -147,7 +147,8 @@ Solo per amministratori. Si incolla l’esportazione del vecchio gestionale (for
 
 - **Chiavi API**: creazione con scope (`rooms:read`, `reservations:read`, `reservations:write`, `availability:read`). La chiave completa è mostrata una sola volta; la revoca è immediata.
 - **Webhook**: endpoint scelto dall'hotel, eventi selezionati, segreto mostrato una volta e ruotabile, firma HMAC-SHA256. Registro consegne con retry, replay entro 30 giorni e disattivazione.
-- Il **dispatch** è manuale (pulsante/endpoint): non esiste uno scheduler automatico.
+- **Connettori**: la sezione *Connettori* mostra stato, modalità sandbox/live, ultimo errore e tentativi delle ultime 24 ore per SiteMinder (ARI), Resend (email), OpenAI (AI), Stripe e webhook. Admin e direttore possono mettere in pausa (con motivo) i soli connettori in uscita: la distribuzione ARI viene rifiutata, le email risultano *soppresse* nel registro, l AI usa il riepilogo deterministico. Stripe e webhook si configurano solo da ambiente.
+- Il **dispatch** avviene con il pulsante, l'endpoint o il worker periodico (ogni 60 s): nessun invio è automatico fuori da questi percorsi.
 - Dettagli e firma in [`docs/api-public.md`](api-public.md).
 
 ## 18. Booking engine pubblico (`/book/<slug>`)

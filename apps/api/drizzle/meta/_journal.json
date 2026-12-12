@@ -246,6 +246,13 @@
       "when": 1796481600000,
       "tag": "0035_user_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796482200000,
+      "tag": "0036_connector_states",
+      "breakpoints": true
     }
   ]
 }

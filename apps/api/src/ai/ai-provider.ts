@@ -86,3 +86,8 @@ export class OpenAiProvider implements AiProvider {
 export function createAiProvider(): AiProvider {
   return (process.env.AI_PROVIDER ?? 'sandbox').toLowerCase() === 'openai' ? new OpenAiProvider() : new SandboxAiProvider();
 }
+
+/** Which adapter the environment selects — the integration console reports it (FR-25-06). */
+export function aiMode(): 'sandbox' | 'live' {
+  return (process.env.AI_PROVIDER ?? 'sandbox').toLowerCase() === 'openai' ? 'live' : 'sandbox';
+}

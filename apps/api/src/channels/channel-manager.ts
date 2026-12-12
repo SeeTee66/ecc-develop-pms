@@ -81,3 +81,8 @@ export function createChannelManager(): ChannelManager {
   if (name === 'siteminder') return new SiteMinderChannel();
   return new SiteMinderSandboxChannel();
 }
+
+/** Which adapter the environment selects — the integration console reports it (FR-25-06). */
+export function channelMode(): 'sandbox' | 'live' {
+  return (process.env.CHANNEL_PROVIDER ?? 'siteminder_sandbox').toLowerCase() === 'siteminder' ? 'live' : 'sandbox';
+}

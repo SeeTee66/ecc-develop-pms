@@ -5,6 +5,7 @@ import { TENANT_DB, TenantDb } from '../db/tenant-db';
 import type { AiSuggestionDto, AiDraftRequest } from '@resmart/contracts';
 import { AuditService } from '../audit/audit.service';
 import { AI_PROVIDER, type AiProvider, hashFacts } from './ai-provider';
+import { ConnectorsService } from '../connectors/connectors.service';
 
 function toDto(row: schema.AiSuggestionRow): AiSuggestionDto {
   return {
@@ -32,7 +33,8 @@ export class AiService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     @Inject(AI_PROVIDER) private readonly provider: AiProvider,
-    private readonly audit: AuditService
+    private readonly audit: AuditService,
+    private readonly connectors: ConnectorsService
   ) {}
 
   async summary(tenantId: string, actorId: string | undefined, reservationId: string): Promise<AiSuggestionDto> {
@@ -73,7 +75,12 @@ export class AiService {
     prompt: { system: string; user: string },
     fallback: string
   ): Promise<AiSuggestionDto> {
-    const result = await this.provider.complete(prompt, fallback);
+    // Paused connector (FR-25-06): no model call, the deterministic fallback is used
+    // and labelled as such — never a silent blank and never a hidden external call.
+    const paused = !(await this.connectors.isEnabled(tenantId, 'openai_ai'));
+    const result = paused
+      ? { text: fallback, status: 'fallback' as const, provider: this.provider.name, latencyMs: 0 }
+      : await this.provider.complete(prompt, fallback);
     return this.tenantDb.withTenantTx(tenantId, async (db) => {
       const [row] = await db
         .insert(schema.aiSuggestions)
@@ -94,7 +101,7 @@ export class AiService {
         entityType: 'reservation',
         entityId: reservationId,
         action: `ai.${kind}_generated`,
-        reason: `${result.provider}/${result.status}`,
+        reason: paused ? `${result.provider}/${result.status} (connector paused)` : `${result.provider}/${result.status}`,
         actorId
       });
       return toDto(row!);

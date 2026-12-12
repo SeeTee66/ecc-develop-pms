@@ -640,6 +640,23 @@ export class ApiClient {
     return this.request('POST', '/public/invites/' + token + '/accept', body);
   }
 
+  /** Connector health console (FR-25-06). */
+  listAudit(entityType: string): Promise<ApiResponse<{ entityType: string; entityId: string; action: string; reason: string | null }[]>> {
+    return this.request('GET', '/audit?entityType=' + encodeURIComponent(entityType));
+  }
+
+  listEmails(): Promise<ApiResponse<{ kind: string; recipient: string; status: string }[]>> {
+    return this.request('GET', '/emails');
+  }
+
+  listConnectors(): Promise<ApiResponse<import('@resmart/contracts').ConnectorDto[]>> {
+    return this.request('GET', '/integrations/connectors');
+  }
+
+  updateConnector(key: string, body: import('@resmart/contracts').UpdateConnectorRequest): Promise<ApiResponse<import('@resmart/contracts').ConnectorDto>> {
+    return this.request('PATCH', '/integrations/connectors/' + key, body);
+  }
+
   /** Cast an error response body to the standard shape for assertions. */
   static errorOf<T = ApiError>(res: ApiResponse<unknown>): T {
     return res.data as T;

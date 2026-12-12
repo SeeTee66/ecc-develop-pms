@@ -21,7 +21,8 @@ const KIND_LABEL: Record<string, string> = {
 const STATUS_LABEL: Record<string, string> = {
   recorded: 'Registrata (sandbox)',
   sent: 'Inviata',
-  failed: 'Non riuscita'
+  failed: 'Non riuscita',
+  suppressed: 'Soppressa (connettore in pausa)'
 };
 
 function when(iso: string): string {

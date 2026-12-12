@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { createApiKeyRequest, createWebhookEndpointRequest, updateWebhookEndpointRequest } from '@resmart/contracts';
+import { createApiKeyRequest, createWebhookEndpointRequest, updateConnectorRequest, updateWebhookEndpointRequest } from '@resmart/contracts';
 import type {
   ApiKeyDto,
+  ConnectorDto,
   CreatedApiKeyDto,
   WebhookDeliveryDto,
   WebhookDispatchResultDto,
@@ -12,6 +13,7 @@ import type {
 import { RequirePermission } from '../auth/roles.guard';
 import { ValidationError } from '../common/errors';
 import { IntegrationsService } from './integrations.service';
+import { ConnectorsService } from '../connectors/connectors.service';
 
 type AuthedRequest = Request & { tenantId?: string; userId?: string };
 
@@ -22,7 +24,10 @@ function invalid(error: { issues: { path: (string | number)[]; message: string }
 /** Integration console (T4.2, FR-25-04/05/06): keys, endpoints, deliveries. */
 @Controller('integrations')
 export class IntegrationsController {
-  constructor(private readonly integrations: IntegrationsService) {}
+  constructor(
+    private readonly integrations: IntegrationsService,
+    private readonly connectors: ConnectorsService
+  ) {}
 
   @Get('api-keys')
   @RequirePermission('integrations.read')
@@ -100,5 +105,20 @@ export class IntegrationsController {
   @RequirePermission('integrations.manage')
   async replay(@Req() req: AuthedRequest, @Param('id') id: string): Promise<WebhookDeliveryDto> {
     return this.integrations.replayDelivery(req.tenantId!, req.userId, id);
+  }
+
+  /** Connector health (FR-25-06): state, last activity, errors, pause switch. */
+  @Get('connectors')
+  @RequirePermission('integrations.read')
+  async listConnectors(@Req() req: AuthedRequest): Promise<ConnectorDto[]> {
+    return this.connectors.list(req.tenantId!);
+  }
+
+  @Patch('connectors/:key')
+  @RequirePermission('integrations.manage')
+  async updateConnector(@Req() req: AuthedRequest, @Param('key') key: string, @Body() raw: unknown): Promise<ConnectorDto> {
+    const parsed = updateConnectorRequest.safeParse(raw);
+    if (!parsed.success) throw invalid(parsed.error);
+    return this.connectors.setEnabled(req.tenantId!, req.userId, key, parsed.data);
   }
 }

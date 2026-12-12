@@ -106,3 +106,9 @@ Timer systemd ogni 6 ore, retention 14 giorni, verifica post-backup: installazio
 - `docker-compose.yml` non avvia API/web, non esistono Dockerfile applicativi e non c'è un reverse proxy TLS.
 - Rate limit per chiave API e worker webhook sono consegnati (T4.2b); restano in-process e per istanza.
 - MFA e CSP non sono implementati (follow-up in `docs/security-review.md`); la revoca delle sessioni è consegnata (T3.15, sessioni in PostgreSQL) e gli inviti staff usano `WEB_APP_URL` per costruire il link (T3.16).
+
+## 8. Connettori e pausa (FR-25-06)
+
+La console /integrations riporta per SiteMinder (ARI), Resend (email), OpenAI (AI), Stripe (pagamenti) e webhook la modalità (sandbox/live dedotta da CHANNEL_PROVIDER, EMAIL_PROVIDER, AI_PROVIDER, PAYMENTS_PROVIDER), l ultimo evento/successo/errore e i tentativi/errori delle ultime 24 ore, letti dai rispettivi log con RLS.
+
+Admin e duty manager possono mettere in pausa, con motivo obbligatorio, i soli connettori in uscita: l invio ARI risponde 409 CONNECTOR_PAUSED, le email sono registrate con stato suppressed senza essere inviate, l AI salta la chiamata al modello e usa il fallback deterministico. Stripe e webhook si configurano solo da ambiente e rispondono CONNECTOR_NOT_PAUSABLE.

@@ -177,3 +177,8 @@ export function signSandboxWebhook(rawBody: string, secret = process.env.PAYMENT
   const t = Math.floor(Date.now() / 1000);
   return `t=${t},v1=${sign(secret, `${t}.${rawBody}`)}`;
 }
+
+/** Which adapter the environment selects — the integration console reports it (FR-25-06). */
+export function paymentMode(): 'sandbox' | 'live' {
+  return (process.env.PAYMENTS_PROVIDER ?? 'sandbox').toLowerCase() === 'stripe' ? 'live' : 'sandbox';
+}

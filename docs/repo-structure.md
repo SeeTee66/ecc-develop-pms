@@ -1,6 +1,6 @@
 # Struttura del repository — RESMART PMS
 
-**Verificato:** 2026-12-11 sul checkout canonico `/opt/data/ecc-develop-pms`.
+**Verificato:** 2026-12-12 sul checkout canonico `/opt/data/ecc-develop-pms`.
 **Stack:** TypeScript, pnpm 12, NestJS 10 + Drizzle ORM, PostgreSQL 16, Next.js 16 App Router, React 19, Tailwind 4.
 **Decisioni:** DEC-02 (monorepo pnpm), ARCH-01 (Postgres unico + RLS), ARCH-02 (VPS Docker Compose; web su Vercel possibile).
 
@@ -32,9 +32,11 @@ ecc-develop-pms/
 │   │   │   ├── guests/, portal/ (portale ospite + messaggi), messages/, ai/, upsells/
 │   │   │   ├── groups/, revenue/, operations/ (report)
 │   │   │   ├── automation/ (regole deterministiche)
+│   │   │   ├── users/ (account, sessioni, inviti), organizations/ (multi-proprietà)
+│   │   │   ├── restrictions/, calendar/ (batch prezzi e restrizioni)
 │   │   │   ├── migration/ (migrazione legacy: dry run, riconciliazione, gate di cutover)
 │   │   │   └── integrations/ (API /v1, webhook, segreti cifrati)
-│   │   ├── drizzle/               # 0001…0030 migrazioni SQL + meta/_journal.json
+│   │   ├── drizzle/               # 0001…0035 migrazioni SQL + meta/_journal.json (35 tag)
 │   │   ├── scripts/               # e2e-db, pg-backup, pg-restore, bench-seed, load-test
 │   │   └── test/                  # unit (vitest) + test/integration/*.spec.ts
 │   └── web/
@@ -42,12 +44,14 @@ ecc-develop-pms/
 │       │   ├── page.tsx           # login
 │       │   ├── book/[slug]/       # booking engine pubblico
 │       │   ├── stay/[token]/      # portale ospite
+│       │   ├── invite/[token]/    # accettazione invito staff (pubblica)
 │       │   └── (app)/             # console staff: rooms, planning, reservations, stays,
 │       │                          # guests, groups, revenue, operations, automation,
-│       │                          # integrations, messages, housekeeping, cashiering,
-│       │                          # rates, analytics, onboarding, migration, close
+│       │                          # integrations, messages, housekeeping, cashiering, rates,
+│       │                          # analytics, onboarding, migration, close, users, upsells,
+│       │                          # emails, organization, restrictions, calendar
 │       ├── lib/api.ts             # fetch server-side con token da cookie
-│       ├── e2e/                   # Playwright: front-office, integrations, security
+│       ├── e2e/                   # Playwright: front-office, integrations, security, users, migration
 │       └── playwright.config.ts
 └── packages/
     ├── domain/      # regole pure: business date/close, money, reservation, room, stay, rates, payments
@@ -58,8 +62,8 @@ ecc-develop-pms/
 
 ## Note di manutenzione
 
-- 35 file `*.module.ts` in `apps/api/src` (moduli applicativi e di infrastruttura); `pricing` è un loader condiviso senza modulo.
-- 20 route web (`page.tsx`), di cui 17 nella console `(app)`, più login, booking e portale.
+- 36 file `*.module.ts` in `apps/api/src` (moduli applicativi e di infrastruttura); `pricing` è un loader condiviso senza modulo.
+- 29 route web (`page.tsx`): 25 nella console `(app)`, più login, booking pubblico, portale ospite e accettazione invito.
 - Le migrazioni sono SQL scritte a mano: ogni nuovo file deve avere una voce nel journal, altrimenti il migratore non lo esegue.
 - Non esistono `docker/Dockerfile.*`: API e web si avviano con Node/Next. Aggiornare questo documento se si aggiungono.
 - Il vecchio checkout sotto `/opt/data/profiles/ecc-develop/cache/scratch/` è divergente e non va usato come fonte.

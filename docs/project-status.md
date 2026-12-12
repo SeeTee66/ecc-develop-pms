@@ -1,6 +1,6 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 12 dicembre 2026, 08:05 UTC — typecheck, lint, unit domain 14 file/146 test + unit API 1/1, integrazione API 47 file/240 test, E2E 35 test (stack reale), build api+web — tutti PASS nel checkout canonico (incrementi T3.15 revoca sessioni/ciclo di vita account e T3.16 inviti staff, FR-25-02/NFR-02; commit locale, stato del push da `git log`/`git rev-parse origin/main`)
+**Verifica:** 12 dicembre 2026, 08:45 UTC — typecheck, lint, unit domain 14 file/146 test + unit API 1/1, integrazione API 47 file/240 test, E2E 35 test (stack reale), build api+web (29 route) — tutti PASS nel checkout canonico, rieseguiti in questa sessione (ultimo incremento T3.16 inviti staff, FR-25-02; `origin/main` allineato a HEAD, push eseguito)
 **Checkout canonico:** /opt/data/ecc-develop-pms — branch main, working tree pulito; origin su GitHub via deploy key SSH (DEC-18), origin/main allineato al commit locale piu recente (push verificato l 11/12/2026); esito CI GitHub non riverificato in questa sessione. Conteggio commit e hash HEAD da git log, non da questo documento.
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`; calibrazione NFR in `docs/nfr-calibration.md`; manuale utente in `docs/user-guide.md`, configurazione in `docs/configuration.md`, runbook di esercizio in `docs/runbook-operations.md`, migrazione legacy in `docs/legacy-migration.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
@@ -20,7 +20,7 @@
 
 ## Implementazione osservata nel checkout canonico
 
-### Backend NestJS (`apps/api/src`) — 28 moduli, ~87 file .ts
+### Backend NestJS (`apps/api/src`) — 36 moduli, 135 file .ts
 
 | Modulo | Responsabilità |
 |---|---|
@@ -86,8 +86,8 @@
 
 
 ### Database
-- `schema.ts`: `tenants`, `users`, `rooms`, `stays`, `reservations`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `reservation_rate_nights`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets`, `booking_holds`, `booking_idempotency`, `payments`, `payment_events`, `channel_pushes`, `email_log`, `guests`, `guest_requests`, `ai_suggestions`, `upsell_offers`, `upsell_sales`, `group_blocks`, `pricing_suggestions`, `automation_rules`, `automation_runs`, `automation_settings`, `api_keys`, `webhook_endpoints`, `webhook_deliveries`, `api_idempotency`, `date_restrictions`, `date_rates`, `restriction_suggestions` — RLS fail-closed su tutte le tabelle tenant-scoped
-- 31 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`, `0013_payments`, `0014_cancellation_terms`, `0015_channel_pushes`, `0016_email_log`, `0017_guests`, `0018_guest_portal`, `0019_guest_messages`, `0020_ai_suggestions`, `0021_upselling`, `0022_group_blocks`, `0023_pricing_suggestions`, `0024_automation`, `0025_public_api_webhooks`, `0026_date_restrictions`, `0027_date_rates`, `0028_rate_adjustments`, `0029_organizations`, `0030_migration_runs`, `0031_restriction_suggestions`
+- `schema.ts`: 48 tabelle — `tenants`, `users`, `user_sessions`, `user_invites`, `rooms`, `reservations`, `reservation_rate_nights`, `stays`, `room_date_blocks`, `folios`, `folio_movements`, `tasks`, `maintenance_tickets`, `booking_holds`, `booking_idempotency`, `payments`, `payment_events`, `channel_pushes`, `guests`, `organizations`, `organization_members`, `property_consent_codes`, `property_grants`, `upsell_offers`, `upsell_sales`, `ai_suggestions`, `guest_requests`, `email_log`, `audit_log`, `outbox`, `business_date_closes`, `business_date_room_nights`, `rate_plans`, `rate_adjustments`, `reservation_price_adjustments`, `date_rates`, `date_restrictions`, `group_blocks`, `pricing_suggestions`, `restriction_suggestions`, `automation_rules`, `automation_runs`, `automation_settings`, `api_keys`, `webhook_endpoints`, `webhook_deliveries`, `api_idempotency`, `migration_runs` — RLS fail-closed su tutte le tabelle tenant-scoped
+- 35 migrazioni SQL: `0001_init`, `0002_rbac_events`, `0003_global_user_email`, `0004_close`, `0005_rate_plans`, `0006_reservation_price`, `0007_planning_blocks`, `0008_folio`, `0009_tasks`, `0010_users_column_grant`, `0011_maintenance_tickets`, `0012_booking_engine`, `0013_payments`, `0014_cancellation_terms`, `0015_channel_pushes`, `0016_email_log`, `0017_guests`, `0018_guest_portal`, `0019_guest_messages`, `0020_ai_suggestions`, `0021_upselling`, `0022_group_blocks`, `0023_pricing_suggestions`, `0024_automation`, `0025_public_api_webhooks`, `0026_date_restrictions`, `0027_date_rates`, `0028_rate_adjustments`, `0029_organizations`, `0030_migration_runs`, `0031_restriction_suggestions`, `0032_derived_rate_plans`, `0033_users_staff_write`, `0034_user_status_sessions`, `0035_user_invites`; `_journal.json` allineato (35 tag)
 - `pnpm db:migrate` (`apps/api/scripts/db-migrate.mjs`): migrazioni con il migratore drizzle ufficiale, idempotente; script `db:migrate` in root e `apps/api`.
 - **Nuovo:** `drizzle/meta/_journal.json` — journal nel formato drizzle-kit, richiesto dal migratore ufficiale (prima assente: QA-25 non era eseguibile)
 
@@ -104,7 +104,7 @@
 - `packages/config`: ESLint + tsconfig base
 - `packages/testkit`: utility per test
 
-### Test suite (45 file .spec.ts di integrazione + unit domain/API)
+### Test suite (47 file .spec.ts di integrazione + unit domain/API)
 
 | File | Tipo | Copre |
 |---|---|---|
@@ -160,7 +160,7 @@
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
 | `packages/domain/test/rates.test.ts` | Unitario | Notti, precedenza, ambiguità, clamp, determinismo (13 test) |
 
-## Verifiche eseguite (12 dicembre 2026, 07:35 UTC)
+## Verifiche eseguite (12 dicembre 2026, 08:45 UTC)
 
 Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configurazioni:
 
@@ -171,7 +171,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 | Integrazione API | `pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 47 file / 240 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** |
 | Lint | `pnpm lint` | **PASS** (resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
-| Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 11 route web compilate |
+| Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** — 29 route web compilate |
 | **E2E Playwright** | `PLAYWRIGHT_BROWSERS_PATH=… bash scripts/e2e.sh` (`scripts/e2e.sh`: Postgres embedded :55432 → API :4400 → web :3200 → Playwright) | **PASS** — 35 test (front-office, tariffe, planning, cassa, manutenzione, booking pubblico, chiave API + webhook, restrizioni, batch da UI, security headers, upselling, registro email, dettaglio prenotazione, piani derivati, organizzazione, migrazione, utenti e navigazione per ruolo, disattivazione account, inviti staff con scelta password) |
 
 ### Dettaglio gate T0

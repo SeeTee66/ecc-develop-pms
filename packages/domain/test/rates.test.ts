@@ -9,6 +9,7 @@ import {
   stayNights,
   quoteStay,
   selectPlan,
+  resolvePlanAmount,
   type RatePlan
 } from '../src/rates';
 
@@ -139,5 +140,61 @@ describe('quoteStay', () => {
     const high = [plan({ id: 'bounded', amountMinor: 50000, minRateMinor: 9000, maxRateMinor: 11000 })];
     const clamped = quoteStay(high, { roomId: ROOM, checkIn: '2026-05-01', checkOut: '2026-05-02', baseRateMinor: 10000 });
     expect(clamped.nights[0]?.amountMinor).toBe(11000);
+  });
+});
+
+
+describe('derived rate plans (FR-06-02)', () => {
+  const base = plan({ id: 'base', amountMinor: 10000 });
+
+  it('applies a fixed difference in minor units', () => {
+    const derived = plan({ id: 'derived', amountMinor: null, basePlanId: 'base', derivationKind: 'fixed', derivationValue: 2000 });
+    expect(resolvePlanAmount(derived, new Map([[ 'base', base ]]))) .toBe(12000);
+  });
+
+  it('applies a signed percentage difference', () => {
+    const map = new Map([[ 'base', base ]]);
+    expect(resolvePlanAmount(plan({ id: 'p', amountMinor: null, basePlanId: 'base', derivationKind: 'percent', derivationValue: 10 }), map)).toBe(11000);
+    expect(resolvePlanAmount(plan({ id: 'd', amountMinor: null, basePlanId: 'base', derivationKind: 'percent', derivationValue: -25 }), map)).toBe(7500);
+  });
+
+  it('rounds half up by default and honours up and down', () => {
+    const oddBase = plan({ id: 'odd', amountMinor: 10001 });
+    const map = new Map([[ 'odd', oddBase ]]);
+    const derived = (rounding?: 'none' | 'up' | 'down' | 'nearest') => plan({ id: 'x', amountMinor: null, basePlanId: 'odd', derivationKind: 'percent', derivationValue: 5, rounding });
+    expect(resolvePlanAmount(derived('none'), map)).toBe(10501);
+    expect(resolvePlanAmount(derived('up'), map)).toBe(10502);
+    expect(resolvePlanAmount(derived('down'), map)).toBe(10501);
+    expect(resolvePlanAmount(derived('nearest'), map)).toBe(10501);
+  });
+
+  it('clamps the resolved amount then quotes it', () => {
+    const derived = plan({ id: 'x', amountMinor: null, basePlanId: 'base', derivationKind: 'percent', derivationValue: 50, minRateMinor: 12000, maxRateMinor: 13000, priority: 5 });
+    const q = quoteStay([base, derived], { roomId: ROOM, checkIn: '2026-01-10', checkOut: '2026-01-12', baseRateMinor: 9999 });
+    expect(q.nights.every((n) => n.amountMinor === 13000 && n.planId === 'x')).toBe(true);
+  });
+
+  it('resolves chained derivations', () => {
+    const mid = plan({ id: 'mid', amountMinor: null, basePlanId: 'base', derivationKind: 'percent', derivationValue: 10 });
+    const top = plan({ id: 'top', amountMinor: null, basePlanId: 'mid', derivationKind: 'fixed', derivationValue: 500 });
+    const map = new Map([[ 'base', base ], [ 'mid', mid ], [ 'top', top ]]);
+    expect(resolvePlanAmount(top, map)).toBe(11500);
+  });
+
+  it('refuses cycles, missing bases and non-positive results', () => {
+    const a = plan({ id: 'a', amountMinor: null, basePlanId: 'b', derivationKind: 'fixed', derivationValue: 100 });
+    const b = plan({ id: 'b', amountMinor: null, basePlanId: 'a', derivationKind: 'fixed', derivationValue: 100 });
+    expect(() => resolvePlanAmount(a, new Map([[ 'a', a ], [ 'b', b ]]))).toThrow(/cycle/);
+    const orphan = plan({ id: 'orphan', amountMinor: null, basePlanId: 'ghost', derivationKind: 'fixed', derivationValue: 100 });
+    expect(() => resolvePlanAmount(orphan, new Map())).toThrow(/missing base/);
+    const negative = plan({ id: 'neg', amountMinor: null, basePlanId: 'base', derivationKind: 'percent', derivationValue: -100 });
+    expect(() => resolvePlanAmount(negative, new Map([[ 'base', base ]]))).toThrow(DomainError);
+  });
+
+  it('validates derivation configuration', () => {
+    expect(() => assertRatePlan({ id: 'x', amountMinor: null, basePlanId: 'base', derivationKind: 'percent', derivationValue: 10, validFrom: '2026-01-01', validTo: '2026-01-31' })).not.toThrow();
+    expect(() => assertRatePlan({ id: 'x', amountMinor: null, basePlanId: 'x', derivationKind: 'fixed', derivationValue: 1, validFrom: '2026-01-01', validTo: '2026-01-31' })).toThrow(DomainError);
+    expect(() => assertRatePlan({ id: 'x', amountMinor: 100, basePlanId: 'base', derivationKind: 'fixed', derivationValue: 1, validFrom: '2026-01-01', validTo: '2026-01-31' })).toThrow(DomainError);
+    expect(() => assertRatePlan({ id: 'x', amountMinor: null, basePlanId: 'base', derivationKind: 'percent', derivationValue: -101, validFrom: '2026-01-01', validTo: '2026-01-31' })).toThrow(DomainError);
   });
 });

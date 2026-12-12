@@ -69,7 +69,11 @@ export async function loadRoomQuote(
       validFrom: row.validFrom,
       validTo: row.validTo,
       minRateMinor: row.minRateMinor,
-      maxRateMinor: row.maxRateMinor
+      maxRateMinor: row.maxRateMinor,
+      basePlanId: row.basePlanId,
+      derivationKind: row.derivationKind,
+      derivationValue: row.derivationValue,
+      rounding: row.rounding
     };
   });
 

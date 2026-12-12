@@ -78,6 +78,10 @@ Solo per amministratori. Si incolla l’esportazione del vecchio gestionale (for
 - **Nuovo piano**: nome, periodo, camera o struttura, priorità, minimo/massimo, giorni della settimana.
 - **Preventivo notte per notte** per verificare il prezzo applicato prima di vendere.
 - **Ritiro** (disattivazione) del piano. Le prenotazioni già confermate mantengono lo snapshot acquisito.
+- **Piano derivato**: scegli piano base, tipo (percentuale con segno o importo fisso per notte), valore,
+  arrotondamento e priorità. Il prezzo viene ricalcolato dal preventivo a ogni notte e non memorizzato. Un piano
+  base con derivati attivi non si può ritirare (`RATE_PLAN_IN_USE`): disattiva prima i derivati. Una base ritirata o
+  inesistente fa fallire il preventivo con `RATE_DERIVATION_MISSING`, un ciclo con `RATE_DERIVATION_CYCLE`.
 
 ### 9.1 Calendario prezzi e restrizioni in blocco (`/calendar`)
 

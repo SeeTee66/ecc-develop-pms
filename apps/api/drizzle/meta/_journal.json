@@ -218,6 +218,13 @@
       "when": 1796479200000,
       "tag": "0031_restriction_suggestions",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796479800000,
+      "tag": "0032_derived_rate_plans",
+      "breakpoints": true
     }
   ]
 }

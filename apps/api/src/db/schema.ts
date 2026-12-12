@@ -722,7 +722,11 @@ export const ratePlans = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     roomId: uuid('room_id').references(() => rooms.id, { onDelete: 'cascade' }), // null = whole property
     name: text('name').notNull(),
-    amountMinor: integer('amount_minor').notNull(), // integer minor units
+    amountMinor: integer('amount_minor'), // flat amount in minor units; null when the plan is derived (FR-06-02)
+    basePlanId: uuid('base_plan_id'), // self reference; the FK lives in 0032
+    derivationKind: text('derivation_kind').$type<import('@resmart/contracts').DerivationKind>(), // fixed | percent
+    derivationValue: integer('derivation_value'), // minor units when fixed, signed percent when percent
+    rounding: text('rounding').notNull().default('none').$type<import('@resmart/contracts').RoundingMode>(),
     currency: text('currency').notNull().default('EUR'),
     validFrom: date('valid_from', { mode: 'string' }).notNull(),
     validTo: date('valid_to', { mode: 'string' }).notNull(),

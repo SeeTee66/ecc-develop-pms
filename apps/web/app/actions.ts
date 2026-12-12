@@ -160,24 +160,53 @@ export async function updateStayState(formData: FormData): Promise<void> {
 export async function createRatePlan(formData: FormData): Promise<void> {
   const name = String(formData.get('name') ?? '').trim();
   const roomId = String(formData.get('roomId') ?? '').trim();
-  const amount = Number(formData.get('amount') ?? '0');
   const validFrom = String(formData.get('validFrom') ?? '').trim();
   const validTo = String(formData.get('validTo') ?? '').trim();
   const priority = Number(formData.get('priority') ?? '0');
-  if (!name || !amount || amount <= 0 || !validFrom || !validTo || validTo < validFrom) {
+  const basePlanId = String(formData.get('derivationBasePlanId') ?? '').trim();
+  const derivationKind = String(formData.get('derivationKind') ?? '').trim();
+  const derivationRaw = Number(formData.get('derivationValue') ?? '0');
+  const rounding = String(formData.get('rounding') ?? 'none').trim();
+
+  if (!name || !validFrom || !validTo || validTo < validFrom) {
     redirect('/rates?error=invalid');
   }
 
-  const res = await apiFetch('/rates', {
-    method: 'POST',
-    body: JSON.stringify({
+  const derived = basePlanId !== '';
+  let payload: Record<string, unknown>;
+  if (derived) {
+    if (!['fixed', 'percent'].includes(derivationKind) || !Number.isFinite(derivationRaw) || derivationRaw === 0) {
+      redirect('/rates?error=invalid');
+    }
+    payload = {
+      name,
+      roomId: roomId || null,
+      derivation: {
+        basePlanId,
+        kind: derivationKind,
+        value: derivationKind === 'fixed' ? Math.round(derivationRaw * 100) : Math.round(derivationRaw),
+        rounding: ['none', 'up', 'down', 'nearest'].includes(rounding) ? rounding : 'none'
+      },
+      validFrom,
+      validTo,
+      priority: Number.isFinite(priority) ? priority : 0
+    };
+  } else {
+    const amount = Number(formData.get('amount') ?? '0');
+    if (!amount || amount <= 0) redirect('/rates?error=invalid');
+    payload = {
       name,
       roomId: roomId || null,
       amount: { amount: Math.round(amount * 100), currency: 'EUR' },
       validFrom,
       validTo,
       priority: Number.isFinite(priority) ? priority : 0
-    })
+    };
+  }
+
+  const res = await apiFetch('/rates', {
+    method: 'POST',
+    body: JSON.stringify(payload)
   });
   revalidatePath('/rates');
   if (res.status > 299) redirect('/rates?error=invalid');

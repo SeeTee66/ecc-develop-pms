@@ -42,7 +42,7 @@ export default async function RatesPage({
 
       <section className="rounded-xl border border-stone-200 bg-white p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Nuovo piano</h3>
-        <form action={createRatePlan} className="flex flex-wrap items-end gap-3">
+        <form action={createRatePlan} data-testid="flat-plan-form" className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-sm">
             Nome
             <input name="name" required placeholder="Alta stagione" className="rounded-lg border border-stone-300 px-3 py-2" />
@@ -80,6 +80,72 @@ export default async function RatesPage({
         </form>
       </section>
 
+      <section className="rounded-xl border border-stone-200 bg-white p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Nuovo piano derivato</h3>
+        <p className="mb-3 text-xs text-stone-500">
+          Il prezzo deriva da un piano esistente con differenza fissa o percentuale e arrotondamento esplicito;
+          il preventivo lo ricalcola ogni notte e non lo memorizza.
+        </p>
+        <form action={createRatePlan} data-testid="derived-plan-form" className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-sm">
+            Nome
+            <input name="name" required placeholder="Non rimborsabile" className="rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Camera
+            <select name="roomId" defaultValue="" className="min-w-36 rounded-lg border border-stone-300 px-3 py-2">
+              <option value="">Tutta la struttura</option>
+              {roomList.map((room) => (
+                <option key={room.id} value={room.id}>{room.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Piano base
+            <select name="derivationBasePlanId" required data-testid="derivation-base" defaultValue="" className="min-w-40 rounded-lg border border-stone-300 px-3 py-2">
+              <option value="" disabled>Seleziona un piano</option>
+              {planList.filter((p) => p.amount !== null).map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Tipo
+            <select name="derivationKind" defaultValue="percent" className="rounded-lg border border-stone-300 px-3 py-2">
+              <option value="percent">Percentuale</option>
+              <option value="fixed">Importo fisso per notte</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Valore (percentuale o EUR)
+            <input name="derivationValue" type="number" step="0.01" required placeholder="10 oppure -10" className="w-36 rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Arrotondamento
+            <select name="rounding" defaultValue="none" className="rounded-lg border border-stone-300 px-3 py-2">
+              <option value="none">Nessuno</option>
+              <option value="up">Per eccesso</option>
+              <option value="down">Per difetto</option>
+              <option value="nearest">Al piu vicino</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Dal
+            <input name="validFrom" type="date" required className="rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Al
+            <input name="validTo" type="date" required className="rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Priorita
+            <input name="priority" type="number" min="0" defaultValue="0" className="w-20 rounded-lg border border-stone-300 px-3 py-2" />
+          </label>
+          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+            Aggiungi piano derivato
+          </button>
+        </form>
+      </section>
       <section className="rounded-xl border border-stone-200 bg-white p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Preventivo notte per notte</h3>
         <form method="get" className="flex flex-wrap items-end gap-3">
@@ -316,7 +382,15 @@ export default async function RatesPage({
                     {plan.validFrom} → {plan.validTo}
                   </td>
                   <td className="px-4 py-3">
-                    {euro(plan.amount.amount)} EUR
+                    {plan.amount ? (
+                      euro(plan.amount.amount) + ' EUR'
+                    ) : plan.derivation ? (
+                      <span className="text-stone-600">
+                        {(plan.derivation.kind === 'percent' ? plan.derivation.value + '%' : euro(plan.derivation.value) + ' EUR') + ' da ' + (planList.find((p) => p.id === plan.derivation?.basePlanId)?.name ?? 'piano base')}
+                      </span>
+                    ) : (
+                      <span className="text-stone-400">-</span>
+                    )}
                     {plan.daysOfWeek ? ` (${plan.daysOfWeek.join(', ')})` : ''}
                   </td>
                   <td className="px-4 py-3">{plan.priority}</td>

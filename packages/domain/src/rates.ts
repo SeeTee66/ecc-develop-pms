@@ -13,16 +13,27 @@ import { DomainError } from './errors';
 
 export const MAX_NIGHTS = 365;
 
+export type DerivationKind = "fixed" | "percent";
+export type RoundingMode = "none" | "up" | "down" | "nearest";
+
+export const DERIVATION_KINDS: readonly DerivationKind[] = ["fixed", "percent"];
+export const ROUNDING_MODES: readonly RoundingMode[] = ["none", "up", "down", "nearest"];
+export const MAX_DERIVATION_DEPTH = 8;
+
 export interface RatePlan {
   id: string;
   roomId: string | null;
-  amountMinor: number; // integer minor units (cents) — never floats (spec §5)
+  amountMinor: number | null; // flat amount in minor units; null when derived (FR-06-02)
   priority: number;
   daysOfWeek: readonly number[] | null; // 0 = Sunday … 6 = Saturday; null = every day
   validFrom: string; // YYYY-MM-DD, inclusive
   validTo: string; // YYYY-MM-DD, inclusive
   minRateMinor: number | null;
   maxRateMinor: number | null;
+  basePlanId?: string | null;
+  derivationKind?: DerivationKind | null;
+  derivationValue?: number | null; // minor units when fixed, signed integer percent when percent
+  rounding?: RoundingMode;
 }
 
 export interface QuoteNight {
@@ -85,15 +96,49 @@ export function stayNights(checkIn: string, checkOut: string): string[] {
   return Array.from({ length: nights }, (_, i) => addIsoDays(checkIn, i));
 }
 
+function assertDerivation(plan: { id?: string; basePlanId?: string | null; derivationKind?: DerivationKind | null; derivationValue?: number | null; rounding?: RoundingMode }): void {
+  if (!plan.derivationKind || !DERIVATION_KINDS.includes(plan.derivationKind)) {
+    throw new DomainError("derived plan requires derivation kind fixed|percent", "INVALID_RATE");
+  }
+  if (plan.id !== undefined && plan.basePlanId === plan.id) {
+    throw new DomainError("a rate plan cannot derive from itself", "RATE_DERIVATION_CYCLE");
+  }
+  const value = plan.derivationValue;
+  if (value === null || value === undefined || !Number.isInteger(value)) {
+    throw new DomainError("derivation value must be an integer", "INVALID_RATE");
+  }
+  if (plan.derivationKind === "fixed" && value === 0) {
+    throw new DomainError("fixed derivation must be non-zero", "INVALID_RATE");
+  }
+  if (plan.derivationKind === "percent" && (value < -100 || value > 500)) {
+    throw new DomainError("percentage derivation must be between -100 and 500", "INVALID_RATE");
+  }
+  const rounding = plan.rounding ?? "none";
+  if (!ROUNDING_MODES.includes(rounding)) {
+    throw new DomainError("rounding must be none|up|down|nearest", "INVALID_RATE");
+  }
+}
+
 export function assertRatePlan(plan: {
-  amountMinor: number;
+  id?: string;
+  amountMinor?: number | null;
+  basePlanId?: string | null;
+  derivationKind?: DerivationKind | null;
+  derivationValue?: number | null;
+  rounding?: RoundingMode;
   minRateMinor?: number | null;
   maxRateMinor?: number | null;
   daysOfWeek?: readonly number[] | null;
   validFrom: string;
   validTo: string;
 }): void {
-  if (!Number.isInteger(plan.amountMinor) || plan.amountMinor <= 0) {
+  const derived = plan.basePlanId !== null && plan.basePlanId !== undefined;
+  if (derived) {
+    if (plan.amountMinor !== null && plan.amountMinor !== undefined) {
+      throw new DomainError("a derived plan must not carry its own amount", "INVALID_RATE");
+    }
+    assertDerivation(plan);
+  } else if (plan.amountMinor === null || plan.amountMinor === undefined || !Number.isInteger(plan.amountMinor) || plan.amountMinor <= 0) {
     throw new DomainError('rate amount must be a positive integer in minor units', 'INVALID_RATE');
   }
   const min = plan.minRateMinor ?? null;
@@ -150,7 +195,7 @@ export function selectPlan(plans: readonly RatePlan[], roomId: string, iso: stri
   return winners[0] ?? null;
 }
 
-function clamp(amount: number, plan: RatePlan): number {
+function clamp(amount: number, plan: Pick<RatePlan, "minRateMinor" | "maxRateMinor">): number {
   let value = amount;
   if (plan.minRateMinor !== null && value < plan.minRateMinor) value = plan.minRateMinor;
   if (plan.maxRateMinor !== null && value > plan.maxRateMinor) value = plan.maxRateMinor;
@@ -161,6 +206,72 @@ function clamp(amount: number, plan: RatePlan): number {
  * Calendar layer for one night: a room-scoped override beats a property-scoped
  * one, mirroring the plan precedence (room-specific beats property-wide).
  */
+function roundHalfAway(value: number): number {
+  const sign = Math.sign(value) || 1;
+  return sign * Math.floor(Math.abs(value) + 0.5);
+}
+
+function applyRounding(value: number, mode: RoundingMode): number {
+  switch (mode) {
+    case "up":
+      return Math.ceil(value);
+    case "down":
+      return Math.floor(value);
+    case "nearest":
+      return roundHalfAway(value);
+    default:
+      return roundHalfAway(value);
+  }
+}
+
+/**
+ * Resolve a plan amount (FR-06-02). A flat plan returns its own amount clamped
+ * to its bounds. A derived plan resolves its base first (fixed difference in
+ * minor units, or a signed percentage rounded half-up), applies its rounding
+ * mode, then clamps to its own min/max. Cycles, unknown bases and non-positive
+ * results are configuration errors: the quote refuses what it cannot explain
+ * (FR-06-05) instead of publishing a silent price.
+ */
+export function resolvePlanAmount(
+  plan: RatePlan,
+  byId: ReadonlyMap<string, RatePlan>,
+  seen: ReadonlySet<string> = new Set<string>(),
+  depth = 0
+): number {
+  if (!plan.basePlanId) {
+    const flat = plan.amountMinor;
+    if (flat === null || flat === undefined || !Number.isInteger(flat) || flat <= 0) {
+      throw new DomainError("rate plan " + plan.id + " has no resolvable amount", "INVALID_RATE");
+    }
+    return clamp(flat, plan);
+  }
+  if (seen.has(plan.id)) {
+    throw new DomainError("rate derivation cycle at plan " + plan.id, "RATE_DERIVATION_CYCLE");
+  }
+  if (depth > MAX_DERIVATION_DEPTH) {
+    throw new DomainError("rate derivation chain deeper than " + MAX_DERIVATION_DEPTH, "RATE_DERIVATION_CYCLE");
+  }
+  const base = byId.get(plan.basePlanId);
+  if (!base) {
+    throw new DomainError("derived plan " + plan.id + " references missing base " + plan.basePlanId, "RATE_DERIVATION_MISSING");
+  }
+  const baseAmount = resolvePlanAmount(base, byId, new Set<string>([...seen, plan.id]), depth + 1);
+  const value = plan.derivationValue ?? 0;
+  let amount: number;
+  if (plan.derivationKind === "percent") {
+    amount = baseAmount + (baseAmount * value) / 100;
+  } else if (plan.derivationKind === "fixed") {
+    amount = baseAmount + value;
+  } else {
+    throw new DomainError("derived plan " + plan.id + " has no derivation kind", "INVALID_RATE");
+  }
+  amount = applyRounding(amount, plan.rounding ?? "none");
+  if (!Number.isInteger(amount) || amount <= 0) {
+    throw new DomainError("derivation of plan " + plan.id + " produces a non-positive amount", "INVALID_RATE");
+  }
+  return clamp(amount, plan);
+}
+
 export function selectCalendarRate(
   rates: readonly CalendarRate[],
   roomId: string,
@@ -194,6 +305,7 @@ export function quoteStay(
   });
 
   const overrides = input.calendarRates ?? [];
+  const byId = new Map(plans.map((p) => [p.id, p]));
   const nights = stayNights(input.checkIn, input.checkOut).map((date) => {
     const override = selectCalendarRate(overrides, input.roomId, date);
     if (override) {
@@ -211,7 +323,7 @@ export function quoteStay(
     }
     return {
       date,
-      amountMinor: clamp(plan.amountMinor, plan),
+      amountMinor: resolvePlanAmount(plan, byId),
       planId: plan.id,
       source: 'plan' as const,
       calendarScope: null

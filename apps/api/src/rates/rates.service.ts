@@ -14,7 +14,12 @@ export function toRatePlanDto(row: RatePlanRow): RatePlanDto {
     id: row.id,
     roomId: row.roomId,
     name: row.name,
-    amount: { amount: row.amountMinor, currency: row.currency },
+    amount: row.amountMinor !== null ? { amount: row.amountMinor, currency: row.currency } : null,
+    derivation:
+      row.basePlanId !== null && row.derivationKind !== null && row.derivationValue !== null
+        ? { basePlanId: row.basePlanId, kind: row.derivationKind, value: row.derivationValue, rounding: row.rounding }
+        : null,
+    rounding: row.rounding,
     validFrom: row.validFrom,
     validTo: row.validTo,
     daysOfWeek: row.daysOfWeek ? row.daysOfWeek.map((d) => Number(d)) : null,
@@ -60,7 +65,11 @@ export class RatesService {
 
   async create(tenantId: string, actorId: string | undefined, body: CreateRatePlanRequest): Promise<RatePlanDto> {
     assertRatePlan({
-      amountMinor: body.amount.amount,
+      amountMinor: body.amount?.amount ?? null,
+      basePlanId: body.derivation?.basePlanId ?? null,
+      derivationKind: body.derivation?.kind ?? null,
+      derivationValue: body.derivation?.value ?? null,
+      rounding: body.derivation?.rounding ?? 'none',
       minRateMinor: body.minRate?.amount ?? null,
       maxRateMinor: body.maxRate?.amount ?? null,
       daysOfWeek: body.daysOfWeek ?? null,
@@ -69,10 +78,21 @@ export class RatesService {
     });
 
     return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      let currency = body.amount?.currency ?? 'EUR';
+      if (body.derivation) {
+        const [base] = await db
+          .select()
+          .from(schema.ratePlans)
+          .where(and(eq(schema.ratePlans.id, body.derivation.basePlanId), isNull(schema.ratePlans.deactivatedAt)));
+        if (!base) {
+          throw new NotFoundException({ code: 'NOT_FOUND', message: 'base rate plan ' + body.derivation.basePlanId + ' not found' });
+        }
+        currency = base.currency;
+      }
       if (body.roomId) {
         const [room] = await db.select().from(schema.rooms).where(eq(schema.rooms.id, body.roomId));
         if (!room) throw new NotFoundException({ code: 'NOT_FOUND', message: `room ${body.roomId} not found` });
-        if (room.baseRateCurrency !== body.amount.currency) {
+        if (room.baseRateCurrency !== currency) {
           throw new DomainError('rate plan currency must match the room currency (single-currency launch)', 'CURRENCY_MISMATCH');
         }
       }
@@ -83,8 +103,12 @@ export class RatesService {
           tenantId,
           roomId: body.roomId ?? null,
           name: body.name,
-          amountMinor: body.amount.amount,
-          currency: body.amount.currency,
+          amountMinor: body.amount?.amount ?? null,
+          basePlanId: body.derivation?.basePlanId ?? null,
+          derivationKind: body.derivation?.kind ?? null,
+          derivationValue: body.derivation?.value ?? null,
+          rounding: body.derivation?.rounding ?? 'none',
+          currency,
           validFrom: body.validFrom,
           validTo: body.validTo,
           daysOfWeek: body.daysOfWeek ?? null,
@@ -120,6 +144,14 @@ export class RatesService {
         .where(and(eq(schema.ratePlans.id, id), isNull(schema.ratePlans.deactivatedAt)))
         .for('update');
       if (!existing) throw new NotFoundException({ code: 'NOT_FOUND', message: `active rate plan ${id} not found` });
+
+      const dependents = await db
+        .select({ id: schema.ratePlans.id })
+        .from(schema.ratePlans)
+        .where(and(eq(schema.ratePlans.basePlanId, id), isNull(schema.ratePlans.deactivatedAt)));
+      if (dependents.length > 0) {
+        throw new DomainError('rate plan is the base of ' + dependents.length + ' active derived plan(s)', 'RATE_PLAN_IN_USE');
+      }
 
       const [row] = await db
         .update(schema.ratePlans)

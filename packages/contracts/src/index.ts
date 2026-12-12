@@ -907,27 +907,51 @@ export const dateRestrictionCheckDto = z.object({
   sellable: z.boolean(),
   violations: z.array(restrictionViolationDto)
 });
+export const derivationKindSchema = z.enum(['fixed', 'percent']);
+export const roundingModeSchema = z.enum(['none', 'up', 'down', 'nearest']);
+export const rateDerivationDto = z.object({
+  basePlanId: uuid,
+  kind: derivationKindSchema,
+  value: z.number().int(),
+  rounding: roundingModeSchema
+});
+export type DerivationKind = z.infer<typeof derivationKindSchema>;
+export type RoundingMode = z.infer<typeof roundingModeSchema>;
+export type RateDerivationDto = z.infer<typeof rateDerivationDto>;
+
 // ---------------------------------------------------------------------------
 export const ratePlanDto = z.object({
   id: uuid,
   roomId: uuid.nullable(), // null = whole property
   name: z.string(),
-  amount: moneyDto,
+  amount: moneyDto.nullable(), // null when the plan is derived
   validFrom: isoDate,
   validTo: isoDate,
   daysOfWeek: z.array(z.number().int().min(0).max(6)).nullable(),
   priority: z.number().int(),
   minRate: moneyDto.nullable(),
   maxRate: moneyDto.nullable(),
+  derivation: rateDerivationDto.nullable(),
+  rounding: roundingModeSchema,
   createdAt: isoDateTime,
   updatedAt: isoDateTime
 });
+
+
 
 export const createRatePlanRequest = z
   .object({
     name: z.string().min(1).max(200),
     roomId: uuid.nullable().optional(),
-    amount: moneyDto,
+    amount: moneyDto.optional(),
+    derivation: z
+      .object({
+        basePlanId: uuid,
+        kind: derivationKindSchema,
+        value: z.number().int(),
+        rounding: roundingModeSchema.default('none')
+      })
+      .optional(),
     validFrom: isoDate,
     validTo: isoDate,
     daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional(),
@@ -938,6 +962,9 @@ export const createRatePlanRequest = z
   .refine((r) => r.validTo >= r.validFrom, { message: 'validTo must not precede validFrom' })
   .refine((r) => !r.minRate || !r.maxRate || r.maxRate.amount >= r.minRate.amount, {
     message: 'maxRate must not be below minRate'
+  })
+  .refine((r) => (r.amount === undefined) !== (r.derivation === undefined), {
+    message: 'exactly one of amount or derivation is required'
   });
 
 

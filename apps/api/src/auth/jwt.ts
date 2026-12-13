@@ -26,6 +26,30 @@ export function signUserToken(payload: UserTokenPayload): string {
   return jwt.sign(payload, secret(), { expiresIn: '12h' });
 }
 
+/**
+ * Short-lived half-token: password already verified, second factor still missing.
+ * It grants nothing (the guard refuses it) and expires in 5 minutes.
+ */
+export interface MfaChallengePayload {
+  tenantId: string;
+  userId: string;
+  purpose: 'mfa';
+}
+
+export function signMfaChallenge(payload: Omit<MfaChallengePayload, 'purpose'>): string {
+  return jwt.sign({ ...payload, purpose: 'mfa' }, secret(), { expiresIn: '5m' });
+}
+
+export function verifyMfaChallenge(token: string): Omit<MfaChallengePayload, 'purpose'> | null {
+  try {
+    const payload = jwt.verify(token, secret()) as Partial<MfaChallengePayload> & { purpose?: string };
+    if (payload.purpose !== 'mfa' || typeof payload.tenantId !== 'string' || typeof payload.userId !== 'string') return null;
+    return { tenantId: payload.tenantId, userId: payload.userId };
+  } catch {
+    return null;
+  }
+}
+
 export function verifyUserToken(token: string): UserTokenPayload | null {
   try {
     const payload = jwt.verify(token, secret());

@@ -32,6 +32,8 @@ async function cookieOptions() {
 
 export interface LoginState {
   error?: string;
+  /** Password accepted, second factor still missing: the form switches to the code step. */
+  mfaChallenge?: string;
 }
 
 /** Login via POST /auth/login; the JWT lives in an httpOnly cookie, never in JS. */
@@ -46,11 +48,39 @@ export async function login(_previous: LoginState | null, formData: FormData): P
   });
 
   // Nest answers 201 for a POST unless the route overrides the code: accept any 2xx.
-  if (res.status >= 300 || !res.data?.token) {
+  if (res.status >= 300) {
     if (res.status === 403 && (res.data as { code?: string } | undefined)?.code === 'ACCOUNT_DISABLED') {
       return { error: 'Account disattivato: contattare un amministratore della struttura.' };
     }
     return { error: 'Credenziali non valide.' };
+  }
+
+  // Second factor active: no token yet, show the code step (NFR-02).
+  if (res.data?.mfaRequired && res.data.challenge) {
+    return { mfaChallenge: res.data.challenge };
+  }
+  if (!res.data?.token) return { error: 'Credenziali non valide.' };
+
+  (await cookies()).set(TOKEN_COOKIE, res.data.token, await cookieOptions());
+  redirect('/rooms');
+}
+
+/** Completes the second-factor step and only then issues the session cookie. */
+export async function verifyMfaLogin(_previous: LoginState | null, formData: FormData): Promise<LoginState> {
+  const challenge = String(formData.get('challenge') ?? '');
+  const code = String(formData.get('code') ?? '').replace(/\s/g, '');
+  if (!challenge || !code) return { error: 'Inserisci il codice a 6 cifre.', mfaChallenge: challenge };
+
+  const res = await apiFetch<LoginResponse>('/auth/mfa/verify', {
+    method: 'POST',
+    body: JSON.stringify({ challenge, code })
+  });
+  if (res.status >= 300 || !res.data?.token) {
+    const code = (res.data as { code?: string } | undefined)?.code;
+    return {
+      error: code === 'MFA_CHALLENGE_INVALID' ? 'Codice scaduto: ripeti l’accesso.' : 'Codice non valido.',
+      mfaChallenge: challenge
+    };
   }
 
   (await cookies()).set(TOKEN_COOKIE, res.data.token, await cookieOptions());
@@ -368,6 +398,38 @@ export async function resolveTicket(formData: FormData): Promise<void> {
   });
   revalidatePath('/housekeeping');
   if (res.status > 299) redirect('/housekeeping?error=invalid');
+}
+
+export interface MfaSetupState {
+  secret?: string;
+  otpauthUri?: string;
+  recoveryCodes?: string[];
+  error?: string;
+  ok?: boolean;
+}
+
+/** Starts TOTP enrolment for the signed-in user (FR-25-02): returns the secret once. */
+export async function mfaSetup(): Promise<MfaSetupState> {
+  const res = await apiFetch<{ secret: string; otpauthUri: string }>('/auth/mfa/setup', { method: 'POST' });
+  if (res.status > 299) return { error: 'Impossibile avviare la configurazione.' };
+  return { secret: res.data.secret, otpauthUri: res.data.otpauthUri };
+}
+
+export async function mfaEnable(_previous: MfaSetupState | null, formData: FormData): Promise<MfaSetupState> {
+  const code = String(formData.get('code') ?? '').replace(/\s/g, '');
+  const res = await apiFetch<{ recoveryCodes: string[] }>('/auth/mfa/enable', { method: 'POST', body: JSON.stringify({ code }) });
+  if (res.status > 299) return { error: 'Codice non valido: controlla l’ora dell’app authenticator e riprova.' };
+  revalidatePath('/security');
+  return { recoveryCodes: res.data.recoveryCodes, ok: true };
+}
+
+export async function mfaDisable(_previous: MfaSetupState | null, formData: FormData): Promise<MfaSetupState> {
+  const password = String(formData.get('password') ?? '');
+  if (!password) return { error: 'La password è obbligatoria per disattivare.' };
+  const res = await apiFetch('/auth/mfa', { method: 'DELETE', body: JSON.stringify({ password }) });
+  if (res.status > 299) return { error: 'Password non corretta.' };
+  revalidatePath('/security');
+  return { ok: true };
 }
 
 export async function createOrganization(formData: FormData): Promise<void> {

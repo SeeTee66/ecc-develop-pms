@@ -193,9 +193,25 @@ async function main() {
     const liveTables = await listTables(client);
     const liveFingerprint = schemaFingerprint(liveTables);
     if (liveFingerprint !== manifest.schemaFingerprint) {
+      // Say WHICH table/column differs: a bare hash sends the operator hunting.
+      const live = new Map(liveTables.map((t) => [`${t.schema}.${t.table}`, t.columns.map((c) => c.name).join(',')]));
+      const backed = new Map(manifest.tables.map((t) => [`${t.schema}.${t.table}`, t.columns.map((c) => c.name).join(',')]));
+      const onlyInBackup = [...backed.keys()].filter((k) => !live.has(k));
+      const onlyInTarget = [...live.keys()].filter((k) => !backed.has(k));
+      const colDiff = [...backed.keys()]
+        .filter((k) => live.has(k) && live.get(k) !== backed.get(k))
+        .map((k) => `${k}: backup(${backed.get(k)}) vs target(${live.get(k)})`);
+      const detail = [
+        onlyInBackup.length ? `only in backup: ${onlyInBackup.slice(0, 5).join(', ')}` : '',
+        onlyInTarget.length ? `only in target: ${onlyInTarget.slice(0, 5).join(', ')}` : '',
+        colDiff.length ? `column drift: ${colDiff.slice(0, 3).join(' | ')}` : ''
+      ]
+        .filter(Boolean)
+        .join('; ');
       throw new Error(
         `schema fingerprint mismatch: the backup was taken from a different schema revision ` +
           `(backup ${manifest.schemaFingerprint.slice(0, 12)}, target ${liveFingerprint.slice(0, 12)}). ` +
+          `Migration count applied on target: ${migrationCount}. ${detail || 'no table-level difference found'}. ` +
           'Upgrade the backup to the current migrations before restoring.'
       );
     }

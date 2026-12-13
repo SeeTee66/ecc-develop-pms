@@ -600,6 +600,11 @@ export class ApiClient {
     return this.request('GET', '/me');
   }
 
+  /** Unauthenticated login helper: works when the response is an MFA challenge too. */
+  static rawLogin(baseUrl: string, email: string, password: string): Promise<ApiResponse<{ token: string; mfaRequired?: boolean; challenge?: string }>> {
+    return new ApiClient(baseUrl).request('POST', '/auth/login', { email, password });
+  }
+
   login(email: string, password: string): Promise<ApiResponse<{ token: string }>> {
     return this.request('POST', '/auth/login', { email, password });
   }

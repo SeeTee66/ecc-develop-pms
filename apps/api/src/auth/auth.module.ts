@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller';
+import { MfaService } from './mfa.service';
+import { MfaController } from './mfa.controller';
 import { AuthGuard } from './auth.guard';
 import { RolesGuard } from './roles.guard';
 import { LoginRateLimiter } from './login-rate-limit';
@@ -11,8 +13,8 @@ import { LoginRateLimiter } from './login-rate-limit';
  * 2. RolesGuard: permission model per operation (spec §2.2), fail-closed on unknown keys.
  */
 @Module({
-  controllers: [AuthController],
-  providers: [
+  controllers: [AuthController, MfaController],
+  providers: [MfaService, 
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     LoginRateLimiter

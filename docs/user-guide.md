@@ -166,3 +166,9 @@ Dopo l’approvazione compare **Applica import**: si incolla di nuovo la stessa 
 - **Upselling e registro email non hanno ancora una pagina web**: le funzioni esistono solo via API (`/upsells`, `/emails`).
 - **Alloggiati Web, statistica turistica e imposta di soggiorno** non sono automatizzati: la normativa va validata prima del rilascio (spec §6.3).
 - **Navigazione non filtrata per ruolo** (vedi §1) e **un solo browser E2E** (Chromium).
+
+## Sicurezza dell'account (MFA)
+
+Ogni utente può attivare il secondo fattore da **Sicurezza**: si genera un segreto, lo si aggiunge all'app authenticator (Google Authenticator, 1Password, Aegis) e si conferma con il codice a 6 cifre. All'attivazione vengono mostrati **8 codici di recupero**: ognuno funziona una volta sola e va conservato fuori dal telefono.
+
+Con la MFA attiva la password da sola non apre più la sessione: serve anche il codice. Per disattivarla occorre la password; un amministratore può azzerare il fattore di un altro account da **Utenti** se il dispositivo è perso, e l'operazione resta nell'audit.

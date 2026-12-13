@@ -786,10 +786,14 @@ export const loginRequest = z.object({
 });
 
 export const loginResponse = z.object({
+  /** Empty when `mfaRequired` is true: the caller must complete the second factor. */
   token: z.string(),
   tenantId: uuid,
   userId: uuid,
-  role: userRoleSchema
+  role: userRoleSchema,
+  mfaRequired: z.boolean().optional(),
+  /** Short-lived half-token (5 min) accepted only by POST /auth/mfa/verify. */
+  challenge: z.string().optional()
 });
 
 // ---------------------------------------------------------------------------

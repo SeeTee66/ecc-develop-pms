@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpException, Inject, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpException, Inject, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import * as bcrypt from 'bcryptjs';
 import { eq, sql } from 'drizzle-orm';
@@ -10,10 +10,11 @@ import type { Pool } from 'pg';
 import { loginRequest, userRoleSchema } from '@resmart/contracts';
 import type { LoginResponse } from '@resmart/contracts';
 import { Public } from './public.decorator';
-import { signUserToken, SESSION_TTL_MS } from './jwt';
+import { signMfaChallenge, signUserToken, verifyMfaChallenge, SESSION_TTL_MS } from './jwt';
 import { DomainError, ValidationError } from '../common/errors';
 import { LoginRateLimiter } from './login-rate-limit';
 import { AuditService } from '../audit/audit.service';
+import { MfaService } from './mfa.service';
 
 type AuthedRequest = Request & { tenantId?: string; userId?: string; sessionId?: string };
 
@@ -37,7 +38,8 @@ export class AuthController {
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     @Inject(PG_POOL) private readonly adminPool: Pool,
     private readonly loginLimiter: LoginRateLimiter,
-    private readonly audit: AuditService
+    private readonly audit: AuditService,
+    private readonly mfa: MfaService
   ) {}
 
   @Post('login')
@@ -77,6 +79,45 @@ export class AuthController {
     }
 
     this.loginLimiter.resetAccount(ip, email);
+
+    // Second factor (FR-25-02, NFR-02): the password alone issues no session.
+    if (await this.mfa.isEnabled(row.tenantId, row.id)) {
+      return { token: '', tenantId: row.tenantId, userId: row.id, role: userRoleSchema.parse(row.role), mfaRequired: true, challenge: signMfaChallenge({ tenantId: row.tenantId, userId: row.id }) };
+    }
+
+    return this.openSession(row);
+  }
+
+  /**
+   * POST /auth/mfa/verify — completes a login that stopped on the second factor.
+   * The challenge is short-lived and grants nothing on its own; a wrong code is a
+   * 401 and the attempt is rate-limited like a password guess.
+   */
+  @Post('mfa/verify')
+  @Public()
+  async verifyMfa(@Body() raw: unknown, @Req() req: Request): Promise<LoginResponse> {
+    const body = (raw ?? {}) as { challenge?: unknown; code?: unknown };
+    if (typeof body.challenge !== 'string' || typeof body.code !== 'string') {
+      throw new ValidationError('challenge and code are required');
+    }
+    const parsed = verifyMfaChallenge(body.challenge);
+    if (!parsed) throw new DomainError('MFA_CHALLENGE_INVALID', 'challenge is invalid or expired');
+
+    const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+    const rows = await this.tenantDb.withAdmin(async (db) => db.select().from(schema.users).where(eq(schema.users.id, parsed.userId)).limit(1));
+    const row = rows[0];
+    if (!row || row.status !== 'active') throw new HttpException({ code: 'ACCOUNT_DISABLED', message: 'account is disabled' }, 403);
+
+    const ok = await this.mfa.verify(row.tenantId, row.id, body.code);
+    if (!ok) {
+      this.loginLimiter.recordFailure(ip, row.email);
+      throw new UnauthorizedException({ code: 'MFA_INVALID_CODE', message: 'invalid authenticator code' });
+    }
+    this.loginLimiter.resetAccount(ip, row.email);
+    return this.openSession(row);
+  }
+
+  private async openSession(row: typeof schema.users.$inferSelect): Promise<LoginResponse> {
     const role = userRoleSchema.parse(row.role); // fail closed on unknown roles
     const sessionId = await this.tenantDb.withTenantTx(row.tenantId, async (db) => {
       // Housekeeping: expired sessions of this user can go; revoked ones stay as evidence.

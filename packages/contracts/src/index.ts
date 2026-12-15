@@ -745,6 +745,48 @@ export const channelPushDto = z.object({
   pushedAt: isoDateTime
 });
 
+export const icalFeedDto = z.object({
+  id: uuid,
+  roomId: uuid.nullable(),
+  roomName: z.string().nullable(),
+  kind: z.enum(['import', 'export']),
+  label: z.string(),
+  url: z.string().nullable(),
+  lastSyncedAt: isoDateTime.nullable(),
+  lastStatus: z.enum(['ok', 'error']).nullable(),
+  lastError: z.string().nullable(),
+  createdAt: isoDateTime
+});
+
+export const createIcalExportRequest = z.object({
+  roomId: uuid,
+  label: z.string().trim().min(1).max(80)
+});
+
+export const createIcalExportResponse = z.object({
+  id: uuid,
+  /** Shown once: it is the secret in the URL an OTA subscribes to. */
+  path: z.string(),
+  url: z.string(),
+  roomName: z.string()
+});
+
+export const createIcalImportRequest = z.object({
+  roomId: uuid,
+  url: z.string().url().max(2000),
+  label: z.string().trim().min(1).max(80)
+});
+
+export const icalSyncResultDto = z.object({
+  feedId: uuid,
+  status: z.enum(['ok', 'error']),
+  created: z.number().int(),
+  updated: z.number().int(),
+  removed: z.number().int(),
+  skipped: z.number().int(),
+  error: z.string().nullable()
+});
+
 export const channelPushResultDto = z.object({
   from: isoDate,
   to: isoDate,
@@ -1475,6 +1517,11 @@ export type CancellationQuoteDto = z.infer<typeof cancellationQuoteDto>;
 export type ChannelPushRequest = z.input<typeof channelPushRequest>;
 export type ChannelPushDto = z.infer<typeof channelPushDto>;
 export type ChannelPushResultDto = z.infer<typeof channelPushResultDto>;
+export type IcalFeedDto = z.infer<typeof icalFeedDto>;
+export type CreateIcalExportRequest = z.input<typeof createIcalExportRequest>;
+export type CreateIcalExportResponse = z.infer<typeof createIcalExportResponse>;
+export type CreateIcalImportRequest = z.input<typeof createIcalImportRequest>;
+export type IcalSyncResultDto = z.infer<typeof icalSyncResultDto>;
 export type AnalyticsDto = z.infer<typeof analyticsDto>;
 export type GuestDto = z.infer<typeof guestDto>;
 export type CreateGuestRequest = z.input<typeof createGuestRequest>;

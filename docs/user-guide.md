@@ -172,3 +172,12 @@ Dopo l’approvazione compare **Applica import**: si incolla di nuovo la stessa 
 Ogni utente può attivare il secondo fattore da **Sicurezza**: si genera un segreto, lo si aggiunge all'app authenticator (Google Authenticator, 1Password, Aegis) e si conferma con il codice a 6 cifre. All'attivazione vengono mostrati **8 codici di recupero**: ognuno funziona una volta sola e va conservato fuori dal telefono.
 
 Con la MFA attiva la password da sola non apre più la sessione: serve anche il codice. Per disattivarla occorre la password; un amministratore può azzerare il fattore di un altro account da **Utenti** se il dispositivo è perso, e l'operazione resta nell'audit.
+
+## Canali iCal (anti doppia vendita)
+
+Da **Canali iCal** puoi:
+
+- **Esportare** una camera: ottieni un link `.ics` da incollare nel canale (Airbnb, portali, calendario di un collega). Contiene le notti non vendibili — prenotazioni e blocchi — e va trattato come una password: chi ha il link vede il calendario. Se lo elimini, il link smette di funzionare.
+- **Importare** il calendario `.ics` che ti ha dato il canale: le date occupate diventano blocchi sulla camera scelta. La sincronizzazione è manuale (pulsante) o periodica; se a monte un evento sparisce, il blocco viene rilasciato.
+
+Attenzione: iCal trasporta **solo disponibilità, non prezzi**. Per distribuire le tariffe serve il channel manager o il booking engine diretto.

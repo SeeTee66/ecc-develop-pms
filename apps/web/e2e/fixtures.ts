@@ -14,7 +14,7 @@ export interface SeededTenant {
   slug: string; // public booking URL segment
 }
 
-const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:4400';
+export const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:4400';
 
 /** Create a fresh tenant + admin user; returns the credentials for the UI login. */
 export async function seedTenant(): Promise<SeededTenant> {

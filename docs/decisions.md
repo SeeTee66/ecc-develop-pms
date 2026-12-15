@@ -51,6 +51,7 @@ Stati:
 | DEC-22 | Tempistica T4.3 | **post-lancio**, con deroga dichiarata a FR-25-01 (P1) | Il lancio single-property resta possibile |
 | DEC-23 | Cutover migrazione legacy | **big bang** in finestra notturna, vecchio sistema spento | Resta bloccato dal campione di export reale (X.4) |
 | DEC-24 | RPO (DEC-09) | **rimandato alla fase di produzione** | Il RPO reale resta 6h finché non si decide PITR/backup 15 min; dichiarato |
+| DEC-26 | Canali: niente channel manager in casa | **iCal bidirezionale + feed Google + API inbound**, SiteMinder resta un adapter opzionale dietro `CHANNEL_MANAGER` | Scelta del Product Owner (13/12/2026): un channel manager proprietario richiede contratti e certificazione OTA e non è sostenibile; iCal copre l'anti-doppia-vendita, il booking engine copre la vendita diretta. L'adapter SiteMinder resta nel codice e si attiva con `CHANNEL_PROVIDER=siteminder` |
 | DEC-25 | Secondo fattore (MFA) | **TOTP** (app authenticator) con 8 codici di recupero monouso, attivabile da ogni utente e fortemente raccomandato per admin/direttore | Nessuna dipendenza esterna né costo SMS; WebAuthn resta possibile in futuro senza rompere l'enrolment esistente. Adottato come default sotto il mandato di esecuzione continua: reversibile con una decisione contraria |
 
 | DEC-18 | Push/CI | Push su `main` autorizzato dal Product Owner | **ESEGUITO** il 2026-12-11: deploy key SSH `resmart-deploy-ecc` (read/write) sul repo; primo push di 64 commit; CI GitHub verde sui commit successivi (run 48846472173, 48897469840) |

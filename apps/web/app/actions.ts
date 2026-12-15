@@ -400,6 +400,54 @@ export async function resolveTicket(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/housekeeping?error=invalid');
 }
 
+export interface IcalActionState {
+  error?: string;
+  ok?: boolean;
+  message?: string;
+  exportPath?: string;
+  roomName?: string;
+}
+
+export async function createIcalExport(_previous: IcalActionState | null, formData: FormData): Promise<IcalActionState> {
+  const roomId = String(formData.get('roomId') ?? '');
+  const label = String(formData.get('label') ?? '').trim();
+  const res = await apiFetch<{ url: string; roomName: string }>('/ical/feeds/export', { method: 'POST', body: JSON.stringify({ roomId, label }) });
+  if (res.status > 299) return { error: 'Creazione non riuscita.' };
+  revalidatePath('/ical');
+  // Absolute, because the operator pastes this into an OTA: a relative path is useless there.
+  return { exportPath: `${API_URL}${res.data.url}`, roomName: res.data.roomName };
+}
+
+export async function createIcalImport(_previous: IcalActionState | null, formData: FormData): Promise<IcalActionState> {
+  const roomId = String(formData.get('roomId') ?? '');
+  const url = String(formData.get('url') ?? '').trim();
+  const label = String(formData.get('label') ?? '').trim();
+  const res = await apiFetch('/ical/feeds/import', { method: 'POST', body: JSON.stringify({ roomId, url, label }) });
+  if (res.status > 299) {
+    const code = (res.data as { code?: string } | undefined)?.code;
+    return { error: code === 'ICAL_TARGET_BLOCKED' ? 'L’URL punta a un indirizzo interno e non è ammesso.' : 'URL o camera non validi.' };
+  }
+  revalidatePath('/ical');
+  return { ok: true };
+}
+
+export async function syncIcal(_previous: IcalActionState | null, formData: FormData): Promise<IcalActionState> {
+  const feedId = String(formData.get('feedId') ?? '');
+  const res = await apiFetch<{ status: string; created: number; updated: number; removed: number; error: string | null }>(`/ical/feeds/${feedId}/sync`, { method: 'POST' });
+  revalidatePath('/ical');
+  if (res.status > 299) return { error: 'Sincronizzazione non riuscita.' };
+  if (res.data.status === 'error') return { error: res.data.error ?? 'Feed non raggiungibile.' };
+  return { ok: true, message: `+${res.data.created} / ~${res.data.updated} / -${res.data.removed}` };
+}
+
+export async function removeIcal(_previous: IcalActionState | null, formData: FormData): Promise<IcalActionState> {
+  const feedId = String(formData.get('feedId') ?? '');
+  const res = await apiFetch(`/ical/feeds/${feedId}`, { method: 'DELETE' });
+  if (res.status > 299) return { error: 'Eliminazione non riuscita.' };
+  revalidatePath('/ical');
+  return { ok: true };
+}
+
 export interface MfaSetupState {
   secret?: string;
   otpauthUri?: string;

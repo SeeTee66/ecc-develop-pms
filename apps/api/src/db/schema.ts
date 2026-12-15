@@ -53,6 +53,47 @@ export const users = pgTable(
  * every API instance, with PostgreSQL as the only store. Expired rows are
  * pruned at login; revoked rows stay as evidence.
  */
+export const icalFeeds = pgTable(
+  'ical_feeds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    roomId: uuid('room_id').references(() => rooms.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    label: text('label').notNull(),
+    url: text('url'),
+    tokenHash: text('token_hash').unique(),
+    lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+    lastStatus: text('last_status'),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' })
+  },
+  (t) => [index('ical_feeds_tenant_idx').on(t.tenantId, t.kind)]
+);
+
+export const icalEvents = pgTable(
+  'ical_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    feedId: uuid('feed_id')
+      .notNull()
+      .references(() => icalFeeds.id, { onDelete: 'cascade' }),
+    uid: text('uid').notNull(),
+    dateFrom: date('date_from', { mode: 'string' }).notNull(),
+    dateTo: date('date_to', { mode: 'string' }).notNull(),
+    summary: text('summary').notNull().default(''),
+    blockId: uuid('block_id').references(() => roomDateBlocks.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index('ical_events_feed_idx').on(t.feedId)]
+);
+
 export const userMfa = pgTable('user_mfa', {
   userId: uuid('user_id')
     .primaryKey()
@@ -1024,6 +1065,8 @@ export type ApiKeyRow = typeof apiKeys.$inferSelect;
 export type WebhookEndpointRow = typeof webhookEndpoints.$inferSelect;
 export type WebhookDeliveryRow = typeof webhookDeliveries.$inferSelect;
 export type MigrationRunRow = typeof migrationRuns.$inferSelect;
+export type IcalFeedRow = typeof icalFeeds.$inferSelect;
+export type IcalEventRow = typeof icalEvents.$inferSelect;
 
 // ---------------------------------------------------------------------------
 // Group blocks / allotment (T3.7, FR-10-04) — a contract that holds inventory
@@ -1337,7 +1380,7 @@ export const migrationRuns = pgTable(
 );
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, connectorStates, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions, dateRates, migrationRuns] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, connectorStates, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions, dateRates, migrationRuns, userMfa, userRecoveryCodes, icalFeeds, icalEvents] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

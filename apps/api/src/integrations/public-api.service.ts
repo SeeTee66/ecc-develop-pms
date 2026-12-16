@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -7,8 +7,12 @@ import { TENANT_DB, TenantDb } from '../db/tenant-db';
 import { DomainError, ValidationError } from '../common/errors';
 import { AvailabilityService } from '../availability/availability.service';
 import { ReservationService } from '../reservation/reservation.service';
+import { channelCancelRequest, channelReservationRequest } from '@resmart/contracts';
 import type {
   AvailabilityDto,
+  ChannelCancelRequest,
+  ChannelReservationRequest,
+  ChannelReservationResponse,
   CreateReservationRequest,
   PublicReservationDto,
   PublicReservationPageDto,
@@ -21,6 +25,20 @@ type Db = NodePgDatabase<typeof schema>;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
+}
+
+function toChannelReservation(row: schema.ReservationRow): ChannelReservationResponse['reservation'] {
+  return {
+    id: row.id,
+    state: row.state,
+    roomId: row.roomId,
+    checkIn: row.checkIn,
+    checkOut: row.checkOut,
+    guestName: row.guestName,
+    total: row.totalMinor !== null && row.currency ? { amount: row.totalMinor, currency: row.currency } : null,
+    source: row.source,
+    externalRef: row.externalRef
+  };
 }
 
 function toPublicReservation(row: ReservationDto): PublicReservationDto {
@@ -126,6 +144,73 @@ export class PublicApiService {
    * placeholder row (unique per tenant/key); the winner performs the sale and
    * stores the response. Losers see the stored response or a conflict.
    */
+  /**
+   * Inbound channel booking (T2.2c). `(source, externalRef)` is the natural key:
+   * a replayed post returns the existing booking with `created: false`, an attempt
+   * to change dates under the same reference is refused (the partner must cancel
+   * and rebook), and a booking cancelled upstream can be cancelled here by
+   * reference without knowing our internal id.
+   */
+  async upsertChannelReservation(tenantId: string, body: ChannelReservationRequest): Promise<ChannelReservationResponse> {
+    const parsed = channelReservationRequest.parse(body);
+    const existing = await this.tenantDb.withTenant(tenantId, async (db) =>
+      db
+        .select()
+        .from(schema.reservations)
+        .where(and(eq(schema.reservations.source, parsed.source), eq(schema.reservations.externalRef, parsed.externalRef)))
+        .limit(1)
+    );
+    const current = existing[0];
+    if (current) {
+      if (current.state === 'cancelled') throw new DomainError('CHANNEL_RESERVATION_CANCELLED', 'the channel booking was cancelled');
+      if (current.checkIn !== parsed.checkIn || current.checkOut !== parsed.checkOut || current.roomId !== parsed.roomId) {
+        throw new DomainError('CHANNEL_RESERVATION_IMMUTABLE', 'dates or room differ for an existing channel reference; cancel and rebook');
+      }
+      return { created: false, reservation: toChannelReservation(current) };
+    }
+
+    const created = await this.reservations.create(tenantId, undefined, parsed);
+    const stored = await this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [row] = await db
+        .update(schema.reservations)
+        .set({ source: parsed.source, externalRef: parsed.externalRef })
+        .where(eq(schema.reservations.id, created.id))
+        .returning();
+      return row!;
+    });
+    return { created: true, reservation: toChannelReservation(stored) };
+  }
+
+  async cancelChannelReservation(tenantId: string, body: ChannelCancelRequest): Promise<ChannelReservationResponse> {
+    const parsed = channelCancelRequest.parse(body);
+    const rows = await this.tenantDb.withTenant(tenantId, async (db) =>
+      db
+        .select()
+        .from(schema.reservations)
+        .where(and(eq(schema.reservations.source, parsed.source), eq(schema.reservations.externalRef, parsed.externalRef)))
+        .limit(1)
+    );
+    const current = rows[0];
+    if (!current) throw new NotFoundException({ code: 'NOT_FOUND', message: 'unknown channel reference' });
+    if (current.state === 'cancelled') return { created: false, reservation: toChannelReservation(current) };
+
+    const updated = await this.reservations.transition(tenantId, undefined, current.id, { to: 'cancelled', reason: parsed.reason });
+    return {
+      created: false,
+      reservation: {
+        id: updated.id,
+        state: updated.state,
+        roomId: updated.roomId,
+        checkIn: updated.checkIn,
+        checkOut: updated.checkOut,
+        guestName: updated.guestName,
+        total: updated.price?.total ?? null,
+        source: current.source,
+        externalRef: current.externalRef
+      }
+    };
+  }
+
   async createReservation(
     tenantId: string,
     idempotencyKey: string | undefined,

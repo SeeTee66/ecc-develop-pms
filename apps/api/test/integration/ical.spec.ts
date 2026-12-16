@@ -18,6 +18,8 @@ describe('iCal feeds', () => {
   beforeAll(async () => {
     // The import side pulls over HTTP; allow the loopback target for the test server only.
     process.env.WEBHOOK_ALLOW_PRIVATE_TARGETS = 'true';
+    // Real timer, short tick: the test proves the worker syncs without a button.
+    process.env.ICAL_SCHEDULER_INTERVAL_MS = '2000';
     testApp = await bootApp();
     admin = new ApiClient(testApp.baseUrl);
     const tenant = await admin.createTenant({
@@ -39,6 +41,7 @@ describe('iCal feeds', () => {
 
   afterAll(async () => {
     delete process.env.WEBHOOK_ALLOW_PRIVATE_TARGETS;
+    delete process.env.ICAL_SCHEDULER_INTERVAL_MS;
     await shutdownApp(testApp);
   }, 120_000);
 
@@ -103,8 +106,29 @@ describe('iCal feeds', () => {
     expect(sync.data.created).toBe(0);
   });
 
+  it('syncs due import feeds automatically without pressing a button', async () => {
+    const created = await admin.raw<{ id: string }>('POST', '/ical/feeds/import', {
+      roomId: roomB,
+      // Distinct URL (query ignored by the server) to satisfy the one-feed-per-room-and-url rule.
+      url: `${testApp.baseUrl}${exportPath}?scheduled=1`,
+      label: 'Sincronizzato dal worker'
+    });
+    expect(created.status).toBe(201);
+
+    const deadline = Date.now() + 20_000;
+    let syncedAt: string | null = null;
+    while (Date.now() < deadline) {
+      const feeds = await admin.raw<Array<{ id: string; lastSyncedAt: string | null }>>('GET', '/ical/feeds');
+      syncedAt = feeds.data.find((feed) => feed.id === created.data.id)?.lastSyncedAt ?? null;
+      if (syncedAt) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    expect(syncedAt).not.toBeNull();
+  });
+
   it('refuses private import targets when the opt-in is off', async () => {
     delete process.env.WEBHOOK_ALLOW_PRIVATE_TARGETS;
+    delete process.env.ICAL_SCHEDULER_INTERVAL_MS;
     const rejected = await admin.raw('POST', '/ical/feeds/import', { roomId: roomB, url: 'http://127.0.0.1:4400/x.ics', label: 'loopback' });
     expect(rejected.status).toBe(409);
     expect(ApiClient.errorOf(rejected).code).toBe('ICAL_TARGET_BLOCKED');

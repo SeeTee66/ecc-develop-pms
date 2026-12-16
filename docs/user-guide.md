@@ -181,3 +181,18 @@ Da **Canali iCal** puoi:
 - **Importare** il calendario `.ics` che ti ha dato il canale: le date occupate diventano blocchi sulla camera scelta. La sincronizzazione è manuale (pulsante) o periodica; se a monte un evento sparisce, il blocco viene rilasciato.
 
 Attenzione: iCal trasporta **solo disponibilità, non prezzi**. Per distribuire le tariffe serve il channel manager o il booking engine diretto.
+
+## Prenotazioni in arrivo dai canali (API)
+
+Se un partner (OTA, tour operator, metasearch) deve inviare prenotazioni, si crea una chiave API con scope `reservations:write` da **Integrazioni**. Il partner chiama:
+
+- `POST /v1/channel/reservations` con `source`, `externalRef` (il suo codice prenotazione), camera, date, ospite. Lo stesso `externalRef` inviato due volte restituisce la stessa prenotazione, non una seconda.
+- `POST /v1/channel/reservations/cancel` con `source`, `externalRef` e `reason` per annullare senza conoscere il nostro identificativo.
+
+Se le date cambiano, il partner deve annullare e reinviare: un cambio date sotto lo stesso riferimento viene rifiutato apposta, per non riscrivere un prezzo già confermato all'ospite.
+
+## Feed Google Hotel Ads
+
+Da **Google Hotel Ads** si genera un token per proprietà e si ottengono due link: `prices.xml` (disponibilità e prezzi per un soggiorno) e `metadata.xml` (camere). Il prezzo è quello del preventivo interno; quando una camera non è vendibile il feed risponde "no vacancy" invece di inventare un prezzo.
+
+Perché Google lo mostri servono un profilo Hotel Center con l'Hotel ID e un Hotel List Feed con lo stesso ID: senza quello il feed funziona ma resta invisibile.

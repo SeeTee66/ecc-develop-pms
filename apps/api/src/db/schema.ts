@@ -53,6 +53,23 @@ export const users = pgTable(
  * every API instance, with PostgreSQL as the only store. Expired rows are
  * pruned at login; revoked rows stay as evidence.
  */
+export const googleFeeds = pgTable(
+  'google_feeds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    propertyId: text('property_id').notNull(),
+    label: text('label').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    lastFetchedAt: timestamp('last_fetched_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' })
+  },
+  (t) => [unique('google_feeds_property_uniq').on(t.tenantId, t.propertyId)]
+);
+
 export const icalFeeds = pgTable(
   'ical_feeds',
   {
@@ -223,11 +240,19 @@ export const reservations = pgTable(
     cancellationPenaltyMinor: integer('cancellation_penalty_minor'),
     groupBlockId: uuid("group_block_id"), // picked up from a group block (T3.7); FK in 0022
     currency: text('currency'), // ISO-4217 of the snapshot
+    source: text('source').notNull().default('direct'), // channel that originated the booking (T2.2c)
+    externalRef: text('external_ref'), // partner's own identifier; unique per (tenant, source)
     pricedAt: timestamp('priced_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
   },
-  (t) => [index('reservations_tenant_idx').on(t.tenantId), index('reservations_room_dates_idx').on(t.roomId, t.checkIn, t.checkOut)]
+  (t) => [
+    index('reservations_tenant_idx').on(t.tenantId),
+    index('reservations_room_dates_idx').on(t.roomId, t.checkIn, t.checkOut),
+    uniqueIndex('reservations_channel_ref_uniq')
+      .on(t.tenantId, t.source, t.externalRef)
+      .where(sql`external_ref is not null`)
+  ]
 );
 
 // ---------------------------------------------------------------------------
@@ -1067,6 +1092,7 @@ export type WebhookDeliveryRow = typeof webhookDeliveries.$inferSelect;
 export type MigrationRunRow = typeof migrationRuns.$inferSelect;
 export type IcalFeedRow = typeof icalFeeds.$inferSelect;
 export type IcalEventRow = typeof icalEvents.$inferSelect;
+export type GoogleFeedRow = typeof googleFeeds.$inferSelect;
 
 // ---------------------------------------------------------------------------
 // Group blocks / allotment (T3.7, FR-10-04) — a contract that holds inventory
@@ -1380,7 +1406,7 @@ export const migrationRuns = pgTable(
 );
 
 /** Tables subject to tenant RLS (everything except `tenants` itself). */
-export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, connectorStates, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions, dateRates, migrationRuns, userMfa, userRecoveryCodes, icalFeeds, icalEvents] as const;
+export const rlsTables = [rooms, reservations, stays, auditLog, outbox, users, businessDateCloses, businessDateRoomNights, ratePlans, reservationRateNights, roomDateBlocks, groupBlocks, pricingSuggestions, automationRules, automationRuns, automationSettings, apiKeys, webhookEndpoints, webhookDeliveries, apiIdempotency, folios, folioMovements, tasks, maintenanceTickets, bookingHolds, bookingIdempotency, payments, paymentEvents, channelPushes, emailLog, connectorStates, guests, guestRequests, aiSuggestions, upsellOffers, upsellSales, dateRestrictions, dateRates, migrationRuns, userMfa, userRecoveryCodes, icalFeeds, icalEvents, googleFeeds] as const;
 
 /** SQL fragment for the RLS policy: current tenant from a GUC set per connection. */
 export const rlsPolicyUsing = sql`current_setting('resmart.tenant_id', true) IS NOT NULL AND current_setting('resmart.tenant_id', true)::uuid = tenant_id`;

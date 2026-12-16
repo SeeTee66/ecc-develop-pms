@@ -1,7 +1,13 @@
 import { Body, Controller, Get, Headers, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
-import { createReservationRequest, publicAvailabilityQuery } from '@resmart/contracts';
-import type { AvailabilityDto, PublicReservationDto, PublicReservationPageDto, PublicRoomPageDto } from '@resmart/contracts';
+import { channelCancelRequest, channelReservationRequest, createReservationRequest, publicAvailabilityQuery } from '@resmart/contracts';
+import type {
+  AvailabilityDto,
+  ChannelReservationResponse,
+  PublicReservationDto,
+  PublicReservationPageDto,
+  PublicRoomPageDto
+} from '@resmart/contracts';
 import { Public } from '../auth/public.decorator';
 import { ValidationError } from '../common/errors';
 import { ApiKeyGuard, RequireApiScope, type ApiKeyRequest } from './api-key.guard';
@@ -53,6 +59,23 @@ export class PublicApiController {
     const parsed = createReservationRequest.safeParse(raw);
     if (!parsed.success) throw invalid(parsed.error);
     return this.api.createReservation(req.tenantId!, idempotencyKey, parsed.data);
+  }
+
+  /** Inbound booking from a partner, keyed by (source, externalRef). */
+  @Post('channel/reservations')
+  @RequireApiScope('reservations:write')
+  async channelReservation(@Req() req: ApiKeyRequest, @Body() raw: unknown): Promise<ChannelReservationResponse> {
+    const parsed = channelReservationRequest.safeParse(raw);
+    if (!parsed.success) throw invalid(parsed.error);
+    return this.api.upsertChannelReservation(req.tenantId!, parsed.data);
+  }
+
+  @Post('channel/reservations/cancel')
+  @RequireApiScope('reservations:write')
+  async channelCancel(@Req() req: ApiKeyRequest, @Body() raw: unknown): Promise<ChannelReservationResponse> {
+    const parsed = channelCancelRequest.safeParse(raw);
+    if (!parsed.success) throw invalid(parsed.error);
+    return this.api.cancelChannelReservation(req.tenantId!, parsed.data);
   }
 
   @Get('availability')

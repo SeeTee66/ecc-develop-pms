@@ -17,6 +17,7 @@ import { PublicBookingModule } from './public/public-booking.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ChannelsModule } from './channels/channels.module';
 import { IcalModule } from './ical/ical.module';
+import { GoogleFeedModule } from './google/google-feed.module';
 import { ReportsModule } from './reports/reports.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { EmailsModule } from './emails/emails.module';
@@ -39,6 +40,7 @@ import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [AuthModule, DbModule, AuditModule, EventsModule, TenantModule, SessionModule, RoomModule, ReservationModule, StayModule, AvailabilityModule, CloseModule, RatesModule, PlanningModule, FolioModule, TaskModule, MaintenanceModule, PublicBookingModule, PaymentsModule, ChannelsModule,
-    IcalModule, ReportsModule, AnalyticsModule, EmailsModule, GuestsModule, PortalModule, AiModule, UpsellsModule, GroupsModule, RevenueModule, OperationsModule, AutomationModule, IntegrationsModule, RestrictionsModule, CalendarModule, OrganizationsModule, MigrationModule, UsersModule]
+    IcalModule,
+    GoogleFeedModule, ReportsModule, AnalyticsModule, EmailsModule, GuestsModule, PortalModule, AiModule, UpsellsModule, GroupsModule, RevenueModule, OperationsModule, AutomationModule, IntegrationsModule, RestrictionsModule, CalendarModule, OrganizationsModule, MigrationModule, UsersModule]
 })
 export class AppModule {}

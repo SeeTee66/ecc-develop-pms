@@ -745,6 +745,72 @@ export const channelPushDto = z.object({
   pushedAt: isoDateTime
 });
 
+export const googleFeedDto = z.object({
+  id: uuid,
+  propertyId: z.string(),
+  label: z.string(),
+  lastFetchedAt: isoDateTime.nullable(),
+  createdAt: isoDateTime
+});
+
+export const createGoogleFeedRequest = z.object({
+  /** Hotel ID from Hotel Center; must match the Hotel List Feed listing id. */
+  propertyId: z.string().trim().regex(/^[A-Za-z0-9._-]{1,64}$/),
+  label: z.string().trim().min(1).max(80)
+});
+
+export const createGoogleFeedResponse = z.object({
+  id: uuid,
+  pricesPath: z.string(),
+  metadataPath: z.string()
+});
+
+export const googlePricesQuery = z.object({
+  checkin: isoDate,
+  nights: z.coerce.number().int().min(1).max(30)
+});
+
+export const channelSourceSchema = z.enum(['booking', 'expedia', 'airbnb', 'other']);
+export type ChannelSource = z.infer<typeof channelSourceSchema>;
+
+/**
+ * Inbound reservation from a partner (T2.2c). The partner's own reference is the
+ * natural key: the same reference replayed is the same booking, never a second one.
+ */
+export const channelReservationRequest = z
+  .object({
+    source: channelSourceSchema,
+    externalRef: z.string().trim().min(1).max(120),
+    roomId: uuid,
+    checkIn: isoDate,
+    checkOut: isoDate,
+    guestName: z.string().min(1).max(300),
+    guestEmail: z.string().email().optional(),
+    occupancy: z.number().int().min(1).max(10).optional()
+  })
+  .refine((r) => r.checkOut > r.checkIn, { message: 'checkOut must be after checkIn' });
+
+export const channelReservationResponse = z.object({
+  created: z.boolean(),
+  reservation: z.object({
+    id: uuid,
+    state: z.string(),
+    roomId: uuid,
+    checkIn: isoDate,
+    checkOut: isoDate,
+    guestName: z.string(),
+    total: moneyDto.nullable(),
+    source: z.string(),
+    externalRef: z.string().nullable()
+  })
+});
+
+export const channelCancelRequest = z.object({
+  source: channelSourceSchema,
+  externalRef: z.string().trim().min(1).max(120),
+  reason: z.string().trim().min(1).max(500)
+});
+
 export const icalFeedDto = z.object({
   id: uuid,
   roomId: uuid.nullable(),
@@ -1522,6 +1588,13 @@ export type CreateIcalExportRequest = z.input<typeof createIcalExportRequest>;
 export type CreateIcalExportResponse = z.infer<typeof createIcalExportResponse>;
 export type CreateIcalImportRequest = z.input<typeof createIcalImportRequest>;
 export type IcalSyncResultDto = z.infer<typeof icalSyncResultDto>;
+export type GoogleFeedDto = z.infer<typeof googleFeedDto>;
+export type CreateGoogleFeedRequest = z.input<typeof createGoogleFeedRequest>;
+export type CreateGoogleFeedResponse = z.infer<typeof createGoogleFeedResponse>;
+export type GooglePricesRequest = z.infer<typeof googlePricesQuery>;
+export type ChannelReservationRequest = z.input<typeof channelReservationRequest>;
+export type ChannelReservationResponse = z.infer<typeof channelReservationResponse>;
+export type ChannelCancelRequest = z.input<typeof channelCancelRequest>;
 export type AnalyticsDto = z.infer<typeof analyticsDto>;
 export type GuestDto = z.infer<typeof guestDto>;
 export type CreateGuestRequest = z.input<typeof createGuestRequest>;

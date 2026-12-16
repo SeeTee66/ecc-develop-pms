@@ -400,6 +400,39 @@ export async function resolveTicket(formData: FormData): Promise<void> {
   if (res.status > 299) redirect('/housekeeping?error=invalid');
 }
 
+export interface GoogleFeedState {
+  error?: string;
+  ok?: boolean;
+  pricesPath?: string;
+  metadataPath?: string;
+}
+
+export async function createGoogleFeed(_previous: GoogleFeedState | null, formData: FormData): Promise<GoogleFeedState> {
+  const propertyId = String(formData.get('propertyId') ?? '').trim();
+  const label = String(formData.get('label') ?? '').trim();
+  const res = await apiFetch<{ pricesPath: string; metadataPath: string }>('/google/feeds', {
+    method: 'POST',
+    body: JSON.stringify({ propertyId, label })
+  });
+  if (res.status > 299) {
+    const code = (res.data as { code?: string } | undefined)?.code;
+    return { error: code === 'GOOGLE_FEED_EXISTS' ? 'Esiste già un feed per questo Hotel ID.' : 'Hotel ID o dati non validi.' };
+  }
+  revalidatePath('/google');
+  return {
+    pricesPath: `${API_URL}${res.data.pricesPath}`,
+    metadataPath: `${API_URL}${res.data.metadataPath}`
+  };
+}
+
+export async function removeGoogleFeed(_previous: GoogleFeedState | null, formData: FormData): Promise<GoogleFeedState> {
+  const feedId = String(formData.get('feedId') ?? '');
+  const res = await apiFetch(`/google/feeds/${feedId}`, { method: 'DELETE' });
+  if (res.status > 299) return { error: 'Eliminazione non riuscita.' };
+  revalidatePath('/google');
+  return { ok: true };
+}
+
 export interface IcalActionState {
   error?: string;
   ok?: boolean;

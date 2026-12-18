@@ -1,0 +1,66 @@
+# Migrazione UI — Tailwind CSS v4 + shadcn/ui
+
+Stato tracciato del refactoring dell'interfaccia di `apps/web`. Documento di progetto
+(canonico): il Memory Vault ECC non è installato in questo profilo (`ecc-universal` assente),
+quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
+
+## Obiettivo e perimetro
+
+- Stack: Next.js 16.5.1 App Router, React 19.3.1, Tailwind CSS v4, shadcn/ui (preset `radix-nova`).
+- Perimetro: 38 file `.tsx` in `apps/web/app`, 32 route (29 applicative, 3 pubbliche).
+- Fuori perimetro: contratti API, migrazioni DB, logica di dominio, testi (restano in italiano).
+- Requisiti: UX-01, UX-05, UX-06, UX-07, NFR-04, NFR-14; contratti E2E esistenti (41 test).
+
+## Decisioni
+
+| ID | Decisione | Motivo |
+|---|---|---|
+| D-UI-01 | Tailwind v4 è già lo stack attivo (`tailwindcss@4.3.5`, `@tailwindcss/postcss`): si rifinisce, non si migra da v3 | verifica su `apps/web/package.json` e `postcss.config.mjs` |
+| D-UI-02 | Token shadcn in `app/globals.css` (`@theme inline`, `:root`/`.dark`) con palette `stone` in oklch | mantiene l'identità visiva (#f6f5f2 / stone-900) senza classifiche hardcoded |
+| D-UI-03 | Dark mode con cookie `resmart_theme` letto nel root layout (`<html class="dark">`), **senza `next-themes`** | lo script inline di `next-themes` sarebbe bloccato dalla CSP con nonce (X.7) |
+| D-UI-04 | Nessuna DataTable con TanStack Table: `Table` shadcn + paginazione/filtri API; si rivaluta solo se una vista lo richiede | le liste sono server-rendered, evitare due implementazioni |
+| D-UI-05 | Niente AI Elements: l'AI è un riassunto testuale in sola lettura in `/messages`, nessun prompt input o chat | `UX-08` descrive fonti e proposte, non un assistente conversazionale |
+| D-UI-06 | `cn` dal pacchetto `cn` (nuovo default shadcn) tramite `lib/utils.ts` | già generato da `shadcn init` |
+| D-UI-07 | Toast solo per azioni client; errori dei form server restano `p[role="alert"]`; skeleton decorativi senza `role="status"` | contratto E2E: 4 assert su `p[role="alert"]`, 14 su `getByRole('status')` |
+
+## Convenzioni
+
+1. Componenti shadcn in `components/ui/*` (generati via `pnpm dlx shadcn@latest add <nome>`, non riscritti a mano salvo deviazioni motivate come `sonner.tsx`).
+2. Componenti applicativi in `components/*` (es. `theme-toggle.tsx`), pagine restano in `app/**/page.tsx`.
+3. Le classi usano i token (`bg-card`, `text-muted-foreground`, `border-border`), mai `stone-*`/`white`/`red-*` hardcoded nelle viste migrate.
+4. Semantica intatta: `getByLabelText`/`getByRole('button'|'row'|'link'|'status'|'heading')` e `p[role="alert"]` sono contratto di test — nessuna rinomina di label o testo.
+5. Testi UI in italiano; identificatori e commenti in inglese.
+6. Form: `<Label htmlFor>` + `id` esplicito (niente wrapping senza associazione).
+7. Ogni onda chiude con i gate seguenti e un commit isolato.
+
+## Gate per onda
+
+| Gate | Comando | Atteso |
+|---|---|---|
+| Typecheck | `pnpm typecheck` | PASS |
+| Lint | `pnpm lint` | PASS (resta il warning Node sul root `package.json`) |
+| Build | `pnpm build` | PASS |
+| E2E | `PLAYWRIGHT_BROWSERS_PATH=/opt/data/profiles/ecc-develop/cache/playwright pnpm test:e2e` | 41/41 PASS a inizio e fine onda |
+| Browser check | stack demo (`scripts/e2e.sh` o `resmart-pms/scripts/demo-stack.sh`) + ispezione schermata | nessuna regressione visiva su vista toccata |
+
+## Onde
+
+- [x] **W0 — Setup e design tokens** (2026-12-18): `shadcn init` (preset `radix-nova`, base color neutral), `components.json`, `lib/utils.ts`, 15 primitivi (`button`, `card`, `input`, `label`, `select`, `badge`, `alert`, `table`, `skeleton`, `separator`, `dialog`, `sheet`, `dropdown-menu`, `tooltip`, `sonner`), token stone/oklch in `globals.css` (light+dark), `lib/theme.ts` + `lib/theme-cookie.ts`, root layout con `Toaster` + `TooltipProvider` + classe tema, `components/theme-toggle.tsx`, `app/(app)/loading.tsx`, `app/(app)/error.tsx`, `app/not-found.tsx`. Rimossi `next-themes` (dipendenza di `sonner.tsx` riscritto) e il font `Geist` di `next/font/google`. Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS.
+- [ ] **W1 — Shell e navigazione**: `app/(app)/layout.tsx` con `Sidebar` collassabile (shadcn sidebar) + `Sheet` su mobile, header con tenant/data aziendale/utente, `ThemeToggle`, logout; filtro permessi inalterato (UX-01).
+- [ ] **W2 — Core front desk**: `/rooms` (vista pilota del pattern), `/reservations`, `/reservations/[id]`, `/stays`, `/housekeeping`, `/cashiering`.
+- [ ] **W3 — Pricing**: `/rates`, `/restrictions`, `/calendar`, `/revenue`, `/close`.
+- [ ] **W4 — Operations**: `/planning`, `/analytics`, `/operations`, `/groups`, `/guests`, `/messages`, `/upsells`.
+- [ ] **W5 — Admin e integrazioni**: `/users`, `/security`, `/integrations`, `/organization`, `/emails`, `/ical`, `/google`, `/migration`, `/onboarding`.
+- [ ] **W6 — Pubbliche**: `/` (login), `/book/[slug]`, `/stay/[token]`, `/invite/[token]`.
+- [ ] **W7 — Chiusura**: `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`, bozza skill riutilizzabile.
+
+## Registro
+
+### 2026-12-18 — W0
+
+- `pnpm dlx shadcn@latest init -b radix -p nova --css-variables` in `apps/web`: creati `components.json`, `lib/utils.ts`; aggiunti `class-variance-authority`, `cn`, `lucide-react`, `radix-ui`, `shadcn`, `tw-animate-css`, `sonner`.
+- `pnpm dlx shadcn@latest add button card input label select badge alert table skeleton separator dialog sheet dropdown-menu tooltip sonner`.
+- `sonner.tsx` riscritto: tema da prop (layout server) invece di `next-themes`; rimosso `next-themes`.
+- `globals.css`: token shadcn su palette `stone` oklch, light + `.dark`, `--radius: 0.75rem`, font stack di sistema (rimosso `Geist` da `next/font/google`).
+- Evidenze: `pnpm typecheck` PASS, `pnpm lint` PASS, `pnpm build` PASS (32 route + proxy), `pnpm test:e2e` 41/41 PASS; `git show --stat` del commit W0.
+- Non verificato: resa visiva in dark mode con browser (primo controllo visivo con W1 sullo stack demo).

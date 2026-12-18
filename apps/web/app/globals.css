@@ -1,13 +1,10 @@
 @import 'tailwindcss';
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #f6f5f2;
-  --foreground: #1c1917;
-}
+@custom-variant dark (&:is(.dark *));
 
 body {
-  background: var(--background);
-  color: var(--foreground);
   font-family:
     ui-sans-serif,
     system-ui,
@@ -17,4 +14,175 @@ body {
     'Helvetica Neue',
     Arial,
     sans-serif;
+}
+
+@theme inline {
+  --font-heading:
+    var(--font-sans);
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-sidebar-ring:
+    var(--sidebar-ring);
+  --color-sidebar-border:
+    var(--sidebar-border);
+  --color-sidebar-accent-foreground:
+    var(--sidebar-accent-foreground);
+  --color-sidebar-accent:
+    var(--sidebar-accent);
+  --color-sidebar-primary-foreground:
+    var(--sidebar-primary-foreground);
+  --color-sidebar-primary:
+    var(--sidebar-primary);
+  --color-sidebar-foreground:
+    var(--sidebar-foreground);
+  --color-sidebar:
+    var(--sidebar);
+  --color-chart-5:
+    var(--chart-5);
+  --color-chart-4:
+    var(--chart-4);
+  --color-chart-3:
+    var(--chart-3);
+  --color-chart-2:
+    var(--chart-2);
+  --color-chart-1:
+    var(--chart-1);
+  --color-ring:
+    var(--ring);
+  --color-input:
+    var(--input);
+  --color-border:
+    var(--border);
+  --color-destructive:
+    var(--destructive);
+  --color-accent-foreground:
+    var(--accent-foreground);
+  --color-accent:
+    var(--accent);
+  --color-muted-foreground:
+    var(--muted-foreground);
+  --color-muted:
+    var(--muted);
+  --color-secondary-foreground:
+    var(--secondary-foreground);
+  --color-secondary:
+    var(--secondary);
+  --color-primary-foreground:
+    var(--primary-foreground);
+  --color-primary:
+    var(--primary);
+  --color-popover-foreground:
+    var(--popover-foreground);
+  --color-popover:
+    var(--popover);
+  --color-card-foreground:
+    var(--card-foreground);
+  --color-card:
+    var(--card);
+  --color-foreground:
+    var(--foreground);
+  --color-background:
+    var(--background);
+  --radius-sm:
+    calc(var(--radius) * 0.6);
+  --radius-md:
+    calc(var(--radius) * 0.8);
+  --radius-lg:
+    var(--radius);
+  --radius-xl:
+    calc(var(--radius) * 1.4);
+  --radius-2xl:
+    calc(var(--radius) * 1.8);
+  --radius-3xl:
+    calc(var(--radius) * 2.2);
+  --radius-4xl:
+    calc(var(--radius) * 2.6);
+}
+
+/*
+ * Design tokens (RESMART): warm stone palette carried over from the pre-shadcn
+ * UI (#f6f5f2 background, stone-900 foreground) mapped onto the shadcn CSS
+ * variable contract. Values are Tailwind v4 `stone` oklch steps so utilities
+ * and primitives stay coherent. Dark mode is `class="dark"` on <html>, set by
+ * the root layout from the `resmart_theme` cookie (no inline script, CSP-safe).
+ */
+:root {
+  --background: oklch(0.97 0.003 90);
+  --foreground: oklch(0.216 0.006 56);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.216 0.006 56);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.216 0.006 56);
+  --primary: oklch(0.216 0.006 56);
+  --primary-foreground: oklch(0.985 0.001 106);
+  --secondary: oklch(0.97 0.001 106);
+  --secondary-foreground: oklch(0.268 0.007 34);
+  --muted: oklch(0.97 0.001 106);
+  --muted-foreground: oklch(0.553 0.013 58);
+  --accent: oklch(0.97 0.001 106);
+  --accent-foreground: oklch(0.216 0.006 56);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.923 0.003 49);
+  --input: oklch(0.869 0.005 56);
+  --ring: oklch(0.709 0.01 56);
+  --chart-1: oklch(0.553 0.013 58);
+  --chart-2: oklch(0.444 0.011 74);
+  --chart-3: oklch(0.374 0.01 68);
+  --chart-4: oklch(0.709 0.01 56);
+  --chart-5: oklch(0.268 0.007 34);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.985 0.001 106);
+  --sidebar-foreground: oklch(0.216 0.006 56);
+  --sidebar-primary: oklch(0.216 0.006 56);
+  --sidebar-primary-foreground: oklch(0.985 0.001 106);
+  --sidebar-accent: oklch(0.97 0.001 106);
+  --sidebar-accent-foreground: oklch(0.216 0.006 56);
+  --sidebar-border: oklch(0.923 0.003 49);
+  --sidebar-ring: oklch(0.709 0.01 56);
+}
+
+.dark {
+  --background: oklch(0.147 0.004 49);
+  --foreground: oklch(0.97 0.001 106);
+  --card: oklch(0.216 0.006 56);
+  --card-foreground: oklch(0.97 0.001 106);
+  --popover: oklch(0.216 0.006 56);
+  --popover-foreground: oklch(0.97 0.001 106);
+  --primary: oklch(0.97 0.001 106);
+  --primary-foreground: oklch(0.216 0.006 56);
+  --secondary: oklch(0.268 0.007 34);
+  --secondary-foreground: oklch(0.97 0.001 106);
+  --muted: oklch(0.268 0.007 34);
+  --muted-foreground: oklch(0.869 0.005 56);
+  --accent: oklch(0.268 0.007 34);
+  --accent-foreground: oklch(0.97 0.001 106);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 18%);
+  --ring: oklch(0.553 0.013 58);
+  --chart-1: oklch(0.97 0.001 106);
+  --chart-2: oklch(0.869 0.005 56);
+  --chart-3: oklch(0.709 0.01 56);
+  --chart-4: oklch(0.553 0.013 58);
+  --chart-5: oklch(0.374 0.01 68);
+  --sidebar: oklch(0.216 0.006 56);
+  --sidebar-foreground: oklch(0.97 0.001 106);
+  --sidebar-primary: oklch(0.97 0.001 106);
+  --sidebar-primary-foreground: oklch(0.216 0.006 56);
+  --sidebar-accent: oklch(0.268 0.007 34);
+  --sidebar-accent-foreground: oklch(0.97 0.001 106);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.553 0.013 58);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }

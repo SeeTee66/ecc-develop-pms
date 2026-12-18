@@ -1,6 +1,16 @@
-import { createRoom, updateCleaning } from '@/app/actions';
-import { apiFetch } from '@/lib/api';
 import type { RoomDto } from '@resmart/contracts';
+
+import { createRoom, updateCleaning } from '@/app/actions';
+import { PageHeader } from '@/components/page-header';
+import { FormAlert } from '@/components/form-alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { apiFetch } from '@/lib/api';
+import { nativeSelectClass } from '@/lib/ui';
 
 const CLEANING_LABEL: Record<RoomDto['cleaningState'], string> = {
   dirty: 'Da pulire',
@@ -17,6 +27,13 @@ const CLEANING_NEXT: Record<RoomDto['cleaningState'], RoomDto['cleaningState'][]
   inspected: ['in_cleaning']
 };
 
+const CLEANING_BADGE: Record<RoomDto['cleaningState'], 'default' | 'secondary' | 'outline'> = {
+  dirty: 'outline',
+  in_cleaning: 'secondary',
+  clean: 'default',
+  inspected: 'default'
+};
+
 export default async function RoomsPage({
   searchParams
 }: {
@@ -28,78 +45,90 @@ export default async function RoomsPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">Camere</h2>
-        {error ? (
-          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            Dati non validi: verifica nome, tariffa e stato della camera.
-          </p>
-        ) : null}
+      <PageHeader title="Camere" description="Inventario camere, tariffa base e stato di pulizia." />
 
-        <form action={createRoom} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
-          <label className="flex flex-col gap-1 text-sm">
-            Nome
-            <input name="name" required placeholder="Camera 101" className="rounded-lg border border-input px-3 py-2" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Tariffa base (EUR/notte)
-            <input name="amount" type="number" min="1" step="0.01" required placeholder="95.00" className="w-40 rounded-lg border border-input px-3 py-2" />
-          </label>
-          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
-            Aggiungi camera
-          </button>
-        </form>
-      </section>
+      {error ? <FormAlert>Dati non validi: verifica nome, tariffa e stato della camera.</FormAlert> : null}
 
-      <section className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 font-medium">Camera</th>
-              <th className="px-4 py-3 font-medium">Tariffa</th>
-              <th className="px-4 py-3 font-medium">Pulizia</th>
-              <th className="px-4 py-3 font-medium">Stato tecnico</th>
-              <th className="px-4 py-3 font-medium">Aggiorna pulizia</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
-                  Nessuna camera: crea la prima per iniziare.
-                </td>
-              </tr>
-            ) : (
-              list.map((room) => (
-                <tr key={room.id} className="border-b border-border/60 last:border-0">
-                  <td className="px-4 py-3 font-medium">{room.name}</td>
-                  <td className="px-4 py-3">
-                    {(room.baseRate.amount / 100).toFixed(2)} {room.baseRate.currency}
-                  </td>
-                  <td className="px-4 py-3">{CLEANING_LABEL[room.cleaningState]}</td>
-                  <td className="px-4 py-3">{room.technicalState}</td>
-                  <td className="px-4 py-3">
-                    <form action={updateCleaning} className="flex flex-wrap items-center gap-2">
-                      <input type="hidden" name="id" value={room.id} />
-                      <select name="to" defaultValue={CLEANING_NEXT[room.cleaningState][0]} className="rounded-lg border border-input px-2 py-1">
-                        {CLEANING_NEXT[room.cleaningState].map((next) => (
-                          <option key={next} value={next}>
-                            {CLEANING_LABEL[next]}
-                          </option>
-                        ))}
-                      </select>
-                      <input name="reason" required placeholder="motivo" className="w-32 rounded-lg border border-input px-2 py-1" />
-                      <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
-                        Salva
-                      </button>
-                    </form>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Nuova camera</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form action={createRoom} className="flex flex-wrap items-end gap-3">
+            <div className="flex min-w-48 flex-1 flex-col gap-2">
+              <Label htmlFor="room-name">Nome</Label>
+              <Input id="room-name" name="name" required placeholder="Camera 101" />
+            </div>
+            <div className="flex w-48 flex-col gap-2">
+              <Label htmlFor="room-amount">Tariffa base (EUR/notte)</Label>
+              <Input id="room-amount" name="amount" type="number" min="1" step="0.01" required placeholder="95.00" />
+            </div>
+            <Button type="submit">Aggiungi camera</Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Elenco</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Camera</TableHead>
+                <TableHead>Tariffa</TableHead>
+                <TableHead>Pulizia</TableHead>
+                <TableHead>Stato tecnico</TableHead>
+                <TableHead>Aggiorna pulizia</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-20 text-center text-muted-foreground">
+                    Nessuna camera: crea la prima per iniziare.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                list.map((room) => (
+                  <TableRow key={room.id}>
+                    <TableCell className="font-medium">{room.name}</TableCell>
+                    <TableCell>
+                      {(room.baseRate.amount / 100).toFixed(2)} {room.baseRate.currency}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={CLEANING_BADGE[room.cleaningState]}>{CLEANING_LABEL[room.cleaningState]}</Badge>
+                    </TableCell>
+                    <TableCell>{room.technicalState}</TableCell>
+                    <TableCell>
+                      <form action={updateCleaning} className="flex flex-wrap items-center gap-2">
+                        <input type="hidden" name="id" value={room.id} />
+                        <select
+                          name="to"
+                          aria-label="Nuovo stato di pulizia"
+                          defaultValue={CLEANING_NEXT[room.cleaningState][0]}
+                          className={`${nativeSelectClass} w-36`}
+                        >
+                          {CLEANING_NEXT[room.cleaningState].map((next) => (
+                            <option key={next} value={next}>
+                              {CLEANING_LABEL[next]}
+                            </option>
+                          ))}
+                        </select>
+                        <Input name="reason" required placeholder="motivo" className="w-32" />
+                        <Button type="submit" variant="outline" size="sm">
+                          Salva
+                        </Button>
+                      </form>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }

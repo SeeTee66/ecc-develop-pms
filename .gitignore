@@ -11,3 +11,6 @@ drizzle/meta/_journal.json.bak
 # local logical backups (never commit guest data)
 backups/
 apps/web/tsconfig.tsbuildinfo
+
+# demo stack runtime logs and pid files (scripts/demo-stack.sh)
+.demo-logs/

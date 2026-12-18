@@ -52,9 +52,17 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 - [x] **W4 — Operations** (2026-12-18): `/planning`, `/analytics`, `/operations`, `/groups`, `/guests`, `/messages`, `/upsells` su primitivi shadcn/ui.
 - [x] **W5 — Admin e integrazioni** (2026-12-18): `/users`, `/security`, `/integrations`, `/organization`, `/emails`, `/ical`, `/google`, `/migration`, `/onboarding` su primitivi shadcn/ui.
 - [x] **W6 — Pubbliche** (2026-12-18): `/` (login), `/book/[slug]`, `/stay/[token]`, `/invite/[token]` su primitivi shadcn/ui.
-- [ ] **W7 — Chiusura**: `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`, bozza skill riutilizzabile.
+- [x] **W7 — Chiusura** (2026-12-18): `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`.
 
 ## Registro
+
+### 2026-12-18 — W7 (Chiusura)
+
+- `docs/project-status.md`: aggiunta la riga sul frontend shadcn/ui e tema scuro; riga nella tabella "Verifiche eseguite" per i gate UI W2–W6 (typecheck, lint, build, E2E 41/41 per onda; unit e integrazione non rieseguite in quella sessione).
+- `docs/user-guide.md`: nuova sezione "Interfaccia, tema e navigazione" (sidebar per ruolo, tema chiaro/scuro da cookie, messaggi role=alert, sidebar a scomparsa su finestre strette).
+- `resmart-pms` (skill, profilo ecc-develop): `references/web-ui-refactor.md` aggiornata con lo stato W0–W6 e le insidie emerse (wrapper `section`/`article` richiesti dagli E2E, props su `Card`/`Table`, id per riga, `nativeTextareaClass`, checkbox native).
+- Gate: nessuna modifica di codice applicativo in W7; typecheck/lint/build/E2E restano quelli verdi di W6 (41/41).
+
 
 ### 2026-12-18 — W6 (Pubbliche: /, /book/[slug], /stay/[token], /invite/[token])
 

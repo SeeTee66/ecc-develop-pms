@@ -196,3 +196,11 @@ Se le date cambiano, il partner deve annullare e reinviare: un cambio date sotto
 Da **Google Hotel Ads** si genera un token per proprietà e si ottengono due link: `prices.xml` (disponibilità e prezzi per un soggiorno) e `metadata.xml` (camere). Il prezzo è quello del preventivo interno; quando una camera non è vendibile il feed risponde "no vacancy" invece di inventare un prezzo.
 
 Perché Google lo mostri servono un profilo Hotel Center con l'Hotel ID e un Hotel List Feed con lo stesso ID: senza quello il feed funziona ma resta invisibile.
+
+## Interfaccia, tema e navigazione
+
+- La navigazione è una sidebar a gruppi (Front office, Pricing, Ricavi e ospiti, Sistema) filtrata per ruolo lato server: vedi solo le aree consentite dal tuo ruolo.
+- Il pulsante tema nell intestazione alterna chiaro e scuro; la scelta resta in un cookie del browser (`resmart_theme`) e non richiede script inline.
+- Le liste e i form usano gli stessi componenti grafici su tutte le pagine; i messaggi di errore dei form compaiono sopra al modulo (`role=alert`), le conferme come banner di stato.
+- Su finestre strette la sidebar diventa un pannello a scomparsa; le tabelle larghe scorrono in orizzontale.
+

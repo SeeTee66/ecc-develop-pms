@@ -51,10 +51,19 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 - [x] **W3 — Pricing** (2026-12-18): `/rates`, `/restrictions`, `/calendar`, `/revenue`, `/close` su primitivi shadcn/ui.
 - [x] **W4 — Operations** (2026-12-18): `/planning`, `/analytics`, `/operations`, `/groups`, `/guests`, `/messages`, `/upsells` su primitivi shadcn/ui.
 - [x] **W5 — Admin e integrazioni** (2026-12-18): `/users`, `/security`, `/integrations`, `/organization`, `/emails`, `/ical`, `/google`, `/migration`, `/onboarding` su primitivi shadcn/ui.
-- [ ] **W6 — Pubbliche**: `/` (login), `/book/[slug]`, `/stay/[token]`, `/invite/[token]`.
+- [x] **W6 — Pubbliche** (2026-12-18): `/` (login), `/book/[slug]`, `/stay/[token]`, `/invite/[token]` su primitivi shadcn/ui.
 - [ ] **W7 — Chiusura**: `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`, bozza skill riutilizzabile.
 
 ## Registro
+
+### 2026-12-18 — W6 (Pubbliche: /, /book/[slug], /stay/[token], /invite/[token])
+
+- `/` (login) + `app/login-form.tsx` (client): `Card` con heading `h1` preservato, `Label htmlFor` + `Input` per Email/Password/Codice MFA, `Button`, `FormAlert` per gli errori; testid `mfa-code` invariato.
+- `/book/[slug]`: `Card` per il filtro date e per ogni camera, `Article` mantenuto come involucro della camera (il selettore E2E `article` con il nome camera), `Label htmlFor` + `Input` per Nome/Email ospite, `Button`, `FormAlert`; `role="status"` per la conferma.
+- `/stay/[token]`: `Card` arrivo e richieste, `Label htmlFor` + `Input`/`select` nativo (`nativeSelectClass`)/`textarea` (`nativeTextareaClass`), `Button`, `FormAlert`; testi e `role="status"` invariati.
+- `/invite/[token]`: `Card`, `Label htmlFor` per Password, `Button`, `FormAlert`.
+- Gate: typecheck PASS, lint PASS (solo warning Node sul root `package.json`), build PASS, E2E 41/41 PASS.
+
 
 ### 2026-12-18 — W5 (Admin e integrazioni: /users, /security, /integrations, /organization, /emails, /ical, /google, /migration, /onboarding)
 

@@ -1,4 +1,9 @@
 import { runClose } from '@/app/actions';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { apiFetch } from '@/lib/api';
 import type { CloseRunDto, MeDto } from '@resmart/contracts';
 
@@ -23,67 +28,70 @@ export default async function ClosePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-2">
-        <h2 className="text-xl font-semibold">Chiusura giornata</h2>
-        <p className="text-sm text-muted-foreground">
-          La chiusura posta le notti soggiornate, riconcilia e avanza la data aziendale una sola volta
-          (riprendibile in caso di interruzione).
-        </p>
+      <div className="flex flex-col gap-2">
+        <PageHeader
+          title="Chiusura giornata"
+          description="La chiusura posta le notti soggiornate, riconcilia e avanza la data aziendale una sola volta (riprendibile in caso di interruzione)."
+        />
         {businessDate ? (
           <p className="text-sm text-muted-foreground">
             Data aziendale corrente: <strong>{businessDate}</strong>
           </p>
         ) : null}
-      </section>
+      </div>
 
-      <section className="rounded-xl border border-border bg-card p-4">
-        {run ? (
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
-            <div>
-              <dt className="text-muted-foreground">Data</dt>
-              <dd className="font-medium">{run.businessDate}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Stato</dt>
-              <dd className="font-medium">{run.state}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Prossimo step</dt>
-              <dd className="font-medium">{run.step}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Notti postate</dt>
-              <dd className="font-medium">{run.postedNights}</dd>
-            </div>
-            {run.error ? (
-              <div className="col-span-2 md:col-span-4">
-                <dt className="text-muted-foreground">Errore</dt>
-                <dd className="text-destructive">{run.error}</dd>
+      <Card>
+        <CardContent>
+          {run ? (
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
+              <div>
+                <dt className="text-muted-foreground">Data</dt>
+                <dd className="font-medium">{run.businessDate}</dd>
               </div>
-            ) : null}
-          </dl>
-        ) : (
-          <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-            <p>La data aziendale corrente non risulta ancora chiusa.</p>
-            {lastClosed ? (
-              <p>
-                Ultima chiusura registrata: <strong>{lastClosed.businessDate}</strong> ({lastClosed.state},{' '}
-                {lastClosed.postedNights} notti postate).
-              </p>
-            ) : null}
-          </div>
-        )}
-      </section>
+              <div>
+                <dt className="text-muted-foreground">Stato</dt>
+                <dd className="font-medium">{run.state}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Prossimo step</dt>
+                <dd className="font-medium">{run.step}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Notti postate</dt>
+                <dd className="font-medium">{run.postedNights}</dd>
+              </div>
+              {run.error ? (
+                <div className="col-span-2 md:col-span-4">
+                  <dt className="text-muted-foreground">Errore</dt>
+                  <dd className="text-destructive">{run.error}</dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : (
+            <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+              <p>La data aziendale corrente non risulta ancora chiusa.</p>
+              {lastClosed ? (
+                <p>
+                  Ultima chiusura registrata: <strong>{lastClosed.businessDate}</strong> ({lastClosed.state},{' '}
+                  {lastClosed.postedNights} notti postate).
+                </p>
+              ) : null}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
-      <form action={runClose} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
-        <label className="flex flex-col gap-1 text-sm">
-          Data aziendale (opzionale)
-          <input name="businessDate" type="date" className="rounded-lg border border-input px-3 py-2" />
-        </label>
-        <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
-          Esegui chiusura
-        </button>
-      </form>
+      <Card>
+        <CardContent>
+          <form action={runClose} className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-2 text-sm">
+              <Label htmlFor="close-business-date">Data aziendale (opzionale)</Label>
+              <Input id="close-business-date" name="businessDate" type="date" />
+            </div>
+            <Button type="submit">Esegui chiusura</Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

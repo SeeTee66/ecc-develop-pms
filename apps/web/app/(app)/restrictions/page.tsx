@@ -2,6 +2,14 @@ import type { DateRestrictionDto, MeDto, RoomDto } from '@resmart/contracts';
 
 import { apiFetch } from '@/lib/api';
 import { removeRestriction, upsertRestriction } from '@/app/actions';
+import { FormAlert } from '@/components/form-alert';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { nativeSelectClass } from '@/lib/ui';
 
 const CHANNEL_LABEL: Record<DateRestrictionDto['channel'], string> = {
   all: 'Tutti i canali',
@@ -49,140 +57,140 @@ export default async function RestrictionsPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">Restrizioni di soggiorno</h2>
-        <p className="text-sm text-muted-foreground">
-          Stop-sell, minimo/massimo notti, chiusura in arrivo/partenza e anticipo minimo/massimo per data, camera e
-          canale. La regola più specifica prevale (camera+canale &gt; camera &gt; struttura+canale &gt; struttura) e ogni
-          offerta esclusa riporta il motivo. FR-06-03/06-05.
-        </p>
-        {sp.error ? (
-          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {sp.error === 'invalid'
-              ? 'Dati non validi: indica la data e almeno una regola, con valori coerenti.'
-              : 'Operazione non riuscita: riprova.'}
-          </p>
-        ) : null}
+      <PageHeader
+        title="Restrizioni di soggiorno"
+        description="Stop-sell, minimo/massimo notti, chiusura in arrivo/partenza e anticipo minimo/massimo per data, camera e canale. La regola più specifica prevale (camera+canale > camera > struttura+canale > struttura) e ogni offerta esclusa riporta il motivo. FR-06-03/06-05."
+      />
 
-        <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 text-sm">
-          <label className="flex flex-col gap-1">
-            Dal
-            <input name="from" type="date" defaultValue={from} required className="rounded-lg border border-input px-3 py-2" />
-          </label>
-          <label className="flex flex-col gap-1">
-            Al
-            <input name="to" type="date" defaultValue={to} required className="rounded-lg border border-input px-3 py-2" />
-          </label>
-          <button type="submit" className="rounded-lg border border-input px-4 py-2 hover:bg-muted/50">
-            Mostra
-          </button>
-        </form>
+      {sp.error ? (
+        <FormAlert>
+          {sp.error === 'invalid'
+            ? 'Dati non validi: indica la data e almeno una regola, con valori coerenti.'
+            : 'Operazione non riuscita: riprova.'}
+        </FormAlert>
+      ) : null}
 
-        <form action={upsertRestriction} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 text-sm" data-testid="restriction-form">
-          <label className="flex flex-col gap-1">
-            Data
-            <input name="stayDate" type="date" defaultValue={from} required className="rounded-lg border border-input px-3 py-2" />
-          </label>
-          <label className="flex flex-col gap-1">
-            Camera
-            <select name="roomId" defaultValue="" className="min-w-40 rounded-lg border border-input px-3 py-2">
-              <option value="">Tutta la struttura</option>
-              {roomList.map((room) => (
-                <option key={room.id} value={room.id}>
-                  {room.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            Canale
-            <select name="channel" defaultValue="all" className="rounded-lg border border-input px-3 py-2">
-              <option value="all">Tutti i canali</option>
-              <option value="direct">Front desk / diretto</option>
-              <option value="booking_engine">Booking engine</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            Min notti
-            <input name="minStay" type="number" min={1} placeholder="es. 3" className="w-24 rounded-lg border border-input px-3 py-2" />
-          </label>
-          <label className="flex flex-col gap-1">
-            Max notti
-            <input name="maxStay" type="number" min={1} placeholder="es. 14" className="w-24 rounded-lg border border-input px-3 py-2" />
-          </label>
-          <label className="flex flex-col gap-1">
-            Anticipo min (gg)
-            <input name="minAdvanceDays" type="number" min={0} placeholder="es. 2" className="w-24 rounded-lg border border-input px-3 py-2" />
-          </label>
-          <label className="flex flex-col gap-1">
-            Anticipo max (gg)
-            <input name="maxAdvanceDays" type="number" min={0} placeholder="es. 365" className="w-24 rounded-lg border border-input px-3 py-2" />
-          </label>
-          <label className="flex items-center gap-2 pb-2">
-            <input name="stopSell" type="checkbox" className="h-4 w-4" />
-            Stop-sell
-          </label>
-          <label className="flex items-center gap-2 pb-2">
-            <input name="closedToArrival" type="checkbox" className="h-4 w-4" />
-            Chiuso in arrivo
-          </label>
-          <label className="flex items-center gap-2 pb-2">
-            <input name="closedToDeparture" type="checkbox" className="h-4 w-4" />
-            Chiuso in partenza
-          </label>
-          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
-            Salva restrizione
-          </button>
-        </form>
-      </section>
+      <Card>
+        <CardContent>
+          <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="restrictions-from">Dal</Label>
+              <Input id="restrictions-from" name="from" type="date" defaultValue={from} required />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="restrictions-to">Al</Label>
+              <Input id="restrictions-to" name="to" type="date" defaultValue={to} required />
+            </div>
+            <Button type="submit" variant="outline">
+              Mostra
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
-      <section className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 font-medium">Data</th>
-              <th className="px-4 py-3 font-medium">Ambito</th>
-              <th className="px-4 py-3 font-medium">Canale</th>
-              <th className="px-4 py-3 font-medium">Regole</th>
-              <th className="px-4 py-3 font-medium">Azioni</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
-                  Nessuna restrizione nell’intervallo.
-                </td>
-              </tr>
-            ) : (
-              list.map((rule) => (
-                <tr key={rule.id} data-testid="restriction-row" className="border-b border-border/60 last:border-0">
-                  <td className="px-4 py-3">{rule.stayDate}</td>
-                  <td className="px-4 py-3">
-                    {rule.roomId ? roomList.find((r) => r.id === rule.roomId)?.name ?? 'Camera' : 'Tutta la struttura'}
-                  </td>
-                  <td className="px-4 py-3">{CHANNEL_LABEL[rule.channel]}</td>
-                  <td className="px-4 py-3">{describe(rule)}</td>
-                  <td className="px-4 py-3">
-                    <form action={removeRestriction} className="flex items-center gap-2">
-                      <input type="hidden" name="id" value={rule.id} />
-                      <input
-                        name="reason"
-                        required
-                        placeholder="motivo"
-                        className="w-32 rounded-lg border border-input px-2 py-1 text-xs"
-                      />
-                      <button type="submit" className="rounded-lg border border-input px-3 py-1 text-xs hover:bg-muted/50">
-                        Rimuovi
-                      </button>
-                    </form>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </section>
+      <Card>
+        <CardContent>
+          <form action={upsertRestriction} className="flex flex-wrap items-end gap-3 text-sm" data-testid="restriction-form">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="restriction-date">Data</Label>
+              <Input id="restriction-date" name="stayDate" type="date" defaultValue={from} required />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="restriction-room">Camera</Label>
+              <select id="restriction-room" name="roomId" defaultValue="" className={`${nativeSelectClass} min-w-40`}>
+                <option value="">Tutta la struttura</option>
+                {roomList.map((room) => (
+                  <option key={room.id} value={room.id}>
+                    {room.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="restriction-channel">Canale</Label>
+              <select id="restriction-channel" name="channel" defaultValue="all" className={`${nativeSelectClass} w-44`}>
+                <option value="all">Tutti i canali</option>
+                <option value="direct">Front desk / diretto</option>
+                <option value="booking_engine">Booking engine</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="restriction-min-stay">Min notti</Label>
+              <Input id="restriction-min-stay" name="minStay" type="number" min={1} placeholder="es. 3" className="w-24" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="restriction-max-stay">Max notti</Label>
+              <Input id="restriction-max-stay" name="maxStay" type="number" min={1} placeholder="es. 14" className="w-24" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="restriction-min-advance">Anticipo min (gg)</Label>
+              <Input id="restriction-min-advance" name="minAdvanceDays" type="number" min={0} placeholder="es. 2" className="w-24" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="restriction-max-advance">Anticipo max (gg)</Label>
+              <Input id="restriction-max-advance" name="maxAdvanceDays" type="number" min={0} placeholder="es. 365" className="w-24" />
+            </div>
+            <label className="flex items-center gap-2 pb-2">
+              <input name="stopSell" type="checkbox" className="h-4 w-4" />
+              Stop-sell
+            </label>
+            <label className="flex items-center gap-2 pb-2">
+              <input name="closedToArrival" type="checkbox" className="h-4 w-4" />
+              Chiuso in arrivo
+            </label>
+            <label className="flex items-center gap-2 pb-2">
+              <input name="closedToDeparture" type="checkbox" className="h-4 w-4" />
+              Chiuso in partenza
+            </label>
+            <Button type="submit">Salva restrizione</Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Data</TableHead>
+                <TableHead>Ambito</TableHead>
+                <TableHead>Canale</TableHead>
+                <TableHead>Regole</TableHead>
+                <TableHead>Azioni</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-20 text-center text-muted-foreground">
+                    Nessuna restrizione nell’intervallo.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                list.map((rule) => (
+                  <TableRow key={rule.id} data-testid="restriction-row">
+                    <TableCell>{rule.stayDate}</TableCell>
+                    <TableCell>
+                      {rule.roomId ? roomList.find((r) => r.id === rule.roomId)?.name ?? 'Camera' : 'Tutta la struttura'}
+                    </TableCell>
+                    <TableCell>{CHANNEL_LABEL[rule.channel]}</TableCell>
+                    <TableCell>{describe(rule)}</TableCell>
+                    <TableCell>
+                      <form action={removeRestriction} className="flex items-center gap-2">
+                        <input type="hidden" name="id" value={rule.id} />
+                        <Input name="reason" required placeholder="motivo" className="w-32" />
+                        <Button type="submit" variant="outline" size="sm">
+                          Rimuovi
+                        </Button>
+                      </form>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }

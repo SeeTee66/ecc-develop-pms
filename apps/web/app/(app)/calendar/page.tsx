@@ -1,6 +1,14 @@
 import { applyCalendarBatch } from '@/app/actions';
+import { FormAlert } from '@/components/form-alert';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { apiFetch } from '@/lib/api';
 import { BATCH_KINDS, buildBatchPayload, type BatchFields } from '@/lib/calendar-batch';
+import { nativeSelectClass } from '@/lib/ui';
 import type { CalendarPreviewDto, DateRateDto, MeDto, RoomDto } from '@resmart/contracts';
 
 const euro = (minor: number): string => (minor / 100).toFixed(2);
@@ -118,260 +126,272 @@ export default async function CalendarPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-2">
-        <h2 className="text-xl font-semibold">Calendario prezzi e restrizioni</h2>
-        <p className="text-sm text-muted-foreground">
-          Modifica in blocco prezzi e restrizioni per un intervallo, con anteprima e confronto notte per notte prima di
-          applicare. Il batch scrive solo le regole interne del PMS: nessun canale esterno viene dichiarato
-          sincronizzato. FR-06-06.
+      <PageHeader
+        title="Calendario prezzi e restrizioni"
+        description="Modifica in blocco prezzi e restrizioni per un intervallo, con anteprima e confronto notte per notte prima di applicare. Il batch scrive solo le regole interne del PMS: nessun canale esterno viene dichiarato sincronizzato. FR-06-06."
+      />
+
+      {sp.applied ? (
+        <p className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success" data-testid="batch-applied">
+          Batch applicato: {sp.applied} notti/regole scritte.
         </p>
-        {sp.applied ? (
-          <p className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success" data-testid="batch-applied">
-            Batch applicato: {sp.applied} notti/regole scritte.
-          </p>
-        ) : null}
-        {sp.error || previewError ? (
-          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {sp.error === 'stale' || previewError === 'stale'
-              ? 'Il calendario è cambiato dopo l’anteprima: ricarica il confronto e riapplica.'
-              : previewError === 'unsupported'
-                ? 'Una variazione percentuale richiede una singola camera: sulla struttura usa un prezzo assoluto.'
-                : 'Operazione non riuscita: verifica date, importo e tipo di modifica.'}
-          </p>
-        ) : null}
-      </section>
-
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 text-sm">
-        <label className="flex flex-col gap-1">
-          Camera
-          <select name="roomId" defaultValue={fields.roomId} className="min-w-44 rounded-lg border border-input px-3 py-2">
-            <option value="">Tutta la struttura</option>
-            {roomList.map((room) => (
-              <option key={room.id} value={room.id}>
-                {room.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          Dal
-          <input name="from" type="date" defaultValue={fields.dateFrom} required className="rounded-lg border border-input px-3 py-2" />
-        </label>
-        <label className="flex flex-col gap-1">
-          Al
-          <input name="to" type="date" defaultValue={fields.dateTo} required className="rounded-lg border border-input px-3 py-2" />
-        </label>
-        <label className="flex flex-col gap-1">
-          Tipo di modifica
-          <select name="kind" defaultValue={fields.kind} className="min-w-56 rounded-lg border border-input px-3 py-2">
-            {BATCH_KINDS.map((kind) => (
-              <option key={kind.value} value={kind.value}>
-                {kind.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          Importo (EUR)
-          <input
-            name="amountEuros"
-            type="number"
-            min="1"
-            step="0.01"
-            defaultValue={fields.amountEuros}
-            placeholder="120.00"
-            className="w-32 rounded-lg border border-input px-3 py-2"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          Variazione %
-          <input
-            name="deltaPct"
-            type="number"
-            min="-95"
-            max="500"
-            step="1"
-            defaultValue={fields.deltaPct}
-            placeholder="10"
-            className="w-24 rounded-lg border border-input px-3 py-2"
-          />
-        </label>
-        <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
-          Anteprima
-        </button>
-      </form>
-
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 text-sm" data-testid="restriction-batch-form">
-        <h3 className="w-full text-sm font-semibold uppercase tracking-wide text-muted-foreground">Restrizioni dell’intervallo</h3>
-        <input type="hidden" name="from" value={fields.dateFrom} />
-        <input type="hidden" name="to" value={fields.dateTo} />
-        <input type="hidden" name="roomId" value={fields.roomId} />
-        <input type="hidden" name="kind" value={fields.kind.startsWith('restrictions') ? fields.kind : 'restrictions_set'} />
-        <label className="flex flex-col gap-1">
-          Canale
-          <select name="channel" defaultValue={fields.channel} className="min-w-44 rounded-lg border border-input px-3 py-2">
-            <option value="all">Tutti i canali</option>
-            <option value="direct">Front desk / diretto</option>
-            <option value="booking_engine">Booking engine</option>
-          </select>
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="stopSell" defaultChecked={fields.stopSell} /> Stop-sell
-        </label>
-        <label className="flex flex-col gap-1">
-          Min notti
-          <input name="minStay" type="number" min="1" defaultValue={fields.minStay} className="w-24 rounded-lg border border-input px-3 py-2" />
-        </label>
-        <label className="flex flex-col gap-1">
-          Max notti
-          <input name="maxStay" type="number" min="1" defaultValue={fields.maxStay} className="w-24 rounded-lg border border-input px-3 py-2" />
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="closedToArrival" defaultChecked={fields.closedToArrival} /> Chiuso in arrivo
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="closedToDeparture" defaultChecked={fields.closedToDeparture} /> Chiuso in partenza
-        </label>
-        <label className="flex flex-col gap-1">
-          Anticipo minimo (gg)
-          <input name="minAdvanceDays" type="number" min="0" defaultValue={fields.minAdvanceDays} className="w-24 rounded-lg border border-input px-3 py-2" />
-        </label>
-        <label className="flex flex-col gap-1">
-          Anticipo massimo (gg)
-          <input name="maxAdvanceDays" type="number" min="0" defaultValue={fields.maxAdvanceDays} className="w-24 rounded-lg border border-input px-3 py-2" />
-        </label>
-        <button type="submit" className="rounded-lg border border-input px-4 py-2 hover:bg-muted">
-          Anteprima restrizioni
-        </button>
-      </form>
-
-      {preview ? (
-        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Anteprima — {kindLabel} · {preview.scope.label}
-            </h3>
-            <p className="text-sm text-muted-foreground" data-testid="preview-span">
-              {preview.span.from} → {preview.span.to} ({preview.span.days} giorni, {preview.scope.roomsAffected} camere)
-            </p>
-          </div>
-
-          {summary ? (
-            <p className="text-sm text-muted-foreground" data-testid="preview-summary">
-              Crea {summary.create} · Aggiorna {summary.update} · Rimuove {summary.remove} · Invariati {summary.unchanged} ·
-              Saltati {summary.skipped}
-            </p>
-          ) : null}
-
-          {preview.price ? (
-            <div className="flex flex-col gap-2">
-              <p className="text-sm text-muted-foreground">
-                Totale variazione: <strong data-testid="preview-total-delta">{euro(preview.price.totalDelta.amount)}</strong>{' '}
-                {preview.price.totalDelta.currency}
-              </p>
-              <table className="w-full text-left text-sm">
-                <thead className="text-muted-foreground">
-                  <tr>
-                    <th className="py-1 font-medium">Notte</th>
-                    <th className="py-1 font-medium">Prezzo attuale</th>
-                    <th className="py-1 font-medium">Proposto</th>
-                    <th className="py-1 font-medium">Differenza</th>
-                    <th className="py-1 font-medium">Esito</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.price.nights.map((night) => (
-                    <tr key={night.date} data-testid="preview-price-row" className="border-t border-border/60">
-                      <td className="py-1">{night.date}</td>
-                      <td className="py-1">
-                        {night.currentAmount ? euro(night.currentAmount.amount) : night.mixedPrices ? 'prezzi diversi' : '—'}
-                      </td>
-                      <td className="py-1">{night.overrideAfter ? euro(night.overrideAfter.amount) : '—'}</td>
-                      <td className="py-1">{night.delta ? euro(night.delta.amount) : '—'}</td>
-                      <td className="py-1">{ACTION_LABEL[night.action] ?? night.action}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-
-          {preview.restrictions ? (
-            <table className="w-full text-left text-sm">
-              <thead className="text-muted-foreground">
-                <tr>
-                  <th className="py-1 font-medium">Data</th>
-                  <th className="py-1 font-medium">Canale</th>
-                  <th className="py-1 font-medium">Prima</th>
-                  <th className="py-1 font-medium">Dopo</th>
-                  <th className="py-1 font-medium">Esito</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.restrictions.rows.map((row) => (
-                  <tr key={`${row.date}-${row.channel}`} data-testid="preview-restriction-row" className="border-t border-border/60">
-                    <td className="py-1">{row.date}</td>
-                    <td className="py-1">{CHANNEL_LABEL[row.channel] ?? row.channel}</td>
-                    <td className="py-1">{restrictionText(row.before)}</td>
-                    <td className="py-1">{restrictionText(row.after)}</td>
-                    <td className="py-1">{ACTION_LABEL[row.action] ?? row.action}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : null}
-
-          <p className="text-xs text-muted-foreground" data-testid="preview-channels">
-            Canali interni aggiornati: {preview.channels.applied.map((c) => CHANNEL_LABEL[c] ?? c).join(', ')} · canali
-            esterni sincronizzati: {preview.channels.externalSynced ? 'sì' : 'no'} — {preview.channels.note}
-          </p>
-
-          <form action={applyCalendarBatch} className="flex flex-wrap items-end gap-3 border-t border-border/60 pt-3">
-            {hiddenFields.map(([name, value]) => (
-              <input key={name} type="hidden" name={name} value={value} />
-            ))}
-            <input type="hidden" name="previewToken" value={preview.previewToken} />
-            <label className="flex flex-col gap-1 text-sm">
-              Motivo
-              <input name="reason" required className="min-w-64 rounded-lg border border-input px-3 py-2" placeholder="Alta stagione, pickup, chiusura canale…" />
-            </label>
-            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
-              Applica modifica
-            </button>
-          </form>
-        </section>
+      ) : null}
+      {sp.error || previewError ? (
+        <FormAlert>
+          {sp.error === 'stale' || previewError === 'stale'
+            ? 'Il calendario è cambiato dopo l’anteprima: ricarica il confronto e riapplica.'
+            : previewError === 'unsupported'
+              ? 'Una variazione percentuale richiede una singola camera: sulla struttura usa un prezzo assoluto.'
+              : 'Operazione non riuscita: verifica date, importo e tipo di modifica.'}
+        </FormAlert>
       ) : null}
 
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Prezzi espliciti nel periodo ({fields.roomId ? 'camera selezionata' : 'struttura'})
-        </h3>
-        {storedRows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nessun prezzo esplicito registrato per questo intervallo.</p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="text-muted-foreground">
-              <tr>
-                <th className="py-1 font-medium">Data</th>
-                <th className="py-1 font-medium">Prezzo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {storedRows.map((row) => (
-                <tr key={row.id} data-testid="calendar-rate-row" className="border-t border-border/60">
-                  <td className="py-1">{row.stayDate}</td>
-                  <td className="py-1">
-                    {euro(row.amount.amount)} {row.amount.currency}
-                  </td>
-                </tr>
+      <Card>
+        <CardContent>
+          <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="calendar-room">Camera</Label>
+              <select id="calendar-room" name="roomId" defaultValue={fields.roomId} className={`${nativeSelectClass} min-w-44`}>
+                <option value="">Tutta la struttura</option>
+                {roomList.map((room) => (
+                  <option key={room.id} value={room.id}>
+                    {room.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="calendar-from">Dal</Label>
+              <Input id="calendar-from" name="from" type="date" defaultValue={fields.dateFrom} required />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="calendar-to">Al</Label>
+              <Input id="calendar-to" name="to" type="date" defaultValue={fields.dateTo} required />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="calendar-kind">Tipo di modifica</Label>
+              <select id="calendar-kind" name="kind" defaultValue={fields.kind} className={`${nativeSelectClass} min-w-56`}>
+                {BATCH_KINDS.map((kind) => (
+                  <option key={kind.value} value={kind.value}>
+                    {kind.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="calendar-amount">Importo (EUR)</Label>
+              <Input
+                id="calendar-amount"
+                name="amountEuros"
+                type="number"
+                min="1"
+                step="0.01"
+                defaultValue={fields.amountEuros}
+                placeholder="120.00"
+                className="w-32"
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="calendar-delta">Variazione %</Label>
+              <Input
+                id="calendar-delta"
+                name="deltaPct"
+                type="number"
+                min="-95"
+                max="500"
+                step="1"
+                defaultValue={fields.deltaPct}
+                placeholder="10"
+                className="w-24"
+              />
+            </div>
+            <Button type="submit">Anteprima</Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent>
+          <form method="get" className="flex flex-wrap items-end gap-3 text-sm" data-testid="restriction-batch-form">
+            <h3 className="w-full text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              Restrizioni dell’intervallo
+            </h3>
+            <input type="hidden" name="from" value={fields.dateFrom} />
+            <input type="hidden" name="to" value={fields.dateTo} />
+            <input type="hidden" name="roomId" value={fields.roomId} />
+            <input type="hidden" name="kind" value={fields.kind.startsWith('restrictions') ? fields.kind : 'restrictions_set'} />
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="batch-channel">Canale</Label>
+              <select id="batch-channel" name="channel" defaultValue={fields.channel} className={`${nativeSelectClass} min-w-44`}>
+                <option value="all">Tutti i canali</option>
+                <option value="direct">Front desk / diretto</option>
+                <option value="booking_engine">Booking engine</option>
+              </select>
+            </div>
+            <label className="flex items-center gap-2 pb-2">
+              <input type="checkbox" name="stopSell" defaultChecked={fields.stopSell} /> Stop-sell
+            </label>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="batch-min-stay">Min notti</Label>
+              <Input id="batch-min-stay" name="minStay" type="number" min="1" defaultValue={fields.minStay} className="w-24" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="batch-max-stay">Max notti</Label>
+              <Input id="batch-max-stay" name="maxStay" type="number" min="1" defaultValue={fields.maxStay} className="w-24" />
+            </div>
+            <label className="flex items-center gap-2 pb-2">
+              <input type="checkbox" name="closedToArrival" defaultChecked={fields.closedToArrival} /> Chiuso in arrivo
+            </label>
+            <label className="flex items-center gap-2 pb-2">
+              <input type="checkbox" name="closedToDeparture" defaultChecked={fields.closedToDeparture} /> Chiuso in partenza
+            </label>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="batch-min-advance">Anticipo minimo (gg)</Label>
+              <Input id="batch-min-advance" name="minAdvanceDays" type="number" min="0" defaultValue={fields.minAdvanceDays} className="w-24" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="batch-max-advance">Anticipo massimo (gg)</Label>
+              <Input id="batch-max-advance" name="maxAdvanceDays" type="number" min="0" defaultValue={fields.maxAdvanceDays} className="w-24" />
+            </div>
+            <Button type="submit" variant="outline">
+              Anteprima restrizioni
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {preview ? (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>
+                Anteprima — {kindLabel} · {preview.scope.label}
+              </CardTitle>
+              <p className="text-sm text-muted-foreground" data-testid="preview-span">
+                {preview.span.from} → {preview.span.to} ({preview.span.days} giorni, {preview.scope.roomsAffected} camere)
+              </p>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {summary ? (
+              <p className="text-sm text-muted-foreground" data-testid="preview-summary">
+                Crea {summary.create} · Aggiorna {summary.update} · Rimuove {summary.remove} · Invariati {summary.unchanged} ·
+                Saltati {summary.skipped}
+              </p>
+            ) : null}
+
+            {preview.price ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm text-muted-foreground">
+                  Totale variazione: <strong data-testid="preview-total-delta">{euro(preview.price.totalDelta.amount)}</strong>{' '}
+                  {preview.price.totalDelta.currency}
+                </p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Notte</TableHead>
+                      <TableHead>Prezzo attuale</TableHead>
+                      <TableHead>Proposto</TableHead>
+                      <TableHead>Differenza</TableHead>
+                      <TableHead>Esito</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {preview.price.nights.map((night) => (
+                      <TableRow key={night.date} data-testid="preview-price-row">
+                        <TableCell>{night.date}</TableCell>
+                        <TableCell>
+                          {night.currentAmount ? euro(night.currentAmount.amount) : night.mixedPrices ? 'prezzi diversi' : '—'}
+                        </TableCell>
+                        <TableCell>{night.overrideAfter ? euro(night.overrideAfter.amount) : '—'}</TableCell>
+                        <TableCell>{night.delta ? euro(night.delta.amount) : '—'}</TableCell>
+                        <TableCell>{ACTION_LABEL[night.action] ?? night.action}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : null}
+
+            {preview.restrictions ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Data</TableHead>
+                    <TableHead>Canale</TableHead>
+                    <TableHead>Prima</TableHead>
+                    <TableHead>Dopo</TableHead>
+                    <TableHead>Esito</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {preview.restrictions.rows.map((row) => (
+                    <TableRow key={`${row.date}-${row.channel}`} data-testid="preview-restriction-row">
+                      <TableCell>{row.date}</TableCell>
+                      <TableCell>{CHANNEL_LABEL[row.channel] ?? row.channel}</TableCell>
+                      <TableCell>{restrictionText(row.before)}</TableCell>
+                      <TableCell>{restrictionText(row.after)}</TableCell>
+                      <TableCell>{ACTION_LABEL[row.action] ?? row.action}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : null}
+
+            <p className="text-xs text-muted-foreground" data-testid="preview-channels">
+              Canali interni aggiornati: {preview.channels.applied.map((c) => CHANNEL_LABEL[c] ?? c).join(', ')} · canali
+              esterni sincronizzati: {preview.channels.externalSynced ? 'sì' : 'no'} — {preview.channels.note}
+            </p>
+
+            <form action={applyCalendarBatch} className="flex flex-wrap items-end gap-3 border-t border-border/60 pt-3">
+              {hiddenFields.map(([name, value]) => (
+                <input key={name} type="hidden" name={name} value={value} />
               ))}
-            </tbody>
-          </table>
-        )}
-        {isPriceKind ? null : (
-          <p className="mt-2 text-xs text-muted-foreground">Le restrizioni dell’intervallo sono in “Restrizioni”.</p>
-        )}
-      </section>
+              <input type="hidden" name="previewToken" value={preview.previewToken} />
+              <div className="flex min-w-64 flex-col gap-2 text-sm">
+                <Label htmlFor="calendar-reason">Motivo</Label>
+                <Input id="calendar-reason" name="reason" required placeholder="Alta stagione, pickup, chiusura canale…" />
+              </div>
+              <Button type="submit">Applica modifica</Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            Prezzi espliciti nel periodo ({fields.roomId ? 'camera selezionata' : 'struttura'})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          {storedRows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nessun prezzo esplicito registrato per questo intervallo.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Data</TableHead>
+                  <TableHead>Prezzo</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {storedRows.map((row) => (
+                  <TableRow key={row.id} data-testid="calendar-rate-row">
+                    <TableCell>{row.stayDate}</TableCell>
+                    <TableCell>
+                      {euro(row.amount.amount)} {row.amount.currency}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          {isPriceKind ? null : (
+            <p className="text-xs text-muted-foreground">Le restrizioni dell’intervallo sono in “Restrizioni”.</p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

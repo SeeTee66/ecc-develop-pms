@@ -48,13 +48,24 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 - [x] **W0 — Setup e design tokens** (2026-12-18): `shadcn init` (preset `radix-nova`, base color neutral), `components.json`, `lib/utils.ts`, 15 primitivi (`button`, `card`, `input`, `label`, `select`, `badge`, `alert`, `table`, `skeleton`, `separator`, `dialog`, `sheet`, `dropdown-menu`, `tooltip`, `sonner`), token stone/oklch in `globals.css` (light+dark), `lib/theme.ts` + `lib/theme-cookie.ts`, root layout con `Toaster` + `TooltipProvider` + classe tema, `components/theme-toggle.tsx`, `app/(app)/loading.tsx`, `app/(app)/error.tsx`, `app/not-found.tsx`. Rimossi `next-themes` (dipendenza di `sonner.tsx` riscritto) e il font `Geist` di `next/font/google`. Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS.
 - [x] **W1 — Shell e navigazione** (2026-12-18): `app/(app)/layout.tsx` riscritto con `SidebarProvider` + `AppSidebar` (`components/app-sidebar.tsx`, client, gruppi Front office / Pricing / Ricavi e ospiti / Sistema, icona lucide per voce, stato attivo da `usePathname`, tooltip in modalità icona, `Sheet` su mobile), header con `SidebarTrigger`, nome struttura, data aziendale, `ThemeToggle` e logout nel footer; filtro permessi inalterato lato server (UX-01); contenuto in `max-w-6xl`. **Sweep token su tutte le viste** (36 file su 41): `bg-white`→`bg-card`, `border-stone-*`→`border-border`/`border-input`, `text-stone-*`→`text-foreground`/`text-muted-foreground`, bottoni primari `bg-stone-900`→`bg-primary`, stati `red/emerald/amber/sky`→`destructive/success/warning/info` con nuovi token (light+dark); nessuna classe palettes hardcoded residua. Verifica visiva su stack demo (login via cookie, `/rooms` e `/reservations` in light e dark): tema scuro leggibile, sidebar e header coerenti. Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS.
 - [x] **W2 — Core front desk** (2026-12-18): `/rooms`, `/reservations`, `/reservations/[id]`, `/stays`, `/housekeeping`, `/cashiering` su primitivi shadcn/ui.
-- [ ] **W3 — Pricing**: `/rates`, `/restrictions`, `/calendar`, `/revenue`, `/close`.
+- [x] **W3 — Pricing** (2026-12-18): `/rates`, `/restrictions`, `/calendar`, `/revenue`, `/close` su primitivi shadcn/ui.
 - [ ] **W4 — Operations**: `/planning`, `/analytics`, `/operations`, `/groups`, `/guests`, `/messages`, `/upsells`.
 - [ ] **W5 — Admin e integrazioni**: `/users`, `/security`, `/integrations`, `/organization`, `/emails`, `/ical`, `/google`, `/migration`, `/onboarding`.
 - [ ] **W6 — Pubbliche**: `/` (login), `/book/[slug]`, `/stay/[token]`, `/invite/[token]`.
 - [ ] **W7 — Chiusura**: `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`, bozza skill riutilizzabile.
 
 ## Registro
+
+### 2026-12-18 — W3 (Pricing: /rates, /restrictions, /calendar, /revenue, /close)
+
+- `/rates`: `PageHeader`, `FormAlert`, `Card` per nuovo piano, piano derivato, preventivo (involucro `<section>` perche un E2E seleziona `section` con il testo del preventivo), supplementi/sconti; `Label htmlFor` + `Input`/`select` nativo (`nativeSelectClass`), `Table` per preventivo, regole e piani; `quote-adjustments`/`quote-total`/`adjustment-row`/`flat-plan-form`/`derived-plan-form` invariati.
+- `/restrictions`: `PageHeader`, `FormAlert`, `Card` per filtro date e form restrizione (`restriction-form`), `Table` con `restriction-row`; checkbox native mantenute con label cliccabile.
+- `/calendar`: `PageHeader`, `FormAlert`, `batch-applied`, `Card` per anteprima prezzi e batch restrizioni, `Table` per anteprima notti, anteprima restrizioni e prezzi espliciti (`preview-price-row`, `preview-restriction-row`, `calendar-rate-row` invariati), `Input`+`Label` per `Motivo`.
+- `/revenue`: `PageHeader` (sostituito l `<header>` nativo), `FormAlert`, `Card` per filtri/generazione, raccomandazioni prezzi e permanenza minima; `Table` con `revenue-row`, `revenue-delta`, `restriction-row`, `restriction-suggested` invariati.
+- `/close`: `PageHeader`, `Card` per stato chiusura, `Card` con form `Esegui chiusura` (`Input` data aziendale).
+- Nessuna modifica a contratti API, migrazioni o logica di dominio. Nota: il wrappers `<section>` sul preventivo di `/rates` e richiesto dal selettore E2E esistente.
+- Gate: typecheck PASS, lint PASS (solo warning Node sul root `package.json`), build PASS, E2E 41/41 PASS.
+
 
 ### 2026-12-18 — W2 (completamento: /reservations/[id], /stays, /housekeeping, /cashiering)
 

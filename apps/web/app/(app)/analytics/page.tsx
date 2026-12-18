@@ -1,5 +1,12 @@
 import Link from 'next/link';
 
+import { FormAlert } from '@/components/form-alert';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { apiFetch } from '@/lib/api';
 
 interface MoneyDto {
@@ -52,127 +59,149 @@ export default async function AnalyticsPage({
   ]);
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <h2 className="text-xl font-semibold">Andamento commerciale</h2>
-        <p className="text-sm text-muted-foreground">
-          Occupazione, ADR e RevPAR sulle notti vendute (snapshot del prezzo di vendita), non sui listini attuali.
-        </p>
-        <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
-          <label className="flex flex-col gap-1">
-            Dal
-            <input
-              name="from"
-              type="date"
-              defaultValue={from}
-              className="rounded-lg border border-input px-3 py-2"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            Al
-            <input name="to" type="date" defaultValue={to} className="rounded-lg border border-input px-3 py-2" />
-          </label>
-          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
-            Aggiorna
-          </button>
-        </form>
-        {res.status > 299 ? (
-          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            Intervallo non valido: scegli due date con la seconda successiva alla prima.
-          </p>
-        ) : null}
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Andamento commerciale"
+        description="Occupazione, ADR e RevPAR sulle notti vendute (snapshot del prezzo di vendita), non sui listini attuali."
+      />
+
+      <Card>
+        <CardContent className="flex flex-col gap-3">
+          <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="analytics-from">Dal</Label>
+              <Input id="analytics-from" name="from" type="date" defaultValue={from} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="analytics-to">Al</Label>
+              <Input id="analytics-to" name="to" type="date" defaultValue={to} />
+            </div>
+            <Button type="submit">Aggiorna</Button>
+          </form>
+          {res.status > 299 ? (
+            <FormAlert>Intervallo non valido: scegli due date con la seconda successiva alla prima.</FormAlert>
+          ) : null}
+        </CardContent>
+      </Card>
 
       {res.status <= 299 ? (
         <>
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <article className="rounded-xl border border-border bg-card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Occupazione</h3>
-              <p className="mt-1 text-2xl font-semibold" data-testid="occupancy">
-                {(res.data.occupancy * 100).toFixed(1)}%
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {res.data.soldNights} di {res.data.availableNights} notti disponibili
-              </p>
-            </article>
-            <article className="rounded-xl border border-border bg-card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">ADR</h3>
-              <p className="mt-1 text-2xl font-semibold" data-testid="adr">
-                {euro(res.data.adr)}
-              </p>
-              <p className="text-xs text-muted-foreground">ricavo medio per notte venduta</p>
-            </article>
-            <article className="rounded-xl border border-border bg-card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">RevPAR</h3>
-              <p className="mt-1 text-2xl font-semibold" data-testid="revpar">
-                {euro(res.data.revpar)}
-              </p>
-              <p className="text-xs text-muted-foreground">ricavo per notte disponibile</p>
-            </article>
-            <article className="rounded-xl border border-border bg-card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ricavo camere</h3>
-              <p className="mt-1 text-2xl font-semibold" data-testid="revenue">
-                {euro(res.data.revenue)}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {res.data.rooms} camere · {res.data.days} giorni
-              </p>
-            </article>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Occupazione
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold" data-testid="occupancy">
+                  {(res.data.occupancy * 100).toFixed(1)}%
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {res.data.soldNights} di {res.data.availableNights} notti disponibili
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">ADR</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold" data-testid="adr">
+                  {euro(res.data.adr)}
+                </p>
+                <p className="text-xs text-muted-foreground">ricavo medio per notte venduta</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  RevPAR
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold" data-testid="revpar">
+                  {euro(res.data.revpar)}
+                </p>
+                <p className="text-xs text-muted-foreground">ricavo per notte disponibile</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Ricavo camere
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold" data-testid="revenue">
+                  {euro(res.data.revenue)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {res.data.rooms} camere · {res.data.days} giorni
+                </p>
+              </CardContent>
+            </Card>
           </section>
 
           {pace.status <= 299 ? (
-            <section className="rounded-xl border border-border bg-card p-4">
-              <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Pace e pickup (ultimi {pace.data.windowDays} giorni)
-              </h3>
-              <dl className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <dt className="text-xs text-muted-foreground">Occupazione on the books</dt>
-                  <dd className="text-lg font-semibold" data-testid="pace-occupancy">
-                    {(pace.data.onBooks.occupancy * 100).toFixed(1)}%
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Notti raccolte (pickup)</dt>
-                  <dd className="text-lg font-semibold" data-testid="pace-pickup-nights">
-                    {pace.data.pickup.roomNights}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Ricavo raccolto</dt>
-                  <dd className="text-lg font-semibold" data-testid="pace-pickup-revenue">
-                    {euro(pace.data.pickup.revenue)}
-                  </dd>
-                </div>
-              </dl>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Proiezione in sola lettura: nessun cambio prezzo automatico. Pickup = prenotazioni create dal{' '}
-                {pace.data.pickup.since.slice(0, 10)}.
-              </p>
-            </section>
+            <Card>
+              <CardHeader>
+                <CardTitle>Pace e pickup (ultimi {pace.data.windowDays} giorni)</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                <dl className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Occupazione on the books</dt>
+                    <dd className="text-lg font-semibold" data-testid="pace-occupancy">
+                      {(pace.data.onBooks.occupancy * 100).toFixed(1)}%
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Notti raccolte (pickup)</dt>
+                    <dd className="text-lg font-semibold" data-testid="pace-pickup-nights">
+                      {pace.data.pickup.roomNights}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Ricavo raccolto</dt>
+                    <dd className="text-lg font-semibold" data-testid="pace-pickup-revenue">
+                      {euro(pace.data.pickup.revenue)}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="text-xs text-muted-foreground">
+                  Proiezione in sola lettura: nessun cambio prezzo automatico. Pickup = prenotazioni create dal{' '}
+                  {pace.data.pickup.since.slice(0, 10)}.
+                </p>
+              </CardContent>
+            </Card>
           ) : null}
 
-          <section className="rounded-xl border border-border bg-card p-4">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Dettaglio per giorno</h3>
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="py-2">Data</th>
-                  <th className="py-2">Notti vendute</th>
-                  <th className="py-2">Ricavo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {res.data.byDay.map((day) => (
-                  <tr key={day.date} className="border-b border-border/60 last:border-0">
-                    <td className="py-2">{day.date}</td>
-                    <td className="py-2">{day.soldNights}</td>
-                    <td className="py-2">{euro(day.revenue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+          <Card>
+            <CardHeader>
+              <CardTitle>Dettaglio per giorno</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Data</TableHead>
+                    <TableHead>Notti vendute</TableHead>
+                    <TableHead>Ricavo</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {res.data.byDay.map((day) => (
+                    <TableRow key={day.date}>
+                      <TableCell>{day.date}</TableCell>
+                      <TableCell>{day.soldNights}</TableCell>
+                      <TableCell>{euro(day.revenue)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         </>
       ) : null}
 

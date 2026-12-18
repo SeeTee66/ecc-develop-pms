@@ -3,7 +3,15 @@ import Link from 'next/link';
 import type { FolioDto, ReservationDto, RoomDto, StayDto, UpsellOfferDto } from '@resmart/contracts';
 
 import { createUpsellOffer, deactivateUpsellOffer, sellUpsell } from '@/app/actions';
+import { FormAlert } from '@/components/form-alert';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { apiFetch } from '@/lib/api';
+import { nativeSelectClass } from '@/lib/ui';
 
 function money(amount: number, currency: string): string {
   return `${(amount / 100).toFixed(2)} ${currency}`;
@@ -53,142 +61,146 @@ export default async function UpsellsPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h2 className="text-xl font-semibold">Upselling</h2>
-        <p className="text-sm text-muted-foreground">
-          Catalogo delle offerte accessorie per la reception. Ogni offerta ha un prezzo esplicito; la vendita
-          addebita una sola volta il soggiorno in casa e resta tracciata sulla cassa.
+      <PageHeader
+        title="Upselling"
+        description="Catalogo delle offerte accessorie per la reception. Ogni offerta ha un prezzo esplicito; la vendita addebita una sola volta il soggiorno in casa e resta tracciata sulla cassa."
+      />
+
+      {sp.error ? (
+        <FormAlert>{ERROR_MESSAGE[sp.error] ?? ERROR_MESSAGE.invalid}</FormAlert>
+      ) : null}
+      {sp.sold ? (
+        <p data-testid="upsell-sold" className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
+          Offerta venduta: addebito registrato sulla cassa del soggiorno.
         </p>
-        {sp.error ? (
-          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {ERROR_MESSAGE[sp.error] ?? ERROR_MESSAGE.invalid}
-          </p>
-        ) : null}
-        {sp.sold ? (
-          <p data-testid="upsell-sold" className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
-            Offerta venduta: addebito registrato sulla cassa del soggiorno.
-          </p>
-        ) : null}
-      </header>
+      ) : null}
 
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Nuova offerta</h3>
-        <form action={createUpsellOffer} className="grid gap-3 sm:grid-cols-3">
-          <label className="flex flex-col gap-1 text-sm">
-            Nome offerta
-            <input name="name" required className="rounded-lg border border-input px-3 py-2" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Prezzo (EUR)
-            <input
-              name="price"
-              type="number"
-              min="0.01"
-              step="0.01"
-              inputMode="decimal"
-              required
-              className="rounded-lg border border-input px-3 py-2"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm sm:col-span-3">
-            Descrizione (facoltativa)
-            <input name="description" className="rounded-lg border border-input px-3 py-2" />
-          </label>
-          <button type="submit" className="justify-self-start rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
-            Crea offerta
-          </button>
-        </form>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Nuova offerta</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form action={createUpsellOffer} className="grid gap-3 sm:grid-cols-3">
+            <div className="flex flex-col gap-2 text-sm">
+              <Label htmlFor="upsell-name">Nome offerta</Label>
+              <Input id="upsell-name" name="name" required />
+            </div>
+            <div className="flex flex-col gap-2 text-sm">
+              <Label htmlFor="upsell-price">Prezzo (EUR)</Label>
+              <Input
+                id="upsell-price"
+                name="price"
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-2 text-sm sm:col-span-3">
+              <Label htmlFor="upsell-description">Descrizione (facoltativa)</Label>
+              <Input id="upsell-description" name="description" />
+            </div>
+            <Button type="submit" className="justify-self-start">
+              Crea offerta
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
-      <section className="space-y-3">
+      <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Catalogo</h3>
         {offerList.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nessuna offerta in catalogo.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Offerta</th>
-                  <th className="px-4 py-3 font-medium">Descrizione</th>
-                  <th className="px-4 py-3 font-medium">Prezzo</th>
-                  <th className="px-4 py-3 font-medium">Stato</th>
-                  <th className="px-4 py-3 font-medium">Azioni</th>
-                </tr>
-              </thead>
-              <tbody>
-                {offerList.map((offer) => (
-                  <tr key={offer.id} data-testid="upsell-offer" className="border-b border-border/60 last:border-0">
-                    <td className="px-4 py-3 font-medium">{offer.name}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{offer.description ?? '—'}</td>
-                    <td className="px-4 py-3" data-testid="upsell-offer-price">
-                      {money(offer.price.amount, offer.price.currency)}
-                    </td>
-                    <td className="px-4 py-3">{offer.active ? 'Attiva' : 'Ritirata'}</td>
-                    <td className="px-4 py-3">
-                      {offer.active ? (
-                        <form action={deactivateUpsellOffer}>
-                          <input type="hidden" name="id" value={offer.id} />
-                          <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
-                            Ritira
-                          </button>
-                        </form>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Card>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Offerta</TableHead>
+                    <TableHead>Descrizione</TableHead>
+                    <TableHead>Prezzo</TableHead>
+                    <TableHead>Stato</TableHead>
+                    <TableHead>Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {offerList.map((offer) => (
+                    <TableRow key={offer.id} data-testid="upsell-offer">
+                      <TableCell className="font-medium">{offer.name}</TableCell>
+                      <TableCell className="text-muted-foreground">{offer.description ?? '—'}</TableCell>
+                      <TableCell data-testid="upsell-offer-price">
+                        {money(offer.price.amount, offer.price.currency)}
+                      </TableCell>
+                      <TableCell>{offer.active ? 'Attiva' : 'Ritirata'}</TableCell>
+                      <TableCell>
+                        {offer.active ? (
+                          <form action={deactivateUpsellOffer}>
+                            <input type="hidden" name="id" value={offer.id} />
+                            <Button type="submit" variant="outline" size="sm">
+                              Ritira
+                            </Button>
+                          </form>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         )}
       </section>
 
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Vendi a un soggiorno in casa</h3>
-        <p className="mb-3 text-sm text-muted-foreground">
-          Serve un soggiorno con cassa aperta: l’addebito viene registrato sulla cassa e non può essere venduto due
-          volte sullo stesso soggiorno.
-        </p>
-        {sellable.length === 0 ? (
+      <Card>
+        <CardHeader>
+          <CardTitle>Vendi a un soggiorno in casa</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            Nessun soggiorno in casa con cassa aperta.{' '}
-            <Link href="/cashiering" className="underline">
-              Apri la cassa dalla pagina Cassa
-            </Link>
-            .
+            Serve un soggiorno con cassa aperta: l’addebito viene registrato sulla cassa e non può essere venduto due
+            volte sullo stesso soggiorno.
           </p>
-        ) : activeOffers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Crea prima un’offerta attiva nel catalogo.</p>
-        ) : (
-          <form action={sellUpsell} className="flex flex-wrap items-end gap-3">
-            <label className="flex min-w-72 flex-col gap-1 text-sm">
-              Soggiorno in casa (cassa aperta)
-              <select name="stayId" required className="rounded-lg border border-input px-3 py-2">
-                {sellable.map((stay) => (
-                  <option key={stay.id} value={stay.id}>
-                    {stayLabel(stay)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex min-w-56 flex-col gap-1 text-sm">
-              Offerta
-              <select name="offerId" required className="rounded-lg border border-input px-3 py-2">
-                {activeOffers.map((offer) => (
-                  <option key={offer.id} value={offer.id}>
-                    {offer.name} · {money(offer.price.amount, offer.price.currency)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
-              Vendi
-            </button>
-          </form>
-        )}
-      </section>
+          {sellable.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nessun soggiorno in casa con cassa aperta.{' '}
+              <Link href="/cashiering" className="underline">
+                Apri la cassa dalla pagina Cassa
+              </Link>
+              .
+            </p>
+          ) : activeOffers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Crea prima un’offerta attiva nel catalogo.</p>
+          ) : (
+            <form action={sellUpsell} className="flex flex-wrap items-end gap-3">
+              <div className="flex min-w-72 flex-col gap-2 text-sm">
+                <Label htmlFor="upsell-stay">Soggiorno in casa (cassa aperta)</Label>
+                <select id="upsell-stay" name="stayId" required className={nativeSelectClass}>
+                  {sellable.map((stay) => (
+                    <option key={stay.id} value={stay.id}>
+                      {stayLabel(stay)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex min-w-56 flex-col gap-2 text-sm">
+                <Label htmlFor="upsell-offer">Offerta</Label>
+                <select id="upsell-offer" name="offerId" required className={nativeSelectClass}>
+                  {activeOffers.map((offer) => (
+                    <option key={offer.id} value={offer.id}>
+                      {offer.name} · {money(offer.price.amount, offer.price.currency)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button type="submit">Vendi</Button>
+            </form>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

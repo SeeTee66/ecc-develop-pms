@@ -49,12 +49,25 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 - [x] **W1 — Shell e navigazione** (2026-12-18): `app/(app)/layout.tsx` riscritto con `SidebarProvider` + `AppSidebar` (`components/app-sidebar.tsx`, client, gruppi Front office / Pricing / Ricavi e ospiti / Sistema, icona lucide per voce, stato attivo da `usePathname`, tooltip in modalità icona, `Sheet` su mobile), header con `SidebarTrigger`, nome struttura, data aziendale, `ThemeToggle` e logout nel footer; filtro permessi inalterato lato server (UX-01); contenuto in `max-w-6xl`. **Sweep token su tutte le viste** (36 file su 41): `bg-white`→`bg-card`, `border-stone-*`→`border-border`/`border-input`, `text-stone-*`→`text-foreground`/`text-muted-foreground`, bottoni primari `bg-stone-900`→`bg-primary`, stati `red/emerald/amber/sky`→`destructive/success/warning/info` con nuovi token (light+dark); nessuna classe palettes hardcoded residua. Verifica visiva su stack demo (login via cookie, `/rooms` e `/reservations` in light e dark): tema scuro leggibile, sidebar e header coerenti. Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS.
 - [x] **W2 — Core front desk** (2026-12-18): `/rooms`, `/reservations`, `/reservations/[id]`, `/stays`, `/housekeeping`, `/cashiering` su primitivi shadcn/ui.
 - [x] **W3 — Pricing** (2026-12-18): `/rates`, `/restrictions`, `/calendar`, `/revenue`, `/close` su primitivi shadcn/ui.
-- [ ] **W4 — Operations**: `/planning`, `/analytics`, `/operations`, `/groups`, `/guests`, `/messages`, `/upsells`.
+- [x] **W4 — Operations** (2026-12-18): `/planning`, `/analytics`, `/operations`, `/groups`, `/guests`, `/messages`, `/upsells` su primitivi shadcn/ui.
 - [ ] **W5 — Admin e integrazioni**: `/users`, `/security`, `/integrations`, `/organization`, `/emails`, `/ical`, `/google`, `/migration`, `/onboarding`.
 - [ ] **W6 — Pubbliche**: `/` (login), `/book/[slug]`, `/stay/[token]`, `/invite/[token]`.
 - [ ] **W7 — Chiusura**: `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`, bozza skill riutilizzabile.
 
 ## Registro
+
+### 2026-12-18 — W4 (Operations: /planning, /analytics, /operations, /groups, /guests, /messages, /upsells)
+
+- `/planning`: `PageHeader`, `FormAlert`, `Card` per filtro, griglia camere x date con `Table` (celle con token `CELL_CLASS`, prima colonna sticky), distribuzione ARI, blocco inventario, elenco blocchi; mantenuto `p[role="status"]` per l esito del push e `placeholder="manutenzione"` sul campo motivo (selettore E2E).
+- `/analytics`: `PageHeader` (sostituito `<header>` nativo), `FormAlert`, quattro `Card` KPI (`occupancy`, `adr`, `revpar`, `revenue`), `Card` pace/pickup, `Card` dettaglio giornaliero con `Table`; testid invariati.
+- `/operations`: `PageHeader`, `Card` filtro, `Card` housekeeping, forecast e segmenti con `Table`; `operations-*` testid invariati.
+- `/groups`: `PageHeader`, `FormAlert`, `Card` nuovo contratto (select multiplo nativo `roomIds` con `nativeSelectClass`), contratti in `Card` con `group-block`/`group-room-nights`/`group-pickup-nights` invariati, `Button variant="destructive"` per il rilascio residuo.
+- `/guests`: `PageHeader`, `FormAlert`, `Card` ricerca, nuovo ospite e registro (`Table`); `Label htmlFor` su Nome/Cognome/Email.
+- `/messages`: `PageHeader`, `FormAlert`, conversazioni in `ul > li > Card`, `Label htmlFor` con id per conversazione su Oggetto/Testo, `role="status"` per invio e bozza AI, `ai-draft` invariato.
+- `/upsells`: `PageHeader`, `FormAlert`, `Card` nuova offerta, catalogo con `Table` (`upsell-offer`, `upsell-offer-price`), `Card` vendita con select nativi `stayId`/`offerId`; `upsell-sold` invariato.
+- Nessuna modifica a contratti API, migrazioni o logica di dominio; nessun selettore o testo E2E modificato.
+- Gate: typecheck PASS, lint PASS (solo warning Node sul root `package.json`), build PASS, E2E 41/41 PASS.
+
 
 ### 2026-12-18 — W3 (Pricing: /rates, /restrictions, /calendar, /revenue, /close)
 

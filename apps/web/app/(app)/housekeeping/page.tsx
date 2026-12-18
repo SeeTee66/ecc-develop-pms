@@ -37,38 +37,38 @@ export default async function HousekeepingPage({
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Housekeeping</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Coda operativa: il check-out crea automaticamente la pulizia della camera; le attività manuali coprono
           ispezioni e manutenzione.
         </p>
         {sp.error ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             Operazione non riuscita: verifica camera e titolo dell’attività.
           </p>
         ) : null}
 
-        <form method="get" className="flex items-end gap-3 rounded-xl border border-stone-200 bg-white p-4">
+        <form method="get" className="flex items-end gap-3 rounded-xl border border-border bg-card p-4">
           <label className="flex flex-col gap-1 text-sm">
             Stato
-            <select name="state" defaultValue={state ?? ''} className="rounded-lg border border-stone-300 px-3 py-2">
+            <select name="state" defaultValue={state ?? ''} className="rounded-lg border border-input px-3 py-2">
               <option value="">Tutti</option>
               <option value="pending">Da fare</option>
               <option value="in_progress">In corso</option>
               <option value="done">Completato</option>
             </select>
           </label>
-          <button type="submit" className="rounded-lg border border-stone-300 px-4 py-2 hover:bg-stone-100">
+          <button type="submit" className="rounded-lg border border-input px-4 py-2 hover:bg-muted">
             Filtra
           </button>
         </form>
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Nuova attività</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Nuova attività</h3>
         <form action={createTask} className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-sm">
             Camera
-            <select name="roomId" required className="min-w-36 rounded-lg border border-stone-300 px-3 py-2">
+            <select name="roomId" required className="min-w-36 rounded-lg border border-input px-3 py-2">
               {roomList.map((room) => (
                 <option key={room.id} value={room.id}>
                   {room.name}
@@ -78,7 +78,7 @@ export default async function HousekeepingPage({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Tipo
-            <select name="type" defaultValue="cleaning" className="rounded-lg border border-stone-300 px-3 py-2">
+            <select name="type" defaultValue="cleaning" className="rounded-lg border border-input px-3 py-2">
               <option value="cleaning">Pulizia</option>
               <option value="inspection">Ispezione</option>
               <option value="maintenance">Manutenzione</option>
@@ -86,13 +86,13 @@ export default async function HousekeepingPage({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Titolo
-            <input name="title" required placeholder="Pulizia camera" className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="title" required placeholder="Pulizia camera" className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Note
-            <input name="notes" placeholder="opzionale" className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="notes" placeholder="opzionale" className="rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
             Crea
           </button>
         </form>
@@ -100,11 +100,11 @@ export default async function HousekeepingPage({
 
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Guasti e manutenzione</h3>
-        <form action={createTicket} className="flex flex-wrap items-end gap-3 rounded-xl border border-stone-200 bg-white p-4">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Guasti e manutenzione</h3>
+        <form action={createTicket} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
           <label className="flex flex-col gap-1 text-sm">
             Camera
-            <select name="roomId" defaultValue="" className="min-w-32 rounded-lg border border-stone-300 px-3 py-2">
+            <select name="roomId" defaultValue="" className="min-w-32 rounded-lg border border-input px-3 py-2">
               <option value="">Area comune</option>
               {roomList.map((room) => (
                 <option key={room.id} value={room.id}>
@@ -115,7 +115,7 @@ export default async function HousekeepingPage({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Priorità
-            <select name="priority" defaultValue="2" className="rounded-lg border border-stone-300 px-3 py-2">
+            <select name="priority" defaultValue="2" className="rounded-lg border border-input px-3 py-2">
               <option value="1">Urgente</option>
               <option value="2">Normale</option>
               <option value="3">Bassa</option>
@@ -123,20 +123,20 @@ export default async function HousekeepingPage({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Titolo
-            <input name="title" required placeholder="Perdita condizionatore" className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="title" required placeholder="Perdita condizionatore" className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Descrizione
-            <input name="description" required placeholder="dettaglio del guasto" className="min-w-56 rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="description" required placeholder="dettaglio del guasto" className="min-w-56 rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
             Segnala
           </button>
         </form>
 
-        <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 text-stone-500">
+            <thead className="border-b border-border text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Camera</th>
                 <th className="px-4 py-3 font-medium">Guasto</th>
@@ -148,27 +148,27 @@ export default async function HousekeepingPage({
             <tbody>
               {ticketList.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-stone-500">
+                  <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
                     Nessun guasto aperto.
                   </td>
                 </tr>
               ) : (
                 ticketList.map((ticket) => (
-                  <tr key={ticket.id} className="border-b border-stone-100 last:border-0">
+                  <tr key={ticket.id} className="border-b border-border/60 last:border-0">
                     <td className="px-4 py-3 font-medium">
                       {ticket.roomId ? roomName.get(ticket.roomId) ?? ticket.roomId : 'Area comune'}
                     </td>
                     <td className="px-4 py-3">
                       {ticket.title}
-                      <span className="block text-xs text-stone-500">{ticket.description}</span>
+                      <span className="block text-xs text-muted-foreground">{ticket.description}</span>
                     </td>
                     <td className="px-4 py-3">{ticket.priority === 1 ? 'Urgente' : ticket.priority === 2 ? 'Normale' : 'Bassa'}</td>
                     <td className="px-4 py-3">{ticket.state === 'open' ? 'Aperto' : 'In lavorazione'}</td>
                     <td className="px-4 py-3">
                       <form action={resolveTicket} className="flex items-center gap-2">
                         <input type="hidden" name="id" value={ticket.id} />
-                        <input name="resolution" required placeholder="esito" className="w-32 rounded-lg border border-stone-300 px-2 py-1" />
-                        <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 hover:bg-stone-100">
+                        <input name="resolution" required placeholder="esito" className="w-32 rounded-lg border border-input px-2 py-1" />
+                        <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
                           Risolvi
                         </button>
                       </form>
@@ -181,9 +181,9 @@ export default async function HousekeepingPage({
         </div>
       </section>
 
-      <section className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+      <section className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-stone-200 text-stone-500">
+          <thead className="border-b border-border text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">Camera</th>
               <th className="px-4 py-3 font-medium">Tipo</th>
@@ -197,13 +197,13 @@ export default async function HousekeepingPage({
           <tbody>
             {taskList.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
                   Nessuna attività.
                 </td>
               </tr>
             ) : (
               taskList.map((task) => (
-                <tr key={task.id} className="border-b border-stone-100 last:border-0">
+                <tr key={task.id} className="border-b border-border/60 last:border-0">
                   <td className="px-4 py-3 font-medium">{roomName.get(task.roomId) ?? task.roomId}</td>
                   <td className="px-4 py-3">{TYPE_LABEL[task.type]}</td>
                   <td className="px-4 py-3">{task.title}</td>
@@ -212,21 +212,21 @@ export default async function HousekeepingPage({
                   <td className="px-4 py-3">{STATE_LABEL[task.state]}</td>
                   <td className="px-4 py-3">
                     {task.state === 'done' ? (
-                      <span className="text-stone-500">Chiusa</span>
+                      <span className="text-muted-foreground">Chiusa</span>
                     ) : (
                       <div className="flex flex-wrap items-center gap-2">
                         {!task.assignedTo ? (
                           <form action={assignTaskToMe}>
                             <input type="hidden" name="id" value={task.id} />
-                            <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 hover:bg-stone-100">
+                            <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
                               Assegna a me
                             </button>
                           </form>
                         ) : null}
                         <form action={completeTask} className="flex items-center gap-2">
                           <input type="hidden" name="id" value={task.id} />
-                          <input name="notes" placeholder="note" className="w-28 rounded-lg border border-stone-300 px-2 py-1" />
-                          <button type="submit" className="rounded-lg bg-stone-900 px-2 py-1 text-white hover:bg-stone-700">
+                          <input name="notes" placeholder="note" className="w-28 rounded-lg border border-input px-2 py-1" />
+                          <button type="submit" className="rounded-lg bg-primary px-2 py-1 text-primary-foreground hover:bg-primary/85">
                             Completa
                           </button>
                         </form>

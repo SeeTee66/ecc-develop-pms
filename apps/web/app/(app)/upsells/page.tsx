@@ -55,28 +55,28 @@ export default async function UpsellsPage({
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Upselling</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Catalogo delle offerte accessorie per la reception. Ogni offerta ha un prezzo esplicito; la vendita
           addebita una sola volta il soggiorno in casa e resta tracciata sulla cassa.
         </p>
         {sp.error ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {ERROR_MESSAGE[sp.error] ?? ERROR_MESSAGE.invalid}
           </p>
         ) : null}
         {sp.sold ? (
-          <p data-testid="upsell-sold" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <p data-testid="upsell-sold" className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
             Offerta venduta: addebito registrato sulla cassa del soggiorno.
           </p>
         ) : null}
       </header>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Nuova offerta</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Nuova offerta</h3>
         <form action={createUpsellOffer} className="grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1 text-sm">
             Nome offerta
-            <input name="name" required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="name" required className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Prezzo (EUR)
@@ -87,27 +87,27 @@ export default async function UpsellsPage({
               step="0.01"
               inputMode="decimal"
               required
-              className="rounded-lg border border-stone-300 px-3 py-2"
+              className="rounded-lg border border-input px-3 py-2"
             />
           </label>
           <label className="flex flex-col gap-1 text-sm sm:col-span-3">
             Descrizione (facoltativa)
-            <input name="description" className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="description" className="rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="justify-self-start rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+          <button type="submit" className="justify-self-start rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
             Crea offerta
           </button>
         </form>
       </section>
 
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Catalogo</h3>
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Catalogo</h3>
         {offerList.length === 0 ? (
-          <p className="text-sm text-stone-500">Nessuna offerta in catalogo.</p>
+          <p className="text-sm text-muted-foreground">Nessuna offerta in catalogo.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-stone-200 text-stone-500">
+              <thead className="border-b border-border text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">Offerta</th>
                   <th className="px-4 py-3 font-medium">Descrizione</th>
@@ -118,9 +118,9 @@ export default async function UpsellsPage({
               </thead>
               <tbody>
                 {offerList.map((offer) => (
-                  <tr key={offer.id} data-testid="upsell-offer" className="border-b border-stone-100 last:border-0">
+                  <tr key={offer.id} data-testid="upsell-offer" className="border-b border-border/60 last:border-0">
                     <td className="px-4 py-3 font-medium">{offer.name}</td>
-                    <td className="px-4 py-3 text-stone-600">{offer.description ?? '—'}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{offer.description ?? '—'}</td>
                     <td className="px-4 py-3" data-testid="upsell-offer-price">
                       {money(offer.price.amount, offer.price.currency)}
                     </td>
@@ -129,12 +129,12 @@ export default async function UpsellsPage({
                       {offer.active ? (
                         <form action={deactivateUpsellOffer}>
                           <input type="hidden" name="id" value={offer.id} />
-                          <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 hover:bg-stone-100">
+                          <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
                             Ritira
                           </button>
                         </form>
                       ) : (
-                        <span className="text-stone-500">—</span>
+                        <span className="text-muted-foreground">—</span>
                       )}
                     </td>
                   </tr>
@@ -145,14 +145,14 @@ export default async function UpsellsPage({
         )}
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-stone-500">Vendi a un soggiorno in casa</h3>
-        <p className="mb-3 text-sm text-stone-600">
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Vendi a un soggiorno in casa</h3>
+        <p className="mb-3 text-sm text-muted-foreground">
           Serve un soggiorno con cassa aperta: l’addebito viene registrato sulla cassa e non può essere venduto due
           volte sullo stesso soggiorno.
         </p>
         {sellable.length === 0 ? (
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-muted-foreground">
             Nessun soggiorno in casa con cassa aperta.{' '}
             <Link href="/cashiering" className="underline">
               Apri la cassa dalla pagina Cassa
@@ -160,12 +160,12 @@ export default async function UpsellsPage({
             .
           </p>
         ) : activeOffers.length === 0 ? (
-          <p className="text-sm text-stone-600">Crea prima un’offerta attiva nel catalogo.</p>
+          <p className="text-sm text-muted-foreground">Crea prima un’offerta attiva nel catalogo.</p>
         ) : (
           <form action={sellUpsell} className="flex flex-wrap items-end gap-3">
             <label className="flex min-w-72 flex-col gap-1 text-sm">
               Soggiorno in casa (cassa aperta)
-              <select name="stayId" required className="rounded-lg border border-stone-300 px-3 py-2">
+              <select name="stayId" required className="rounded-lg border border-input px-3 py-2">
                 {sellable.map((stay) => (
                   <option key={stay.id} value={stay.id}>
                     {stayLabel(stay)}
@@ -175,7 +175,7 @@ export default async function UpsellsPage({
             </label>
             <label className="flex min-w-56 flex-col gap-1 text-sm">
               Offerta
-              <select name="offerId" required className="rounded-lg border border-stone-300 px-3 py-2">
+              <select name="offerId" required className="rounded-lg border border-input px-3 py-2">
                 {activeOffers.map((offer) => (
                   <option key={offer.id} value={offer.id}>
                     {offer.name} · {money(offer.price.amount, offer.price.currency)}
@@ -183,7 +183,7 @@ export default async function UpsellsPage({
                 ))}
               </select>
             </label>
-            <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
               Vendi
             </button>
           </form>

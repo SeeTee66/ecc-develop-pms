@@ -46,42 +46,42 @@ export default async function MessagesPage({
     <div className="space-y-6">
       <header className="space-y-2">
         <h2 className="text-xl font-semibold">Messaggi ospiti</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Le comunicazioni restano sulla prenotazione e sono visibili all&apos;ospite nel portale. Provider in sandbox: lo stato
           registrato dice che il messaggio è stato preso in carico, non consegnato.
         </p>
       </header>
 
       {sp.sent ? (
-        <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <p role="status" className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
           Messaggio registrato sulla prenotazione.
         </p>
       ) : null}
       {sp.ai ? (
-        <p role="status" className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+        <p role="status" className="rounded-lg bg-info/10 px-3 py-2 text-sm text-info">
           Bozza AI generata: testo di supporto, nessun dato modificato.
         </p>
       ) : null}
       {sp.error ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           Messaggio non inviato: la prenotazione ha un indirizzo email?
         </p>
       ) : null}
 
       {inbox.status > 299 ? (
-        <p className="text-sm text-red-700">Inbox non disponibile.</p>
+        <p className="text-sm text-destructive">Inbox non disponibile.</p>
       ) : conversations.length === 0 ? (
-        <p className="rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-500">
+        <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
           Nessuna conversazione: aggiungi un&apos;email a una prenotazione per iniziare.
         </p>
       ) : (
         <ul className="space-y-4">
           {conversations.map((conversation) => (
-            <li key={conversation.reservationId} className="rounded-xl border border-stone-200 bg-white p-4">
+            <li key={conversation.reservationId} className="rounded-xl border border-border bg-card p-4">
               <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold">{conversation.guestName}</h3>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-muted-foreground">
                     {conversation.guestEmail ?? 'senza email'} · {conversation.checkIn} → {conversation.checkOut}
                   </p>
                 </div>
@@ -95,17 +95,17 @@ export default async function MessagesPage({
               {conversation.messages.length > 0 ? (
                 <ul className="mb-3 space-y-2 text-sm">
                   {conversation.messages.map((message) => (
-                    <li key={message.id} className="border-b border-stone-100 pb-2 last:border-0">
+                    <li key={message.id} className="border-b border-border/60 pb-2 last:border-0">
                       <p className="font-medium">{message.subject}</p>
-                      <p className="whitespace-pre-line text-stone-600">{message.body}</p>
-                      <p className="text-xs text-stone-400">
+                      <p className="whitespace-pre-line text-muted-foreground">{message.body}</p>
+                      <p className="text-xs text-muted-foreground">
                         {message.createdAt.slice(0, 16).replace('T', ' ')} · {message.status}
                       </p>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mb-3 text-sm text-stone-500">Nessun messaggio ancora inviato.</p>
+                <p className="mb-3 text-sm text-muted-foreground">Nessun messaggio ancora inviato.</p>
               )}
 
               <form action={sendGuestMessage} className="flex flex-wrap items-end gap-2 text-sm">
@@ -115,37 +115,37 @@ export default async function MessagesPage({
                   <input
                     name="subject"
                     placeholder={`Messaggio dalla struttura — ${conversation.checkIn}`}
-                    className="rounded-lg border border-stone-300 px-3 py-2"
+                    className="rounded-lg border border-input px-3 py-2"
                   />
                 </label>
                 <label className="flex flex-[2] flex-col gap-1">
                   Testo
-                  <input name="body" required className="rounded-lg border border-stone-300 px-3 py-2" />
+                  <input name="body" required className="rounded-lg border border-input px-3 py-2" />
                 </label>
-                <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+                <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
                   Invia
                 </button>
               </form>
 
-              <div className="mt-3 space-y-2 rounded-lg bg-sky-50 p-3">
+              <div className="mt-3 space-y-2 rounded-lg bg-info/10 p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-sky-800">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-info">
                     Bozza AI (sola lettura)
                   </p>
                   <form action={generateAiDraft}>
                     <input type="hidden" name="reservationId" value={conversation.reservationId} />
                     <input type="hidden" name="intent" value="general" />
-                    <button type="submit" className="rounded-lg border border-sky-300 px-3 py-1 text-xs text-sky-900 hover:bg-sky-100">
+                    <button type="submit" className="rounded-lg border border-info/40 px-3 py-1 text-xs text-info hover:bg-info/15">
                       Suggerisci risposta
                     </button>
                   </form>
                 </div>
                 {suggestions.get(conversation.reservationId) ? (
-                  <pre data-testid="ai-draft" className="whitespace-pre-wrap text-xs text-sky-900">
+                  <pre data-testid="ai-draft" className="whitespace-pre-wrap text-xs text-info">
                     {suggestions.get(conversation.reservationId)!.content}
                   </pre>
                 ) : (
-                  <p className="text-xs text-sky-800">
+                  <p className="text-xs text-info">
                     Nessuna bozza generata. Il testo resta un suggerimento: non invia nulla e non modifica la prenotazione.
                   </p>
                 )}

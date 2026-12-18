@@ -31,12 +31,12 @@ export default async function CashieringPage({
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Cassa</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Una cassa per soggiorno. Le notti sono addebitate una sola volta dal prezzo venduto; incassi e addebiti
           extra si aggiungono al giornale; la cassa si chiude solo a saldo zero.
         </p>
         {sp.error ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {sp.error === 'balance'
               ? 'La cassa non è in quadratura: il saldo deve essere zero per chiuderla.'
               : 'Operazione non riuscita: verifica importo, descrizione e cassa selezionata.'}
@@ -44,9 +44,9 @@ export default async function CashieringPage({
         ) : null}
       </section>
 
-      <section className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+      <section className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-stone-200 text-stone-500">
+          <thead className="border-b border-border text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">Soggiorno</th>
               <th className="px-4 py-3 font-medium">Camera</th>
@@ -60,7 +60,7 @@ export default async function CashieringPage({
           <tbody>
             {stayList.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
                   Nessun soggiorno aperto.
                 </td>
               </tr>
@@ -69,7 +69,7 @@ export default async function CashieringPage({
                 const folio = folioByStay.get(stay.id);
                 const reservation = reservationById.get(stay.reservationId);
                 return (
-                  <tr key={stay.id} className="border-b border-stone-100 last:border-0">
+                  <tr key={stay.id} className="border-b border-border/60 last:border-0">
                     <td className="px-4 py-3 font-medium">{reservation?.guestName ?? stay.reservationId}</td>
                     <td className="px-4 py-3">{roomName.get(stay.roomId) ?? stay.roomId}</td>
                     <td className="px-4 py-3">{folio ? `${euro(folio.charges.amount)} EUR` : '—'}</td>
@@ -82,7 +82,7 @@ export default async function CashieringPage({
                       {!folio ? (
                         <form action={openFolio}>
                           <input type="hidden" name="stayId" value={stay.id} />
-                          <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 hover:bg-stone-100">
+                          <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
                             Apri cassa
                           </button>
                         </form>
@@ -90,26 +90,26 @@ export default async function CashieringPage({
                         <div className="flex flex-col gap-2">
                           <form action={postFolioMovement} className="flex flex-wrap items-center gap-2">
                             <input type="hidden" name="folioId" value={folio.id} />
-                            <select name="type" defaultValue="payment" className="rounded-lg border border-stone-300 px-2 py-1">
+                            <select name="type" defaultValue="payment" className="rounded-lg border border-input px-2 py-1">
                               <option value="payment">Incasso</option>
                               <option value="charge">Addebito</option>
                             </select>
-                            <input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" className="w-24 rounded-lg border border-stone-300 px-2 py-1" />
-                            <input name="description" required placeholder="descrizione" className="w-36 rounded-lg border border-stone-300 px-2 py-1" />
-                            <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 hover:bg-stone-100">
+                            <input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" className="w-24 rounded-lg border border-input px-2 py-1" />
+                            <input name="description" required placeholder="descrizione" className="w-36 rounded-lg border border-input px-2 py-1" />
+                            <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
                               Registra
                             </button>
                           </form>
                           <form action={closeFolio} className="flex flex-wrap items-center gap-2">
                             <input type="hidden" name="folioId" value={folio.id} />
-                            <input name="reason" required placeholder="motivo chiusura" className="w-36 rounded-lg border border-stone-300 px-2 py-1" />
-                            <button type="submit" className="rounded-lg bg-stone-900 px-2 py-1 text-white hover:bg-stone-700">
+                            <input name="reason" required placeholder="motivo chiusura" className="w-36 rounded-lg border border-input px-2 py-1" />
+                            <button type="submit" className="rounded-lg bg-primary px-2 py-1 text-primary-foreground hover:bg-primary/85">
                               Chiudi cassa
                             </button>
                           </form>
                         </div>
                       ) : (
-                        <span className="text-stone-500">Chiusa</span>
+                        <span className="text-muted-foreground">Chiusa</span>
                       )}
                     </td>
                   </tr>
@@ -122,14 +122,14 @@ export default async function CashieringPage({
 
       {folioList.length > 0 ? (
         <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Giornale movimenti</h3>
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Giornale movimenti</h3>
           {folioList.map((folio) => (
-            <div key={folio.id} className="rounded-xl border border-stone-200 bg-white p-4">
-              <p className="mb-2 text-sm text-stone-600">
+            <div key={folio.id} className="rounded-xl border border-border bg-card p-4">
+              <p className="mb-2 text-sm text-muted-foreground">
                 Soggiorno {stayById.get(folio.stayId)?.reservationId ?? folio.stayId} · {folio.status === 'open' ? 'aperta' : 'chiusa'}
               </p>
               <table className="w-full text-left text-sm">
-                <thead className="text-stone-500">
+                <thead className="text-muted-foreground">
                   <tr>
                     <th className="py-1 font-medium">Tipo</th>
                     <th className="py-1 font-medium">Descrizione</th>
@@ -139,7 +139,7 @@ export default async function CashieringPage({
                 </thead>
                 <tbody>
                   {folio.movements.map((movement) => (
-                    <tr key={movement.id} className="border-t border-stone-100">
+                    <tr key={movement.id} className="border-t border-border/60">
                       <td className="py-1.5">{movement.type === 'charge' ? 'Addebito' : 'Incasso'}</td>
                       <td className="py-1.5">{movement.description}</td>
                       <td className="py-1.5">{movement.stayDate ?? '—'}</td>

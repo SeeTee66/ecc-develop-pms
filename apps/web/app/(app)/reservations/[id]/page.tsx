@@ -47,7 +47,7 @@ export default async function ReservationDetailPage({
         <Link href="/reservations" className="text-sm underline">
           ← Prenotazioni
         </Link>
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           Prenotazione non leggibile (HTTP {reservation.status}).
         </p>
       </div>
@@ -61,29 +61,29 @@ export default async function ReservationDetailPage({
   return (
     <div className="flex flex-col gap-6" data-testid="reservation-detail">
       <div className="flex flex-col gap-1">
-        <Link href="/reservations" className="text-sm text-stone-600 underline">
+        <Link href="/reservations" className="text-sm text-muted-foreground underline">
           ← Prenotazioni
         </Link>
         <h2 className="text-xl font-semibold">{r.guestName}</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           {r.roomName} · {r.checkIn} → {r.checkOut} · {nights} {nights === 1 ? 'notte' : 'notti'} ·{' '}
-          <span className="font-medium text-stone-800">{STATE_LABEL[r.state]}</span>
+          <span className="font-medium text-foreground">{STATE_LABEL[r.state]}</span>
         </p>
       </div>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Prezzo congelato
         </h3>
         {p === null ? (
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-muted-foreground">
             Nessuno snapshot di prezzo per questa prenotazione (riga precedente a T1.2) o prezzo non
             disponibile.
           </p>
         ) : (
           <div className="flex flex-col gap-3">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-stone-200 text-stone-500">
+              <thead className="border-b border-border text-muted-foreground">
                 <tr>
                   <th className="py-2 font-medium">Notte</th>
                   <th className="py-2 font-medium">Piano</th>
@@ -92,9 +92,9 @@ export default async function ReservationDetailPage({
               </thead>
               <tbody>
                 {p.nights.map((night) => (
-                  <tr key={night.date} className="border-b border-stone-100 last:border-0" data-testid="night-row">
+                  <tr key={night.date} className="border-b border-border/60 last:border-0" data-testid="night-row">
                     <td className="py-2">{night.date}</td>
-                    <td className="py-2 text-stone-500">{night.planId ? 'piano tariffario' : '—'}</td>
+                    <td className="py-2 text-muted-foreground">{night.planId ? 'piano tariffario' : '—'}</td>
                     <td className="py-2 text-right">{money(night.amount)}</td>
                   </tr>
                 ))}
@@ -103,21 +103,21 @@ export default async function ReservationDetailPage({
 
             <dl className="flex flex-col gap-1 text-sm">
               <div className="flex justify-between">
-                <dt className="text-stone-600">Subtotale notti</dt>
+                <dt className="text-muted-foreground">Subtotale notti</dt>
                 <dd data-testid="price-subtotal">{money(p.subtotal)}</dd>
               </div>
               {p.adjustments.map((line) => (
                 <div key={line.adjustmentId} className="flex justify-between" data-testid="adjustment-row">
-                  <dt className="text-stone-600">
-                    {line.name} <span className="text-stone-400">({line.detail})</span>
+                  <dt className="text-muted-foreground">
+                    {line.name} <span className="text-muted-foreground">({line.detail})</span>
                   </dt>
-                  <dd className={line.amount.amount < 0 ? 'text-emerald-700' : 'text-stone-800'}>
+                  <dd className={line.amount.amount < 0 ? 'text-success' : 'text-foreground'}>
                     {line.amount.amount > 0 ? '+' : ''}
                     {money(line.amount)}
                   </dd>
                 </div>
               ))}
-              <div className="flex justify-between border-t border-stone-200 pt-2 text-base font-semibold">
+              <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
                 <dt>Totale</dt>
                 <dd data-testid="price-total">{money(p.total)}</dd>
               </div>
@@ -126,9 +126,9 @@ export default async function ReservationDetailPage({
         )}
       </section>
 
-      <section className="grid gap-4 rounded-xl border border-stone-200 bg-white p-4 text-sm sm:grid-cols-2">
+      <section className="grid gap-4 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-2">
         <div className="flex flex-col gap-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Pagamento</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pagamento</h3>
           {r.payment ? (
             <p>
               {r.payment.status === 'paid'
@@ -138,38 +138,38 @@ export default async function ReservationDetailPage({
                   : 'Da pagare'}
             </p>
           ) : (
-            <p className="text-stone-500">Nessun importo incassato.</p>
+            <p className="text-muted-foreground">Nessun importo incassato.</p>
           )}
         </div>
         <div className="flex flex-col gap-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Cancellazione</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cancellazione</h3>
           {r.cancellation ? (
             <p>
               Politica {r.cancellation.code} — gratis fino al {r.cancellation.deadline}, poi penale{' '}
               {money(r.cancellation.penalty)}.
             </p>
           ) : (
-            <p className="text-stone-500">Nessuna politica registrata.</p>
+            <p className="text-muted-foreground">Nessuna politica registrata.</p>
           )}
         </div>
         <div className="flex flex-col gap-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Creata</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Creata</h3>
           <p>{formatInstant(r.createdAt)}</p>
         </div>
         <div className="flex flex-col gap-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Portale ospite</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Portale ospite</h3>
           {r.portalToken ? (
             <Link href={`/stay/${r.portalToken}`} className="underline">
               Apri il portale dell&apos;ospite
             </Link>
           ) : (
-            <p className="text-stone-500">Token non disponibile.</p>
+            <p className="text-muted-foreground">Token non disponibile.</p>
           )}
         </div>
       </section>
 
       {p ? (
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-muted-foreground">
           Prezzo congelato{p.pricedAt ? ` il ${formatInstant(p.pricedAt)}` : ''}. Le notti sono la fonte di
           verità del venduto; una modifica successiva delle tariffe non le riscrive.
         </p>

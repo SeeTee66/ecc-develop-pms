@@ -15,7 +15,7 @@ export default async function LoginPage() {
       <section className="flex w-full max-w-sm flex-col gap-6">
         <header className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">RESMART PMS</h1>
-          <p className="text-sm text-stone-600">Accedi con le credenziali della struttura.</p>
+          <p className="text-sm text-muted-foreground">Accedi con le credenziali della struttura.</p>
         </header>
         <LoginForm apiBaseUrl={API_URL} />
       </section>

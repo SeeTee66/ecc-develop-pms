@@ -19,7 +19,7 @@ export default async function IcalPage() {
     <div className="space-y-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">Canali iCal</h1>
-        <p className="max-w-3xl text-sm text-stone-600">
+        <p className="max-w-3xl text-sm text-muted-foreground">
           Sincronizzazione disponibilità con canali che offrono un calendario iCal. Blocca le notti già vendute e importa quelle
           occupate altrove: niente doppie vendite. <strong>Non trasporta prezzi</strong> — per i prezzi serve il channel manager o
           il booking engine diretto.
@@ -27,20 +27,20 @@ export default async function IcalPage() {
       </header>
 
       {rooms.length === 0 ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Crea prima almeno una camera.</p>
+        <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">Crea prima almeno una camera.</p>
       ) : (
         <>
           <IcalExportForm rooms={rooms} />
           <IcalImportForm rooms={rooms} />
 
           <section className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Feed configurati</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Feed configurati</h2>
             {feeds.length === 0 ? (
-              <p className="text-sm text-stone-500">Nessun feed: crea un link di export o aggiungi un calendario da importare.</p>
+              <p className="text-sm text-muted-foreground">Nessun feed: crea un link di export o aggiungi un calendario da importare.</p>
             ) : (
               <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+                  <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="py-2">Tipo</th>
                     <th className="py-2">Camera</th>
                     <th className="py-2">Etichetta</th>
@@ -51,20 +51,20 @@ export default async function IcalPage() {
                 </thead>
                 <tbody>
                   {feeds.map((feed) => (
-                    <tr key={feed.id} className="border-b border-stone-100 align-top">
+                    <tr key={feed.id} className="border-b border-border/60 align-top">
                       <td className="py-2">{feed.kind === 'export' ? 'Export' : 'Import'}</td>
                       <td className="py-2">{feed.roomName ?? '—'}</td>
                       <td className="py-2">{feed.label}</td>
-                      <td className="py-2 text-stone-500">
+                      <td className="py-2 text-muted-foreground">
                         {feed.lastSyncedAt ? new Date(feed.lastSyncedAt).toLocaleString('it-IT') : '—'}
                       </td>
                       <td className="py-2">
                         {feed.lastStatus === 'ok' ? (
-                          <span className="text-emerald-700">ok</span>
+                          <span className="text-success">ok</span>
                         ) : feed.lastStatus === 'error' ? (
-                          <span className="text-red-700" title={feed.lastError ?? ''}>errore</span>
+                          <span className="text-destructive" title={feed.lastError ?? ''}>errore</span>
                         ) : (
-                          <span className="text-stone-400">mai</span>
+                          <span className="text-muted-foreground">mai</span>
                         )}
                       </td>
                       <td className="space-x-2 py-2 text-right">
@@ -77,7 +77,7 @@ export default async function IcalPage() {
               </table>
             )}
             {imports.some((feed) => feed.lastError) ? (
-              <ul className="space-y-1 text-xs text-red-700">
+              <ul className="space-y-1 text-xs text-destructive">
                 {imports
                   .filter((feed) => feed.lastError)
                   .map((feed) => (
@@ -87,7 +87,7 @@ export default async function IcalPage() {
                   ))}
               </ul>
             ) : null}
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-muted-foreground">
               {exports.length} link di export attivi, {imports.length} calendari importati. Eliminando un feed di import i blocchi
               importati vengono rilasciati; eliminando un export il link smette di funzionare.
             </p>

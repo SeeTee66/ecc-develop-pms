@@ -46,7 +46,7 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 ## Onde
 
 - [x] **W0 — Setup e design tokens** (2026-12-18): `shadcn init` (preset `radix-nova`, base color neutral), `components.json`, `lib/utils.ts`, 15 primitivi (`button`, `card`, `input`, `label`, `select`, `badge`, `alert`, `table`, `skeleton`, `separator`, `dialog`, `sheet`, `dropdown-menu`, `tooltip`, `sonner`), token stone/oklch in `globals.css` (light+dark), `lib/theme.ts` + `lib/theme-cookie.ts`, root layout con `Toaster` + `TooltipProvider` + classe tema, `components/theme-toggle.tsx`, `app/(app)/loading.tsx`, `app/(app)/error.tsx`, `app/not-found.tsx`. Rimossi `next-themes` (dipendenza di `sonner.tsx` riscritto) e il font `Geist` di `next/font/google`. Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS.
-- [ ] **W1 — Shell e navigazione**: `app/(app)/layout.tsx` con `Sidebar` collassabile (shadcn sidebar) + `Sheet` su mobile, header con tenant/data aziendale/utente, `ThemeToggle`, logout; filtro permessi inalterato (UX-01).
+- [x] **W1 — Shell e navigazione** (2026-12-18): `app/(app)/layout.tsx` riscritto con `SidebarProvider` + `AppSidebar` (`components/app-sidebar.tsx`, client, gruppi Front office / Pricing / Ricavi e ospiti / Sistema, icona lucide per voce, stato attivo da `usePathname`, tooltip in modalità icona, `Sheet` su mobile), header con `SidebarTrigger`, nome struttura, data aziendale, `ThemeToggle` e logout nel footer; filtro permessi inalterato lato server (UX-01); contenuto in `max-w-6xl`. **Sweep token su tutte le viste** (36 file su 41): `bg-white`→`bg-card`, `border-stone-*`→`border-border`/`border-input`, `text-stone-*`→`text-foreground`/`text-muted-foreground`, bottoni primari `bg-stone-900`→`bg-primary`, stati `red/emerald/amber/sky`→`destructive/success/warning/info` con nuovi token (light+dark); nessuna classe palettes hardcoded residua. Verifica visiva su stack demo (login via cookie, `/rooms` e `/reservations` in light e dark): tema scuro leggibile, sidebar e header coerenti. Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS.
 - [ ] **W2 — Core front desk**: `/rooms` (vista pilota del pattern), `/reservations`, `/reservations/[id]`, `/stays`, `/housekeeping`, `/cashiering`.
 - [ ] **W3 — Pricing**: `/rates`, `/restrictions`, `/calendar`, `/revenue`, `/close`.
 - [ ] **W4 — Operations**: `/planning`, `/analytics`, `/operations`, `/groups`, `/guests`, `/messages`, `/upsells`.
@@ -55,6 +55,14 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 - [ ] **W7 — Chiusura**: `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`, bozza skill riutilizzabile.
 
 ## Registro
+
+### 2026-12-18 — W1
+
+- `pnpm dlx shadcn@latest add sidebar` (`components/ui/sidebar.tsx`, `hooks/use-mobile.ts`).
+- Nuovi componenti: `components/app-sidebar.tsx`; nuovo token set per gli stati: `--success`, `--warning`, `--info` (+ `-foreground`) in `globals.css` e relative utility in `@theme inline`.
+- Sweep meccanico dei colori hardcoded su `apps/web/app/**/*.tsx` (36 file): vedi W1 sopra. Le viste restano con `<button>`/`<input>`/`<table>` nativi: l'estrazione nei primitivi shadcn è il contenuto delle onde W2–W6.
+- Verificato a schermo con browser reale (stack demo, sessione iniettata via cookie): light `/rooms`, dark `/rooms` prima del sweep (difetto: card bianche con testo chiaro → corretto dal sweep), dark `/reservations` dopo il sweep.
+- Limite dichiarato: viewport del browser di verifica molto stretto (784 px), il controllo responsive desktop resta da fare.
 
 ### 2026-12-18 — W0
 

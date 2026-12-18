@@ -62,53 +62,53 @@ export default async function RevenuePage({
     <div className="space-y-6">
       <header className="space-y-2">
         <h2 className="text-xl font-semibold">Revenue assistito</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Suggerimenti di prezzo e di permanenza minima spiegati, calcolati da occupazione e pickup reali. Sono solo
           raccomandazioni: nessuna tariffa e nessuna restrizione viene modificata automaticamente (autonomia A1,
           DEC-07b/DEC-08).
         </p>
         {sp.error ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             Operazione non riuscita: intervallo non valido.
           </p>
         ) : null}
         <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
           <label className="flex flex-col gap-1">
             Dal
-            <input name="from" type="date" defaultValue={from} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="from" type="date" defaultValue={from} required className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1">
             Al
-            <input name="to" type="date" defaultValue={to} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="to" type="date" defaultValue={to} required className="rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg border border-stone-300 px-4 py-2 hover:bg-stone-50">
+          <button type="submit" className="rounded-lg border border-input px-4 py-2 hover:bg-muted/50">
             Mostra
           </button>
         </form>
         <form action={generateRevenueSuggestions} className="flex flex-wrap items-end gap-3 text-sm">
           <label className="flex flex-col gap-1">
             Dal
-            <input name="from" type="date" defaultValue={from} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="from" type="date" defaultValue={from} required className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1">
             Al
-            <input name="to" type="date" defaultValue={to} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="to" type="date" defaultValue={to} required className="rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
             Genera suggerimenti
           </button>
         </form>
       </header>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Raccomandazioni</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Raccomandazioni</h3>
         {suggestions.status > 299 ? (
-          <p className="text-sm text-red-700">Suggerimenti non disponibili.</p>
+          <p className="text-sm text-destructive">Suggerimenti non disponibili.</p>
         ) : suggestions.data.length === 0 ? (
-          <p className="text-sm text-stone-500">Nessun suggerimento per l’intervallo scelto.</p>
+          <p className="text-sm text-muted-foreground">Nessun suggerimento per l’intervallo scelto.</p>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-stone-500">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="py-2">Camera</th>
                 <th className="py-2">Data</th>
@@ -122,24 +122,24 @@ export default async function RevenuePage({
             </thead>
             <tbody>
               {suggestions.data.map((s) => (
-                <tr key={s.id} data-testid="revenue-row" className="border-b border-stone-100 last:border-0">
+                <tr key={s.id} data-testid="revenue-row" className="border-b border-border/60 last:border-0">
                   <td className="py-2">{s.roomName}</td>
                   <td className="py-2">{s.date}</td>
                   <td className="py-2">{money(s.currentRate.amount, s.currentRate.currency)}</td>
                   <td className="py-2 font-medium">{money(s.suggestedRate.amount, s.suggestedRate.currency)}</td>
-                  <td className={`py-2 ${s.deltaPct > 0 ? "text-emerald-700" : "text-amber-700"}`} data-testid="revenue-delta">
+                  <td className={`py-2 ${s.deltaPct > 0 ? "text-success" : "text-warning"}`} data-testid="revenue-delta">
                     {s.deltaPct > 0 ? "+" : ""}
                     {s.deltaPct}%
                   </td>
                   <td className="py-2">{Math.round(s.occupancy * 100)}%</td>
-                  <td className="max-w-md py-2 text-xs text-stone-600">{s.rationale}</td>
+                  <td className="max-w-md py-2 text-xs text-muted-foreground">{s.rationale}</td>
                   <td className="py-2">
                     <form action={dismissRevenueSuggestion}>
                       <input type="hidden" name="id" value={s.id} />
                       <input type="hidden" name="from" value={from} />
                       <input type="hidden" name="to" value={to} />
 
-                      <button type="submit" className="rounded-lg border border-stone-300 px-3 py-1 text-xs hover:bg-stone-50">
+                      <button type="submit" className="rounded-lg border border-input px-3 py-1 text-xs hover:bg-muted/50">
                         Ignora
                       </button>
                     </form>
@@ -151,28 +151,28 @@ export default async function RevenuePage({
         )}
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Permanenza minima</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Permanenza minima</h3>
         <form action={generateRestrictionSuggestions} className="mb-4 flex flex-wrap items-end gap-3 text-sm">
           <label className="flex flex-col gap-1">
             Dal
-            <input name="from" type="date" defaultValue={from} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="from" type="date" defaultValue={from} required className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1">
             Al
-            <input name="to" type="date" defaultValue={to} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="to" type="date" defaultValue={to} required className="rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
             Genera restrizioni
           </button>
         </form>
         {restrictions.status > 299 ? (
-          <p className="text-sm text-red-700">Suggerimenti di restrizione non disponibili.</p>
+          <p className="text-sm text-destructive">Suggerimenti di restrizione non disponibili.</p>
         ) : restrictions.data.length === 0 ? (
-          <p className="text-sm text-stone-500">Nessun consiglio di permanenza minima per l’intervallo scelto.</p>
+          <p className="text-sm text-muted-foreground">Nessun consiglio di permanenza minima per l’intervallo scelto.</p>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-stone-500">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="py-2">Camera</th>
                 <th className="py-2">Data</th>
@@ -185,7 +185,7 @@ export default async function RevenuePage({
             </thead>
             <tbody>
               {restrictions.data.map((r) => (
-                <tr key={r.id} data-testid="restriction-row" className="border-b border-stone-100 last:border-0">
+                <tr key={r.id} data-testid="restriction-row" className="border-b border-border/60 last:border-0">
                   <td className="py-2">{r.roomName}</td>
                   <td className="py-2">{r.date}</td>
                   <td className="py-2">{nights(r.currentMinStay)}</td>
@@ -193,13 +193,13 @@ export default async function RevenuePage({
                     {nights(r.suggestedMinStay)}
                   </td>
                   <td className="py-2">{Math.round(r.occupancy * 100)}%</td>
-                  <td className="max-w-md py-2 text-xs text-stone-600">{r.rationale}</td>
+                  <td className="max-w-md py-2 text-xs text-muted-foreground">{r.rationale}</td>
                   <td className="py-2">
                     <form action={dismissRestrictionSuggestion}>
                       <input type="hidden" name="id" value={r.id} />
                       <input type="hidden" name="from" value={from} />
                       <input type="hidden" name="to" value={to} />
-                      <button type="submit" className="rounded-lg border border-stone-300 px-3 py-1 text-xs hover:bg-stone-50">
+                      <button type="submit" className="rounded-lg border border-input px-3 py-1 text-xs hover:bg-muted/50">
                         Ignora
                       </button>
                     </form>

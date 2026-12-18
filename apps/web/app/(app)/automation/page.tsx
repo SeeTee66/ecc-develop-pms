@@ -60,40 +60,40 @@ export default async function AutomationPage({
     <div className="space-y-6">
       <header className="space-y-2">
         <h2 className="text-xl font-semibold">Automazioni</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Regole deterministiche sugli eventi del gestionale. Le azioni consentite sono solo attività operative: nessun
           pagamento, messaggio o cambio prezzo. Una stessa causa produce un solo effetto per regola.
         </p>
         {sp.error ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             Operazione non riuscita: nome duplicato, dati non validi o automazioni in pausa.
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
           <form action={toggleAutomationPause}>
             <input type="hidden" name="paused" value={settings.data.paused ? "false" : "true"} />
-            <button type="submit" className={`rounded-lg border px-4 py-2 text-sm ${settings.data.paused ? "border-amber-300 bg-amber-50 text-amber-800" : "border-stone-300 hover:bg-stone-50"}`}>
+            <button type="submit" className={`rounded-lg border px-4 py-2 text-sm ${settings.data.paused ? "border-warning/40 bg-warning/10 text-warning" : "border-input hover:bg-muted/50"}`}>
               {settings.data.paused ? "Automazioni in pausa — riprendi" : "Pausa automazioni"}
             </button>
           </form>
           <form action={runAutomationDispatch}>
-            <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-sm text-white hover:bg-stone-700">
+            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/85">
               Elabora eventi
             </button>
           </form>
         </div>
       </header>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Nuova regola</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Nuova regola</h3>
         <form action={createAutomationRule} className="grid gap-3 sm:grid-cols-4">
           <label className="flex flex-col gap-1 text-sm">
             Nome
-            <input name="name" required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="name" required className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Evento
-            <select name="eventType" required className="rounded-lg border border-stone-300 px-3 py-2">
+            <select name="eventType" required className="rounded-lg border border-input px-3 py-2">
               {Object.entries(EVENT_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -103,7 +103,7 @@ export default async function AutomationPage({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Attività
-            <select name="taskType" required className="rounded-lg border border-stone-300 px-3 py-2">
+            <select name="taskType" required className="rounded-lg border border-input px-3 py-2">
               {Object.entries(TASK_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -113,21 +113,21 @@ export default async function AutomationPage({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Titolo attività
-            <input name="title" required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="title" required className="rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="justify-self-start rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+          <button type="submit" className="justify-self-start rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
             Crea regola
           </button>
         </form>
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Regole</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Regole</h3>
         {rules.data.length === 0 ? (
-          <p className="text-sm text-stone-500">Nessuna regola configurata.</p>
+          <p className="text-sm text-muted-foreground">Nessuna regola configurata.</p>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-stone-500">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="py-2">Nome</th>
                 <th className="py-2">Evento</th>
@@ -138,7 +138,7 @@ export default async function AutomationPage({
             </thead>
             <tbody>
               {rules.data.map((rule) => (
-                <tr key={rule.id} data-testid="automation-rule" className="border-b border-stone-100 last:border-0">
+                <tr key={rule.id} data-testid="automation-rule" className="border-b border-border/60 last:border-0">
                   <td className="py-2">{rule.name}</td>
                   <td className="py-2">{EVENT_LABEL[rule.eventType] ?? rule.eventType}</td>
                   <td className="py-2">{rule.title}</td>
@@ -147,7 +147,7 @@ export default async function AutomationPage({
                     <form action={toggleAutomationRule}>
                       <input type="hidden" name="id" value={rule.id} />
                       <input type="hidden" name="enabled" value={rule.enabled ? "false" : "true"} />
-                      <button type="submit" className="rounded-lg border border-stone-300 px-3 py-1 text-xs hover:bg-stone-50">
+                      <button type="submit" className="rounded-lg border border-input px-3 py-1 text-xs hover:bg-muted/50">
                         {rule.enabled ? "Disattiva" : "Attiva"}
                       </button>
                     </form>
@@ -159,13 +159,13 @@ export default async function AutomationPage({
         )}
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Registro esecuzioni</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Registro esecuzioni</h3>
         {runs.data.length === 0 ? (
-          <p className="text-sm text-stone-500">Nessuna esecuzione registrata.</p>
+          <p className="text-sm text-muted-foreground">Nessuna esecuzione registrata.</p>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-stone-500">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="py-2">Regola</th>
                 <th className="py-2">Evento</th>
@@ -175,11 +175,11 @@ export default async function AutomationPage({
             </thead>
             <tbody>
               {runs.data.map((run) => (
-                <tr key={run.id} data-testid="automation-run" className="border-b border-stone-100 last:border-0">
+                <tr key={run.id} data-testid="automation-run" className="border-b border-border/60 last:border-0">
                   <td className="py-2">{run.ruleName}</td>
                   <td className="py-2">{EVENT_LABEL[run.eventType] ?? run.eventType}</td>
                   <td className="py-2">{STATUS_LABEL[run.status]}</td>
-                  <td className="py-2 text-xs text-stone-600">{run.detail ?? "—"}</td>
+                  <td className="py-2 text-xs text-muted-foreground">{run.detail ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

@@ -49,7 +49,7 @@ export default async function ReservationsPage({
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Prenotazioni</h2>
         {sp.error ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {sp.error === 'conflict'
               ? 'Camera non disponibile per le date richieste.'
               : sp.error === 'restricted'
@@ -58,16 +58,16 @@ export default async function ReservationsPage({
           </p>
         ) : null}
 
-        <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-stone-200 bg-white p-4">
+        <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
           <label className="flex flex-col gap-1 text-sm">
             Dal
-            <input name="from" type="date" defaultValue={sp.from} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="from" type="date" defaultValue={sp.from} required className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Al
-            <input name="to" type="date" defaultValue={sp.to} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="to" type="date" defaultValue={sp.to} required className="rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg border border-stone-300 px-4 py-2 hover:bg-stone-100">
+          <button type="submit" className="rounded-lg border border-input px-4 py-2 hover:bg-muted">
             Verifica disponibilità
           </button>
         </form>
@@ -75,12 +75,12 @@ export default async function ReservationsPage({
         {availability ? (
           <div className="flex flex-wrap gap-2 text-sm">
             {availability.rooms.length === 0 ? (
-              <span className="text-stone-500">Nessuna camera in struttura.</span>
+              <span className="text-muted-foreground">Nessuna camera in struttura.</span>
             ) : (
               availability.rooms.map((r) => (
                 <span
                   key={r.roomId}
-                  className={`rounded-full px-3 py-1 ${r.sellable ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-600'}`}
+                  className={`rounded-full px-3 py-1 ${r.sellable ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}
                 >
                   {r.name}: {r.sellable ? 'vendibile' : r.reason === 'booked' ? 'occupata' : r.reason === 'restricted' ? 'vincolata' : 'fuori servizio'}
                 </span>
@@ -90,12 +90,12 @@ export default async function ReservationsPage({
         ) : null}
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Nuova prenotazione</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Nuova prenotazione</h3>
         <form action={createReservation} className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-sm">
             Camera
-            <select name="roomId" required defaultValue={roomList[0]?.id ?? ''} className="min-w-40 rounded-lg border border-stone-300 px-3 py-2">
+            <select name="roomId" required defaultValue={roomList[0]?.id ?? ''} className="min-w-40 rounded-lg border border-input px-3 py-2">
               {roomList.map((room) => (
                 <option key={room.id} value={room.id}>
                   {room.name}
@@ -105,29 +105,29 @@ export default async function ReservationsPage({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Check-in
-            <input name="checkIn" type="date" defaultValue={sp.from} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="checkIn" type="date" defaultValue={sp.from} required className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Check-out
-            <input name="checkOut" type="date" defaultValue={sp.to} required className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="checkOut" type="date" defaultValue={sp.to} required className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Ospite
-            <input name="guestName" required placeholder="Mario Rossi" className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="guestName" required placeholder="Mario Rossi" className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Email ospite (facoltativa)
-            <input name="guestEmail" type="email" placeholder="ospite@example.com" className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="guestEmail" type="email" placeholder="ospite@example.com" className="rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
             Prenota
           </button>
         </form>
       </section>
 
-      <section className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+      <section className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-stone-200 text-stone-500">
+          <thead className="border-b border-border text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">Ospite</th>
               <th className="px-4 py-3 font-medium">Camera</th>
@@ -141,13 +141,13 @@ export default async function ReservationsPage({
           <tbody>
             {list.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
                   Nessuna prenotazione.
                 </td>
               </tr>
             ) : (
               list.map((reservation) => (
-                <tr key={reservation.id} className="border-b border-stone-100 last:border-0">
+                <tr key={reservation.id} className="border-b border-border/60 last:border-0">
                   <td className="px-4 py-3 font-medium"><Link href={"/reservations/" + reservation.id} className="underline">{reservation.guestName}</Link></td>
                   <td className="px-4 py-3">{reservation.roomName}</td>
                   <td className="px-4 py-3">
@@ -173,7 +173,7 @@ export default async function ReservationsPage({
                           <input type="hidden" name="id" value={reservation.id} />
                           <input type="hidden" name="to" value={step.to} />
                           <input type="hidden" name="reason" value={`azione da interfaccia (${step.label})`} />
-                          <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 hover:bg-stone-100">
+                          <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
                             {step.label}
                           </button>
                         </form>

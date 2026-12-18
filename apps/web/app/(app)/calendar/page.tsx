@@ -120,18 +120,18 @@ export default async function CalendarPage({
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Calendario prezzi e restrizioni</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Modifica in blocco prezzi e restrizioni per un intervallo, con anteprima e confronto notte per notte prima di
           applicare. Il batch scrive solo le regole interne del PMS: nessun canale esterno viene dichiarato
           sincronizzato. FR-06-06.
         </p>
         {sp.applied ? (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" data-testid="batch-applied">
+          <p className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success" data-testid="batch-applied">
             Batch applicato: {sp.applied} notti/regole scritte.
           </p>
         ) : null}
         {sp.error || previewError ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {sp.error === 'stale' || previewError === 'stale'
               ? 'Il calendario è cambiato dopo l’anteprima: ricarica il confronto e riapplica.'
               : previewError === 'unsupported'
@@ -141,10 +141,10 @@ export default async function CalendarPage({
         ) : null}
       </section>
 
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-stone-200 bg-white p-4 text-sm">
+      <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 text-sm">
         <label className="flex flex-col gap-1">
           Camera
-          <select name="roomId" defaultValue={fields.roomId} className="min-w-44 rounded-lg border border-stone-300 px-3 py-2">
+          <select name="roomId" defaultValue={fields.roomId} className="min-w-44 rounded-lg border border-input px-3 py-2">
             <option value="">Tutta la struttura</option>
             {roomList.map((room) => (
               <option key={room.id} value={room.id}>
@@ -155,15 +155,15 @@ export default async function CalendarPage({
         </label>
         <label className="flex flex-col gap-1">
           Dal
-          <input name="from" type="date" defaultValue={fields.dateFrom} required className="rounded-lg border border-stone-300 px-3 py-2" />
+          <input name="from" type="date" defaultValue={fields.dateFrom} required className="rounded-lg border border-input px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1">
           Al
-          <input name="to" type="date" defaultValue={fields.dateTo} required className="rounded-lg border border-stone-300 px-3 py-2" />
+          <input name="to" type="date" defaultValue={fields.dateTo} required className="rounded-lg border border-input px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1">
           Tipo di modifica
-          <select name="kind" defaultValue={fields.kind} className="min-w-56 rounded-lg border border-stone-300 px-3 py-2">
+          <select name="kind" defaultValue={fields.kind} className="min-w-56 rounded-lg border border-input px-3 py-2">
             {BATCH_KINDS.map((kind) => (
               <option key={kind.value} value={kind.value}>
                 {kind.label}
@@ -180,7 +180,7 @@ export default async function CalendarPage({
             step="0.01"
             defaultValue={fields.amountEuros}
             placeholder="120.00"
-            className="w-32 rounded-lg border border-stone-300 px-3 py-2"
+            className="w-32 rounded-lg border border-input px-3 py-2"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -193,23 +193,23 @@ export default async function CalendarPage({
             step="1"
             defaultValue={fields.deltaPct}
             placeholder="10"
-            className="w-24 rounded-lg border border-stone-300 px-3 py-2"
+            className="w-24 rounded-lg border border-input px-3 py-2"
           />
         </label>
-        <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+        <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
           Anteprima
         </button>
       </form>
 
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-stone-200 bg-white p-4 text-sm" data-testid="restriction-batch-form">
-        <h3 className="w-full text-sm font-semibold uppercase tracking-wide text-stone-500">Restrizioni dell’intervallo</h3>
+      <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 text-sm" data-testid="restriction-batch-form">
+        <h3 className="w-full text-sm font-semibold uppercase tracking-wide text-muted-foreground">Restrizioni dell’intervallo</h3>
         <input type="hidden" name="from" value={fields.dateFrom} />
         <input type="hidden" name="to" value={fields.dateTo} />
         <input type="hidden" name="roomId" value={fields.roomId} />
         <input type="hidden" name="kind" value={fields.kind.startsWith('restrictions') ? fields.kind : 'restrictions_set'} />
         <label className="flex flex-col gap-1">
           Canale
-          <select name="channel" defaultValue={fields.channel} className="min-w-44 rounded-lg border border-stone-300 px-3 py-2">
+          <select name="channel" defaultValue={fields.channel} className="min-w-44 rounded-lg border border-input px-3 py-2">
             <option value="all">Tutti i canali</option>
             <option value="direct">Front desk / diretto</option>
             <option value="booking_engine">Booking engine</option>
@@ -220,11 +220,11 @@ export default async function CalendarPage({
         </label>
         <label className="flex flex-col gap-1">
           Min notti
-          <input name="minStay" type="number" min="1" defaultValue={fields.minStay} className="w-24 rounded-lg border border-stone-300 px-3 py-2" />
+          <input name="minStay" type="number" min="1" defaultValue={fields.minStay} className="w-24 rounded-lg border border-input px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1">
           Max notti
-          <input name="maxStay" type="number" min="1" defaultValue={fields.maxStay} className="w-24 rounded-lg border border-stone-300 px-3 py-2" />
+          <input name="maxStay" type="number" min="1" defaultValue={fields.maxStay} className="w-24 rounded-lg border border-input px-3 py-2" />
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="closedToArrival" defaultChecked={fields.closedToArrival} /> Chiuso in arrivo
@@ -234,30 +234,30 @@ export default async function CalendarPage({
         </label>
         <label className="flex flex-col gap-1">
           Anticipo minimo (gg)
-          <input name="minAdvanceDays" type="number" min="0" defaultValue={fields.minAdvanceDays} className="w-24 rounded-lg border border-stone-300 px-3 py-2" />
+          <input name="minAdvanceDays" type="number" min="0" defaultValue={fields.minAdvanceDays} className="w-24 rounded-lg border border-input px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1">
           Anticipo massimo (gg)
-          <input name="maxAdvanceDays" type="number" min="0" defaultValue={fields.maxAdvanceDays} className="w-24 rounded-lg border border-stone-300 px-3 py-2" />
+          <input name="maxAdvanceDays" type="number" min="0" defaultValue={fields.maxAdvanceDays} className="w-24 rounded-lg border border-input px-3 py-2" />
         </label>
-        <button type="submit" className="rounded-lg border border-stone-300 px-4 py-2 hover:bg-stone-100">
+        <button type="submit" className="rounded-lg border border-input px-4 py-2 hover:bg-muted">
           Anteprima restrizioni
         </button>
       </form>
 
       {preview ? (
-        <section className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-4">
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Anteprima — {kindLabel} · {preview.scope.label}
             </h3>
-            <p className="text-sm text-stone-600" data-testid="preview-span">
+            <p className="text-sm text-muted-foreground" data-testid="preview-span">
               {preview.span.from} → {preview.span.to} ({preview.span.days} giorni, {preview.scope.roomsAffected} camere)
             </p>
           </div>
 
           {summary ? (
-            <p className="text-sm text-stone-600" data-testid="preview-summary">
+            <p className="text-sm text-muted-foreground" data-testid="preview-summary">
               Crea {summary.create} · Aggiorna {summary.update} · Rimuove {summary.remove} · Invariati {summary.unchanged} ·
               Saltati {summary.skipped}
             </p>
@@ -265,12 +265,12 @@ export default async function CalendarPage({
 
           {preview.price ? (
             <div className="flex flex-col gap-2">
-              <p className="text-sm text-stone-600">
+              <p className="text-sm text-muted-foreground">
                 Totale variazione: <strong data-testid="preview-total-delta">{euro(preview.price.totalDelta.amount)}</strong>{' '}
                 {preview.price.totalDelta.currency}
               </p>
               <table className="w-full text-left text-sm">
-                <thead className="text-stone-500">
+                <thead className="text-muted-foreground">
                   <tr>
                     <th className="py-1 font-medium">Notte</th>
                     <th className="py-1 font-medium">Prezzo attuale</th>
@@ -281,7 +281,7 @@ export default async function CalendarPage({
                 </thead>
                 <tbody>
                   {preview.price.nights.map((night) => (
-                    <tr key={night.date} data-testid="preview-price-row" className="border-t border-stone-100">
+                    <tr key={night.date} data-testid="preview-price-row" className="border-t border-border/60">
                       <td className="py-1">{night.date}</td>
                       <td className="py-1">
                         {night.currentAmount ? euro(night.currentAmount.amount) : night.mixedPrices ? 'prezzi diversi' : '—'}
@@ -298,7 +298,7 @@ export default async function CalendarPage({
 
           {preview.restrictions ? (
             <table className="w-full text-left text-sm">
-              <thead className="text-stone-500">
+              <thead className="text-muted-foreground">
                 <tr>
                   <th className="py-1 font-medium">Data</th>
                   <th className="py-1 font-medium">Canale</th>
@@ -309,7 +309,7 @@ export default async function CalendarPage({
               </thead>
               <tbody>
                 {preview.restrictions.rows.map((row) => (
-                  <tr key={`${row.date}-${row.channel}`} data-testid="preview-restriction-row" className="border-t border-stone-100">
+                  <tr key={`${row.date}-${row.channel}`} data-testid="preview-restriction-row" className="border-t border-border/60">
                     <td className="py-1">{row.date}</td>
                     <td className="py-1">{CHANNEL_LABEL[row.channel] ?? row.channel}</td>
                     <td className="py-1">{restrictionText(row.before)}</td>
@@ -321,36 +321,36 @@ export default async function CalendarPage({
             </table>
           ) : null}
 
-          <p className="text-xs text-stone-500" data-testid="preview-channels">
+          <p className="text-xs text-muted-foreground" data-testid="preview-channels">
             Canali interni aggiornati: {preview.channels.applied.map((c) => CHANNEL_LABEL[c] ?? c).join(', ')} · canali
             esterni sincronizzati: {preview.channels.externalSynced ? 'sì' : 'no'} — {preview.channels.note}
           </p>
 
-          <form action={applyCalendarBatch} className="flex flex-wrap items-end gap-3 border-t border-stone-100 pt-3">
+          <form action={applyCalendarBatch} className="flex flex-wrap items-end gap-3 border-t border-border/60 pt-3">
             {hiddenFields.map(([name, value]) => (
               <input key={name} type="hidden" name={name} value={value} />
             ))}
             <input type="hidden" name="previewToken" value={preview.previewToken} />
             <label className="flex flex-col gap-1 text-sm">
               Motivo
-              <input name="reason" required className="min-w-64 rounded-lg border border-stone-300 px-3 py-2" placeholder="Alta stagione, pickup, chiusura canale…" />
+              <input name="reason" required className="min-w-64 rounded-lg border border-input px-3 py-2" placeholder="Alta stagione, pickup, chiusura canale…" />
             </label>
-            <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
               Applica modifica
             </button>
           </form>
         </section>
       ) : null}
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Prezzi espliciti nel periodo ({fields.roomId ? 'camera selezionata' : 'struttura'})
         </h3>
         {storedRows.length === 0 ? (
-          <p className="text-sm text-stone-500">Nessun prezzo esplicito registrato per questo intervallo.</p>
+          <p className="text-sm text-muted-foreground">Nessun prezzo esplicito registrato per questo intervallo.</p>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="text-stone-500">
+            <thead className="text-muted-foreground">
               <tr>
                 <th className="py-1 font-medium">Data</th>
                 <th className="py-1 font-medium">Prezzo</th>
@@ -358,7 +358,7 @@ export default async function CalendarPage({
             </thead>
             <tbody>
               {storedRows.map((row) => (
-                <tr key={row.id} data-testid="calendar-rate-row" className="border-t border-stone-100">
+                <tr key={row.id} data-testid="calendar-rate-row" className="border-t border-border/60">
                   <td className="py-1">{row.stayDate}</td>
                   <td className="py-1">
                     {euro(row.amount.amount)} {row.amount.currency}
@@ -369,7 +369,7 @@ export default async function CalendarPage({
           </table>
         )}
         {isPriceKind ? null : (
-          <p className="mt-2 text-xs text-stone-500">Le restrizioni dell’intervallo sono in “Restrizioni”.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Le restrizioni dell’intervallo sono in “Restrizioni”.</p>
         )}
       </section>
     </div>

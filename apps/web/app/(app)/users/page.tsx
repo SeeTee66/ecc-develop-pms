@@ -47,11 +47,11 @@ export default async function UsersPage({
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Utenti</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Account della proprieta e ruolo assegnato. Il ruolo decide cosa l utente vede e puo fare: ogni
           operazione resta verificata dal server, la navigazione mostra solo le aree consentite.
         </p>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Un account disattivato non puo accedere e le sessioni gia aperte smettono di funzionare subito;
           lo storico resta consultabile nell audit. Riattivandolo servono nuove credenziali di accesso:
           i token precedenti restano revocati.
@@ -59,33 +59,33 @@ export default async function UsersPage({
       </section>
 
       {error ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       ) : null}
 
       {sp.invited ? (
-        <p data-testid="invite-link" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <p data-testid="invite-link" className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
           Invito creato. Link da consegnare alla persona:{' '}
           <code className="break-all font-mono text-xs">{sp.invited}</code>
         </p>
       ) : null}
 
       {canManage ? (
-        <section className="rounded-xl border border-stone-200 bg-white p-4">
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Nuovo utente</h3>
+        <section className="rounded-xl border border-border bg-card p-4">
+          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Nuovo utente</h3>
           <form action={createStaffUser} data-testid="user-form" className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-sm">
               Nome
-              <input name="name" required className="rounded-lg border border-stone-300 px-3 py-2" />
+              <input name="name" required className="rounded-lg border border-input px-3 py-2" />
             </label>
             <label className="flex flex-col gap-1 text-sm">
               Email
-              <input name="email" type="email" required className="rounded-lg border border-stone-300 px-3 py-2" />
+              <input name="email" type="email" required className="rounded-lg border border-input px-3 py-2" />
             </label>
             <label className="flex flex-col gap-1 text-sm">
               Ruolo
-              <select name="role" required defaultValue="reception" className="rounded-lg border border-stone-300 px-3 py-2">
+              <select name="role" required defaultValue="reception" className="rounded-lg border border-input px-3 py-2">
                 {Object.entries(ROLE_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
@@ -95,28 +95,28 @@ export default async function UsersPage({
             </label>
             <label className="flex flex-col gap-1 text-sm">
               Password iniziale
-              <input name="password" type="password" required minLength={8} className="rounded-lg border border-stone-300 px-3 py-2" />
+              <input name="password" type="password" required minLength={8} className="rounded-lg border border-input px-3 py-2" />
             </label>
-            <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">
+            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
               Crea utente
             </button>
           </form>
 
-          <h3 className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-stone-500">
+          <h3 className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Invita un collega (sceglie lui la password)
           </h3>
           <form action={createStaffInvite} data-testid="invite-form" className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-sm">
               Nome
-              <input name="name" required className="rounded-lg border border-stone-300 px-3 py-2" />
+              <input name="name" required className="rounded-lg border border-input px-3 py-2" />
             </label>
             <label className="flex flex-col gap-1 text-sm">
               Email
-              <input name="email" type="email" required className="rounded-lg border border-stone-300 px-3 py-2" />
+              <input name="email" type="email" required className="rounded-lg border border-input px-3 py-2" />
             </label>
             <label className="flex flex-col gap-1 text-sm">
               Ruolo
-              <select name="role" required defaultValue="reception" className="rounded-lg border border-stone-300 px-3 py-2">
+              <select name="role" required defaultValue="reception" className="rounded-lg border border-input px-3 py-2">
                 {Object.entries(ROLE_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
@@ -124,16 +124,16 @@ export default async function UsersPage({
                 ))}
               </select>
             </label>
-            <button type="submit" className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium hover:bg-stone-100">
+            <button type="submit" className="rounded-lg border border-input px-4 py-2 text-sm font-medium hover:bg-muted">
               Invia invito
             </button>
           </form>
         </section>
       ) : null}
 
-      <section className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
         <table className="w-full text-sm">
-          <thead className="bg-stone-100 text-left text-xs uppercase tracking-wide text-stone-500">
+          <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-2">Nome</th>
               <th className="px-4 py-2">Email</th>
@@ -144,21 +144,21 @@ export default async function UsersPage({
           </thead>
           <tbody>
             {list.map((user) => (
-              <tr key={user.id} data-testid="user-row" className="border-t border-stone-100">
+              <tr key={user.id} data-testid="user-row" className="border-t border-border/60">
                 <td className="px-4 py-2">{user.name}</td>
                 <td className="px-4 py-2">{user.email}</td>
                 <td className="px-4 py-2">{ROLE_LABELS[user.role] ?? user.role}</td>
                 <td className="px-4 py-2" data-testid="user-status">
                   {user.status === 'disabled' ? (
-                    <span className="rounded-full bg-stone-200 px-2 py-0.5 text-xs text-stone-700">Disattivato</span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground/80">Disattivato</span>
                   ) : (
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">Attivo</span>
+                    <span className="rounded-full bg-success/10 px-2 py-0.5 text-xs text-success">Attivo</span>
                   )}
                 </td>
                 {canManage ? (
                   <td className="px-4 py-2">
                     {user.id === ownId ? (
-                      <span className="text-xs text-stone-400">Account corrente</span>
+                      <span className="text-xs text-muted-foreground">Account corrente</span>
                     ) : (
                       <form action={setStaffUserStatus}>
                         <input type="hidden" name="id" value={user.id} />
@@ -170,7 +170,7 @@ export default async function UsersPage({
                         />
                         <button
                           type="submit"
-                          className="rounded-lg border border-stone-300 px-3 py-1 text-xs hover:bg-stone-200"
+                          className="rounded-lg border border-input px-3 py-1 text-xs hover:bg-muted"
                         >
                           {user.status === 'active' ? 'Disattiva' : 'Riattiva'}
                         </button>
@@ -182,7 +182,7 @@ export default async function UsersPage({
             ))}
             {list.length === 0 ? (
               <tr>
-                <td colSpan={canManage ? 5 : 4} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={canManage ? 5 : 4} className="px-4 py-6 text-center text-muted-foreground">
                   Nessun utente visibile.
                 </td>
               </tr>
@@ -191,10 +191,10 @@ export default async function UsersPage({
         </table>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-        <h3 className="px-4 pt-4 text-sm font-semibold uppercase tracking-wide text-stone-500">Inviti</h3>
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <h3 className="px-4 pt-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Inviti</h3>
         <table className="mt-2 w-full text-sm">
-          <thead className="bg-stone-100 text-left text-xs uppercase tracking-wide text-stone-500">
+          <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-2">Nome</th>
               <th className="px-4 py-2">Email</th>
@@ -206,7 +206,7 @@ export default async function UsersPage({
           </thead>
           <tbody>
             {inviteList.map((invite) => (
-              <tr key={invite.id} data-testid="invite-row" className="border-t border-stone-100">
+              <tr key={invite.id} data-testid="invite-row" className="border-t border-border/60">
                 <td className="px-4 py-2">{invite.name}</td>
                 <td className="px-4 py-2">{invite.email}</td>
                 <td className="px-4 py-2">{ROLE_LABELS[invite.role] ?? invite.role}</td>
@@ -219,13 +219,13 @@ export default async function UsersPage({
                         <input type="hidden" name="id" value={invite.id} />
                         <button
                           type="submit"
-                          className="rounded-lg border border-stone-300 px-3 py-1 text-xs hover:bg-stone-200"
+                          className="rounded-lg border border-input px-3 py-1 text-xs hover:bg-muted"
                         >
                           Annulla invito
                         </button>
                       </form>
                     ) : (
-                      <span className="text-xs text-stone-400">—</span>
+                      <span className="text-xs text-muted-foreground">—</span>
                     )}
                   </td>
                 ) : null}
@@ -233,7 +233,7 @@ export default async function UsersPage({
             ))}
             {inviteList.length === 0 ? (
               <tr>
-                <td colSpan={canManage ? 6 : 5} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={canManage ? 6 : 5} className="px-4 py-6 text-center text-muted-foreground">
                   Nessun invito inviato.
                 </td>
               </tr>

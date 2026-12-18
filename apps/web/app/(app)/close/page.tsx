@@ -25,45 +25,45 @@ export default async function ClosePage() {
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Chiusura giornata</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           La chiusura posta le notti soggiornate, riconcilia e avanza la data aziendale una sola volta
           (riprendibile in caso di interruzione).
         </p>
         {businessDate ? (
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-muted-foreground">
             Data aziendale corrente: <strong>{businessDate}</strong>
           </p>
         ) : null}
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
+      <section className="rounded-xl border border-border bg-card p-4">
         {run ? (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
             <div>
-              <dt className="text-stone-500">Data</dt>
+              <dt className="text-muted-foreground">Data</dt>
               <dd className="font-medium">{run.businessDate}</dd>
             </div>
             <div>
-              <dt className="text-stone-500">Stato</dt>
+              <dt className="text-muted-foreground">Stato</dt>
               <dd className="font-medium">{run.state}</dd>
             </div>
             <div>
-              <dt className="text-stone-500">Prossimo step</dt>
+              <dt className="text-muted-foreground">Prossimo step</dt>
               <dd className="font-medium">{run.step}</dd>
             </div>
             <div>
-              <dt className="text-stone-500">Notti postate</dt>
+              <dt className="text-muted-foreground">Notti postate</dt>
               <dd className="font-medium">{run.postedNights}</dd>
             </div>
             {run.error ? (
               <div className="col-span-2 md:col-span-4">
-                <dt className="text-stone-500">Errore</dt>
-                <dd className="text-red-700">{run.error}</dd>
+                <dt className="text-muted-foreground">Errore</dt>
+                <dd className="text-destructive">{run.error}</dd>
               </div>
             ) : null}
           </dl>
         ) : (
-          <div className="flex flex-col gap-2 text-sm text-stone-600">
+          <div className="flex flex-col gap-2 text-sm text-muted-foreground">
             <p>La data aziendale corrente non risulta ancora chiusa.</p>
             {lastClosed ? (
               <p>
@@ -75,12 +75,12 @@ export default async function ClosePage() {
         )}
       </section>
 
-      <form action={runClose} className="flex flex-wrap items-end gap-3 rounded-xl border border-stone-200 bg-white p-4">
+      <form action={runClose} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
         <label className="flex flex-col gap-1 text-sm">
           Data aziendale (opzionale)
-          <input name="businessDate" type="date" className="rounded-lg border border-stone-300 px-3 py-2" />
+          <input name="businessDate" type="date" className="rounded-lg border border-input px-3 py-2" />
         </label>
-        <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+        <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
           Esegui chiusura
         </button>
       </form>

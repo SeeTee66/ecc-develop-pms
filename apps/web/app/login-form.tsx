@@ -15,7 +15,7 @@ export function LoginForm({ apiBaseUrl }: { apiBaseUrl: string }) {
     return (
       <form action={mfaAction} className="flex w-full max-w-sm flex-col gap-4">
         <input type="hidden" name="challenge" value={state.mfaChallenge} />
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Codice dall’app authenticator (6 cifre) oppure un codice di recupero.
         </p>
         <label className="flex flex-col gap-1 text-sm font-medium">
@@ -27,12 +27,12 @@ export function LoginForm({ apiBaseUrl }: { apiBaseUrl: string }) {
             autoFocus
             required
             data-testid="mfa-code"
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-base tracking-widest outline-none focus:border-stone-500"
+            className="rounded-lg border border-input bg-card px-3 py-2 text-base tracking-widest outline-none focus:border-ring"
           />
         </label>
 
         {mfaState.error ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {mfaState.error}
           </p>
         ) : null}
@@ -40,7 +40,7 @@ export function LoginForm({ apiBaseUrl }: { apiBaseUrl: string }) {
         <button
           type="submit"
           disabled={mfaPending}
-          className="rounded-lg bg-stone-900 px-4 py-2 text-white transition hover:bg-stone-700 disabled:opacity-50"
+          className="rounded-lg bg-primary px-4 py-2 text-primary-foreground transition hover:bg-primary/85 disabled:opacity-50"
         >
           {mfaPending ? 'Verifica…' : 'Verifica'}
         </button>
@@ -57,7 +57,7 @@ export function LoginForm({ apiBaseUrl }: { apiBaseUrl: string }) {
           type="email"
           autoComplete="username"
           required
-          className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-stone-500"
+          className="rounded-lg border border-input bg-card px-3 py-2 text-base outline-none focus:border-ring"
         />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
@@ -67,12 +67,12 @@ export function LoginForm({ apiBaseUrl }: { apiBaseUrl: string }) {
           type="password"
           autoComplete="current-password"
           required
-          className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-stone-500"
+          className="rounded-lg border border-input bg-card px-3 py-2 text-base outline-none focus:border-ring"
         />
       </label>
 
       {state.error ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {state.error}
         </p>
       ) : null}
@@ -80,12 +80,12 @@ export function LoginForm({ apiBaseUrl }: { apiBaseUrl: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-lg bg-stone-900 px-4 py-2 text-white transition hover:bg-stone-700 disabled:opacity-50"
+        className="rounded-lg bg-primary px-4 py-2 text-primary-foreground transition hover:bg-primary/85 disabled:opacity-50"
       >
         {pending ? 'Accesso…' : 'Accedi'}
       </button>
 
-      <p className="text-xs text-stone-500">API: {apiBaseUrl}</p>
+      <p className="text-xs text-muted-foreground">API: {apiBaseUrl}</p>
     </form>
   );
 }

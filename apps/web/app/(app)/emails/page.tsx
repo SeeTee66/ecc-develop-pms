@@ -37,22 +37,22 @@ export default async function EmailsPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Registro email</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Sola lettura: ogni tentativo di invio transazionale con destinatario, oggetto, provider e stato reale.
           In sandbox lo stato è “registrata” e non viene presentato come consegnato.
         </p>
       </header>
 
       {emails.status !== 200 ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           Registro non disponibile: verifica i permessi del tuo ruolo.
         </p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-stone-500">Nessun invio registrato.</p>
+        <p className="text-sm text-muted-foreground">Nessun invio registrato.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 text-stone-500">
+            <thead className="border-b border-border text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Data</th>
                 <th className="px-4 py-3 font-medium">Destinatario</th>
@@ -64,13 +64,13 @@ export default async function EmailsPage() {
             </thead>
             <tbody>
               {rows.map((email) => (
-                <tr key={email.id} data-testid="email-log-row" className="border-b border-stone-100 last:border-0">
-                  <td className="px-4 py-3 whitespace-nowrap text-stone-600">{when(email.createdAt)}</td>
+                <tr key={email.id} data-testid="email-log-row" className="border-b border-border/60 last:border-0">
+                  <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{when(email.createdAt)}</td>
                   <td className="px-4 py-3">{email.recipient}</td>
                   <td className="px-4 py-3">
                     <span className="font-medium">{email.subject}</span>
                     {email.body ? (
-                      <details className="mt-1 text-xs text-stone-500">
+                      <details className="mt-1 text-xs text-muted-foreground">
                         <summary className="cursor-pointer">Anteprima</summary>
                         <pre className="mt-1 whitespace-pre-wrap font-sans">{email.body}</pre>
                       </details>

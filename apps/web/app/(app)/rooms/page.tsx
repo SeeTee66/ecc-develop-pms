@@ -31,29 +31,29 @@ export default async function RoomsPage({
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Camere</h2>
         {error ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             Dati non validi: verifica nome, tariffa e stato della camera.
           </p>
         ) : null}
 
-        <form action={createRoom} className="flex flex-wrap items-end gap-3 rounded-xl border border-stone-200 bg-white p-4">
+        <form action={createRoom} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
           <label className="flex flex-col gap-1 text-sm">
             Nome
-            <input name="name" required placeholder="Camera 101" className="rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="name" required placeholder="Camera 101" className="rounded-lg border border-input px-3 py-2" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Tariffa base (EUR/notte)
-            <input name="amount" type="number" min="1" step="0.01" required placeholder="95.00" className="w-40 rounded-lg border border-stone-300 px-3 py-2" />
+            <input name="amount" type="number" min="1" step="0.01" required placeholder="95.00" className="w-40 rounded-lg border border-input px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
             Aggiungi camera
           </button>
         </form>
       </section>
 
-      <section className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+      <section className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-stone-200 text-stone-500">
+          <thead className="border-b border-border text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">Camera</th>
               <th className="px-4 py-3 font-medium">Tariffa</th>
@@ -65,13 +65,13 @@ export default async function RoomsPage({
           <tbody>
             {list.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
                   Nessuna camera: crea la prima per iniziare.
                 </td>
               </tr>
             ) : (
               list.map((room) => (
-                <tr key={room.id} className="border-b border-stone-100 last:border-0">
+                <tr key={room.id} className="border-b border-border/60 last:border-0">
                   <td className="px-4 py-3 font-medium">{room.name}</td>
                   <td className="px-4 py-3">
                     {(room.baseRate.amount / 100).toFixed(2)} {room.baseRate.currency}
@@ -81,15 +81,15 @@ export default async function RoomsPage({
                   <td className="px-4 py-3">
                     <form action={updateCleaning} className="flex flex-wrap items-center gap-2">
                       <input type="hidden" name="id" value={room.id} />
-                      <select name="to" defaultValue={CLEANING_NEXT[room.cleaningState][0]} className="rounded-lg border border-stone-300 px-2 py-1">
+                      <select name="to" defaultValue={CLEANING_NEXT[room.cleaningState][0]} className="rounded-lg border border-input px-2 py-1">
                         {CLEANING_NEXT[room.cleaningState].map((next) => (
                           <option key={next} value={next}>
                             {CLEANING_LABEL[next]}
                           </option>
                         ))}
                       </select>
-                      <input name="reason" required placeholder="motivo" className="w-32 rounded-lg border border-stone-300 px-2 py-1" />
-                      <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 hover:bg-stone-100">
+                      <input name="reason" required placeholder="motivo" className="w-32 rounded-lg border border-input px-2 py-1" />
+                      <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
                         Salva
                       </button>
                     </form>

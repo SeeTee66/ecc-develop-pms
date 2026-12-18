@@ -60,17 +60,17 @@ export default async function OnboardingPage() {
     <div className="space-y-6">
       <header className="space-y-1">
         <h2 className="text-xl font-semibold">Avvio struttura</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           {completed} di {steps.length} passi completati. Nessun passo è obbligatorio per iniziare a vendere, ma ognuno aggiunge controllo.
         </p>
       </header>
 
       <ol className="space-y-3">
         {steps.map((step, index) => (
-          <li key={step.title} className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white p-4">
+          <li key={step.title} className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
             <span
               className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                step.done ? 'bg-emerald-600 text-white' : 'bg-stone-200 text-stone-600'
+                step.done ? 'bg-success text-success-foreground' : 'bg-muted text-muted-foreground'
               }`}
               aria-hidden
             >
@@ -78,7 +78,7 @@ export default async function OnboardingPage() {
             </span>
             <div className="flex-1">
               <h3 className="text-sm font-semibold">{step.title}</h3>
-              <p className="text-sm text-stone-600">{step.detail}</p>
+              <p className="text-sm text-muted-foreground">{step.detail}</p>
             </div>
             <Link className="text-sm underline" href={step.href}>
               Apri
@@ -87,7 +87,7 @@ export default async function OnboardingPage() {
         ))}
       </ol>
 
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted-foreground">
         <Link className="underline" href="/analytics">
           Vai all&apos;andamento commerciale
         </Link>

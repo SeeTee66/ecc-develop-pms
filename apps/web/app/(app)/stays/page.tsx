@@ -43,31 +43,31 @@ export default async function StaysPage({
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">Soggiorni (front-office)</h2>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted-foreground">
           Il soggiorno è distinto dalla prenotazione: si apre da una prenotazione confermata, poi si
           registra il check-in e il check-out.
         </p>
       </section>
 
       {sp.error ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {sp.error === 'transition'
             ? 'Transizione non consentita per lo stato attuale del soggiorno.'
             : 'Operazione non riuscita: verifica la prenotazione selezionata.'}
         </p>
       ) : null}
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Apri soggiorno</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Apri soggiorno</h3>
         {openable.length === 0 ? (
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-muted-foreground">
             Nessuna prenotazione confermata senza soggiorno. Conferma una prenotazione per aprire un soggiorno.
           </p>
         ) : (
           <form action={openStay} className="flex flex-wrap items-end gap-3">
             <label className="flex min-w-72 flex-col gap-1 text-sm">
               Prenotazione confermata
-              <select name="reservationId" required className="rounded-lg border border-stone-300 px-3 py-2">
+              <select name="reservationId" required className="rounded-lg border border-input px-3 py-2">
                 {openable.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.guestName} · {r.roomName} · {r.checkIn} → {r.checkOut}
@@ -75,16 +75,16 @@ export default async function StaysPage({
                 ))}
               </select>
             </label>
-            <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-white hover:bg-stone-700">
+            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
               Apri soggiorno
             </button>
           </form>
         )}
       </section>
 
-      <section className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+      <section className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-stone-200 text-stone-500">
+          <thead className="border-b border-border text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">Ospite</th>
               <th className="px-4 py-3 font-medium">Camera</th>
@@ -96,7 +96,7 @@ export default async function StaysPage({
           <tbody>
             {stayList.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-stone-500">
+                <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
                   Nessun soggiorno aperto.
                 </td>
               </tr>
@@ -104,11 +104,11 @@ export default async function StaysPage({
               stayList.map((stay) => {
                 const step = NEXT_STEP[stay.state];
                 return (
-                  <tr key={stay.id} className="border-b border-stone-100 last:border-0">
+                  <tr key={stay.id} className="border-b border-border/60 last:border-0">
                     <td className="px-4 py-3 font-medium">{guestOf.get(stay.reservationId) ?? '—'}</td>
                     <td className="px-4 py-3">{roomName.get(stay.roomId) ?? '—'}</td>
                     <td className="px-4 py-3">{STATE_LABEL[stay.state]}</td>
-                    <td className="px-4 py-3 text-stone-600">
+                    <td className="px-4 py-3 text-muted-foreground">
                       {stay.checkInAt ? new Date(stay.checkInAt).toISOString().slice(0, 16).replace('T', ' ') : '—'}
                       {' / '}
                       {stay.checkOutAt ? new Date(stay.checkOutAt).toISOString().slice(0, 16).replace('T', ' ') : '—'}
@@ -122,14 +122,14 @@ export default async function StaysPage({
                             name="reason"
                             required
                             placeholder="motivo"
-                            className="w-32 rounded-lg border border-stone-300 px-2 py-1"
+                            className="w-32 rounded-lg border border-input px-2 py-1"
                           />
-                          <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 hover:bg-stone-100">
+                          <button type="submit" className="rounded-lg border border-input px-2 py-1 hover:bg-muted">
                             {step.label}
                           </button>
                         </form>
                       ) : (
-                        <span className="text-stone-400">—</span>
+                        <span className="text-muted-foreground">—</span>
                       )}
                     </td>
                   </tr>
@@ -140,16 +140,16 @@ export default async function StaysPage({
         </table>
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Richieste ospiti</h3>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Richieste ospiti</h3>
         {requests.status > 299 ? (
-          <p className="text-sm text-red-700">Richieste non disponibili.</p>
+          <p className="text-sm text-destructive">Richieste non disponibili.</p>
         ) : requests.data.length === 0 ? (
-          <p className="text-sm text-stone-500">Nessuna richiesta aperta.</p>
+          <p className="text-sm text-muted-foreground">Nessuna richiesta aperta.</p>
         ) : (
           <ul className="space-y-2 text-sm">
             {requests.data.map((request) => (
-              <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-2 last:border-0">
+              <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2 last:border-0">
                 <span>
                   {guestOf.get(request.reservationId) ?? request.reservationId.slice(0, 8)} · {request.kind}
                   {request.note ? ` — ${request.note}` : ''}
@@ -158,14 +158,14 @@ export default async function StaysPage({
                   <form action={resolveRequest}>
                     <input type="hidden" name="id" value={request.id} />
                     <input type="hidden" name="status" value="done" />
-                    <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100">
+                    <button type="submit" className="rounded-lg border border-input px-2 py-1 text-xs hover:bg-muted">
                       Gestita
                     </button>
                   </form>
                   <form action={resolveRequest}>
                     <input type="hidden" name="id" value={request.id} />
                     <input type="hidden" name="status" value="declined" />
-                    <button type="submit" className="rounded-lg border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100">
+                    <button type="submit" className="rounded-lg border border-input px-2 py-1 text-xs hover:bg-muted">
                       Rifiuta
                     </button>
                   </form>

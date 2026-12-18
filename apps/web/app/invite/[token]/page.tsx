@@ -28,13 +28,13 @@ export default async function InvitePage({
       <section className="flex w-full max-w-sm flex-col gap-6">
         <header className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">RESMART PMS</h1>
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-muted-foreground">
             Scegli la password del tuo account. Dopo di che potrai accedere con la tua email.
           </p>
         </header>
 
         {error ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
           </p>
         ) : null}
@@ -49,10 +49,10 @@ export default async function InvitePage({
               required
               minLength={8}
               autoComplete="new-password"
-              className="rounded-lg border border-stone-300 px-3 py-2"
+              className="rounded-lg border border-input px-3 py-2"
             />
           </label>
-          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
             Attiva account
           </button>
         </form>

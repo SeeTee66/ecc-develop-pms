@@ -16,7 +16,7 @@ export default async function GooglePage() {
     <div className="space-y-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">Google Hotel Ads</h1>
-        <p className="max-w-3xl text-sm text-stone-600">
+        <p className="max-w-3xl text-sm text-muted-foreground">
           Feed in <strong>pull</strong>: Google legge disponibilità e prezzi da questi URL e mostra il pulsante di prenotazione
           diretta. Il prezzo è lo stesso del preventivo interno, quindi non può divergere dal booking engine.
         </p>
@@ -25,13 +25,13 @@ export default async function GooglePage() {
       <GoogleFeedForm />
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Feed attivi</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Feed attivi</h2>
         {feeds.length === 0 ? (
-          <p className="text-sm text-stone-500">Nessun feed configurato.</p>
+          <p className="text-sm text-muted-foreground">Nessun feed configurato.</p>
         ) : (
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="py-2">Hotel ID</th>
                 <th className="py-2">Etichetta</th>
                 <th className="py-2">Ultima lettura</th>
@@ -40,10 +40,10 @@ export default async function GooglePage() {
             </thead>
             <tbody>
               {feeds.map((feed) => (
-                <tr key={feed.id} className="border-b border-stone-100">
+                <tr key={feed.id} className="border-b border-border/60">
                   <td className="py-2 font-mono text-xs">{feed.propertyId}</td>
                   <td className="py-2">{feed.label}</td>
-                  <td className="py-2 text-stone-500">
+                  <td className="py-2 text-muted-foreground">
                     {feed.lastFetchedAt ? new Date(feed.lastFetchedAt).toLocaleString('it-IT') : 'mai'}
                   </td>
                   <td className="py-2 text-right">
@@ -56,8 +56,8 @@ export default async function GooglePage() {
         )}
       </section>
 
-      <section className="space-y-2 rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-600">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Cosa serve perché Google lo usi</h2>
+      <section className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Cosa serve perché Google lo usi</h2>
         <ol className="list-decimal space-y-1 pl-5">
           <li>Un profilo <strong>Hotel Center</strong> con l’Hotel ID della struttura.</li>
           <li>Un <strong>Hotel List Feed</strong> inviato a Google con lo stesso ID: nome, indirizzo, coordinate.</li>

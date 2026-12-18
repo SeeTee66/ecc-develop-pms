@@ -3,6 +3,12 @@ import { notFound } from 'next/navigation';
 
 import type { ReservationDto, ReservationPriceDto } from '@resmart/contracts';
 
+import { FormAlert } from '@/components/form-alert';
+import { PageHeader } from '@/components/page-header';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { apiFetch } from '@/lib/api';
 
 const STATE_LABEL: Record<ReservationDto['state'], string> = {
@@ -11,6 +17,14 @@ const STATE_LABEL: Record<ReservationDto['state'], string> = {
   cancelled: 'Annullata',
   no_show: 'No-show',
   completed: 'Completata'
+};
+
+const STATE_BADGE: Record<ReservationDto['state'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
+  provisional: 'secondary',
+  confirmed: 'default',
+  cancelled: 'outline',
+  no_show: 'destructive',
+  completed: 'outline'
 };
 
 function money(value: { amount: number; currency: string }): string {
@@ -43,13 +57,13 @@ export default async function ReservationDetailPage({
 
   if (reservation.status !== 200) {
     return (
-      <div className="flex flex-col gap-3">
-        <Link href="/reservations" className="text-sm underline">
-          ← Prenotazioni
-        </Link>
-        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          Prenotazione non leggibile (HTTP {reservation.status}).
-        </p>
+      <div className="flex flex-col gap-3" data-testid="reservation-detail">
+        <div className="flex">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/reservations">← Prenotazioni</Link>
+          </Button>
+        </div>
+        <FormAlert>Prenotazione non leggibile (HTTP {reservation.status}).</FormAlert>
       </div>
     );
   }
@@ -60,113 +74,125 @@ export default async function ReservationDetailPage({
 
   return (
     <div className="flex flex-col gap-6" data-testid="reservation-detail">
-      <div className="flex flex-col gap-1">
-        <Link href="/reservations" className="text-sm text-muted-foreground underline">
-          ← Prenotazioni
-        </Link>
-        <h2 className="text-xl font-semibold">{r.guestName}</h2>
-        <p className="text-sm text-muted-foreground">
-          {r.roomName} · {r.checkIn} → {r.checkOut} · {nights} {nights === 1 ? 'notte' : 'notti'} ·{' '}
-          <span className="font-medium text-foreground">{STATE_LABEL[r.state]}</span>
-        </p>
+      <div className="flex flex-col gap-3">
+        <div className="flex">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/reservations">← Prenotazioni</Link>
+          </Button>
+        </div>
+        <PageHeader
+          title={r.guestName}
+          description={`${r.roomName} · ${r.checkIn} → ${r.checkOut} · ${nights} ${nights === 1 ? 'notte' : 'notti'}`}
+          actions={<Badge variant={STATE_BADGE[r.state]}>{STATE_LABEL[r.state]}</Badge>}
+        />
       </div>
 
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Prezzo congelato
-        </h3>
-        {p === null ? (
-          <p className="text-sm text-muted-foreground">
-            Nessuno snapshot di prezzo per questa prenotazione (riga precedente a T1.2) o prezzo non
-            disponibile.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border text-muted-foreground">
-                <tr>
-                  <th className="py-2 font-medium">Notte</th>
-                  <th className="py-2 font-medium">Piano</th>
-                  <th className="py-2 text-right font-medium">Importo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.nights.map((night) => (
-                  <tr key={night.date} className="border-b border-border/60 last:border-0" data-testid="night-row">
-                    <td className="py-2">{night.date}</td>
-                    <td className="py-2 text-muted-foreground">{night.planId ? 'piano tariffario' : '—'}</td>
-                    <td className="py-2 text-right">{money(night.amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <Card>
+        <CardHeader>
+          <CardTitle>Prezzo congelato</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {p === null ? (
+            <p className="text-sm text-muted-foreground">
+              Nessuno snapshot di prezzo per questa prenotazione (riga precedente a T1.2) o prezzo non
+              disponibile.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Notte</TableHead>
+                    <TableHead>Piano</TableHead>
+                    <TableHead className="text-right">Importo</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {p.nights.map((night) => (
+                    <TableRow key={night.date} data-testid="night-row">
+                      <TableCell>{night.date}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {night.planId ? 'piano tariffario' : '—'}
+                      </TableCell>
+                      <TableCell className="text-right">{money(night.amount)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
 
-            <dl className="flex flex-col gap-1 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Subtotale notti</dt>
-                <dd data-testid="price-subtotal">{money(p.subtotal)}</dd>
-              </div>
-              {p.adjustments.map((line) => (
-                <div key={line.adjustmentId} className="flex justify-between" data-testid="adjustment-row">
-                  <dt className="text-muted-foreground">
-                    {line.name} <span className="text-muted-foreground">({line.detail})</span>
-                  </dt>
-                  <dd className={line.amount.amount < 0 ? 'text-success' : 'text-foreground'}>
-                    {line.amount.amount > 0 ? '+' : ''}
-                    {money(line.amount)}
-                  </dd>
+              <dl className="flex flex-col gap-1 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Subtotale notti</dt>
+                  <dd data-testid="price-subtotal">{money(p.subtotal)}</dd>
                 </div>
-              ))}
-              <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
-                <dt>Totale</dt>
-                <dd data-testid="price-total">{money(p.total)}</dd>
-              </div>
-            </dl>
-          </div>
-        )}
-      </section>
+                {p.adjustments.map((line) => (
+                  <div key={line.adjustmentId} className="flex justify-between" data-testid="adjustment-row">
+                    <dt className="text-muted-foreground">
+                      {line.name} <span className="text-muted-foreground">({line.detail})</span>
+                    </dt>
+                    <dd className={line.amount.amount < 0 ? 'text-success' : 'text-foreground'}>
+                      {line.amount.amount > 0 ? '+' : ''}
+                      {money(line.amount)}
+                    </dd>
+                  </div>
+                ))}
+                <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
+                  <dt>Totale</dt>
+                  <dd data-testid="price-total">{money(p.total)}</dd>
+                </div>
+              </dl>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
-      <section className="grid gap-4 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pagamento</h3>
-          {r.payment ? (
-            <p>
-              {r.payment.status === 'paid'
-                ? 'Saldato'
-                : r.payment.status === 'partially_paid'
-                  ? `Parziale — pagato ${money(r.payment.paid)}, resta ${money(r.payment.due)}`
-                  : 'Da pagare'}
-            </p>
-          ) : (
-            <p className="text-muted-foreground">Nessun importo incassato.</p>
-          )}
-        </div>
-        <div className="flex flex-col gap-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cancellazione</h3>
-          {r.cancellation ? (
-            <p>
-              Politica {r.cancellation.code} — gratis fino al {r.cancellation.deadline}, poi penale{' '}
-              {money(r.cancellation.penalty)}.
-            </p>
-          ) : (
-            <p className="text-muted-foreground">Nessuna politica registrata.</p>
-          )}
-        </div>
-        <div className="flex flex-col gap-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Creata</h3>
-          <p>{formatInstant(r.createdAt)}</p>
-        </div>
-        <div className="flex flex-col gap-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Portale ospite</h3>
-          {r.portalToken ? (
-            <Link href={`/stay/${r.portalToken}`} className="underline">
-              Apri il portale dell&apos;ospite
-            </Link>
-          ) : (
-            <p className="text-muted-foreground">Token non disponibile.</p>
-          )}
-        </div>
-      </section>
+      <Card>
+        <CardContent className="grid gap-4 text-sm sm:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pagamento</h3>
+            {r.payment ? (
+              <p>
+                {r.payment.status === 'paid'
+                  ? 'Saldato'
+                  : r.payment.status === 'partially_paid'
+                    ? `Parziale — pagato ${money(r.payment.paid)}, resta ${money(r.payment.due)}`
+                    : 'Da pagare'}
+              </p>
+            ) : (
+              <p className="text-muted-foreground">Nessun importo incassato.</p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Cancellazione
+            </h3>
+            {r.cancellation ? (
+              <p>
+                Politica {r.cancellation.code} — gratis fino al {r.cancellation.deadline}, poi penale{' '}
+                {money(r.cancellation.penalty)}.
+              </p>
+            ) : (
+              <p className="text-muted-foreground">Nessuna politica registrata.</p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Creata</h3>
+            <p>{formatInstant(r.createdAt)}</p>
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Portale ospite
+            </h3>
+            {r.portalToken ? (
+              <Link href={`/stay/${r.portalToken}`} className="underline">
+                Apri il portale dell&apos;ospite
+              </Link>
+            ) : (
+              <p className="text-muted-foreground">Token non disponibile.</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {p ? (
         <p className="text-xs text-muted-foreground">

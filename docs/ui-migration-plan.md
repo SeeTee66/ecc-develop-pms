@@ -47,7 +47,7 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 
 - [x] **W0 — Setup e design tokens** (2026-12-18): `shadcn init` (preset `radix-nova`, base color neutral), `components.json`, `lib/utils.ts`, 15 primitivi (`button`, `card`, `input`, `label`, `select`, `badge`, `alert`, `table`, `skeleton`, `separator`, `dialog`, `sheet`, `dropdown-menu`, `tooltip`, `sonner`), token stone/oklch in `globals.css` (light+dark), `lib/theme.ts` + `lib/theme-cookie.ts`, root layout con `Toaster` + `TooltipProvider` + classe tema, `components/theme-toggle.tsx`, `app/(app)/loading.tsx`, `app/(app)/error.tsx`, `app/not-found.tsx`. Rimossi `next-themes` (dipendenza di `sonner.tsx` riscritto) e il font `Geist` di `next/font/google`. Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS.
 - [x] **W1 — Shell e navigazione** (2026-12-18): `app/(app)/layout.tsx` riscritto con `SidebarProvider` + `AppSidebar` (`components/app-sidebar.tsx`, client, gruppi Front office / Pricing / Ricavi e ospiti / Sistema, icona lucide per voce, stato attivo da `usePathname`, tooltip in modalità icona, `Sheet` su mobile), header con `SidebarTrigger`, nome struttura, data aziendale, `ThemeToggle` e logout nel footer; filtro permessi inalterato lato server (UX-01); contenuto in `max-w-6xl`. **Sweep token su tutte le viste** (36 file su 41): `bg-white`→`bg-card`, `border-stone-*`→`border-border`/`border-input`, `text-stone-*`→`text-foreground`/`text-muted-foreground`, bottoni primari `bg-stone-900`→`bg-primary`, stati `red/emerald/amber/sky`→`destructive/success/warning/info` con nuovi token (light+dark); nessuna classe palettes hardcoded residua. Verifica visiva su stack demo (login via cookie, `/rooms` e `/reservations` in light e dark): tema scuro leggibile, sidebar e header coerenti. Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS.
-- [ ] **W2 — Core front desk**: `/rooms` ✅ e `/reservations` ✅ (2026-12-18); restano `/reservations/[id]`, `/stays`, `/housekeeping`, `/cashiering`.
+- [x] **W2 — Core front desk** (2026-12-18): `/rooms`, `/reservations`, `/reservations/[id]`, `/stays`, `/housekeeping`, `/cashiering` su primitivi shadcn/ui.
 - [ ] **W3 — Pricing**: `/rates`, `/restrictions`, `/calendar`, `/revenue`, `/close`.
 - [ ] **W4 — Operations**: `/planning`, `/analytics`, `/operations`, `/groups`, `/guests`, `/messages`, `/upsells`.
 - [ ] **W5 — Admin e integrazioni**: `/users`, `/security`, `/integrations`, `/organization`, `/emails`, `/ical`, `/google`, `/migration`, `/onboarding`.
@@ -55,6 +55,16 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 - [ ] **W7 — Chiusura**: `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`, bozza skill riutilizzabile.
 
 ## Registro
+
+### 2026-12-18 — W2 (completamento: /reservations/[id], /stays, /housekeeping, /cashiering)
+
+- `/reservations/[id]`: `PageHeader` (ospite + riepilogo camera/date/notti) con `Badge` di stato, link indietro come `Button variant="outline" asChild`, sezione prezzo in `Card` con `Table` per le notti (data-testid `night-row`, `price-subtotal`, `adjustment-row`, `price-total` invariati), anagrafica in `Card` a griglia, errori via `FormAlert` (`p[role="alert"]`).
+- `/stays`: `PageHeader`, `FormAlert`, tre `Card` (apri soggiorno, elenco soggiorni, richieste ospiti), `Label htmlFor` + `select` nativo con `nativeSelectClass`, `Input` per `reason` (`placeholder="motivo"` preservato) e `note`, `Button` per le azioni, `Table` per elenco (cella Azioni con trattino a fine flusso preservata).
+- `/housekeeping`: `PageHeader`, `FormAlert`, `Card` per filtro stato, nuova attività, guasti (`Table` ticket + form segnalazione), elenco attività (`Table` con placeholder `esito`/`note` preservati).
+- `/cashiering`: `PageHeader`, `FormAlert`, `Table` soggiorni/casse (form incasso/addebito e chiusura con `placeholder="motivo chiusura"`), giornale movimenti in `Card` + `Table`.
+- Nessuna modifica a contratti API, migrazioni o logica di dominio; nessun selettore o testo E2E modificato.
+- Gate: typecheck PASS, lint PASS (solo warning Node sul root `package.json`), build PASS, E2E 41/41 PASS.
+
 
 ### 2026-12-18 — W2 (parziale: pilota `/rooms`)
 

@@ -53,8 +53,15 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 - [x] **W5 — Admin e integrazioni** (2026-12-18): `/users`, `/security`, `/integrations`, `/organization`, `/emails`, `/ical`, `/google`, `/migration`, `/onboarding` su primitivi shadcn/ui.
 - [x] **W6 — Pubbliche** (2026-12-18): `/` (login), `/book/[slug]`, `/stay/[token]`, `/invite/[token]` su primitivi shadcn/ui.
 - [x] **W7 — Chiusura** (2026-12-18): `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`.
+- [x] **W8 — Vista residua `/automation`** (2026-12-18): `/automation` non era elencata nelle onde W2–W5 (svista del piano) ed era rimasta l'unica vista fuori dai primitivi: convertita con `PageHeader`, `FormAlert`, `Card`, `Label`+`Input`, `select` nativi, `Table` con `data-testid` invariati, `Badge` per stato regola ed esito esecuzione, `Button`. Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS.
 
 ## Registro
+
+### 2026-12-18 — W8 (`/automation`, residuo del piano)
+
+- Il conteggio di verifica post-session ha mostrato 28 viste applicative su 29 con i primitivi: `/automation` non compariva in nessuna onda. Aggiunta come W8 e convertita; ora **tutte** le 29 viste applicative e i 4 file pubblici importano `components/ui/*`.
+- Residui nativi legittimi: `<input type="hidden">` (campi dei server action), checkbox native (`integrations`, `restrictions`, `calendar`, `users`), `<select>` nativi dove gli E2E usano `selectOption`.
+- Gate: typecheck PASS, lint PASS, build PASS, E2E 41/41 PASS; integrazione 53/267 PASS e unit 15/152 + 2/6 PASS riverificati da Hermes sullo SHA `452736b` prima della W8.
 
 ### 2026-12-18 — W7 (Chiusura)
 

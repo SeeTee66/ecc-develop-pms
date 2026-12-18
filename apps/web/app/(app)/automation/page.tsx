@@ -1,11 +1,25 @@
-import { apiFetch } from "@/lib/api";
-import { createAutomationRule, runAutomationDispatch, toggleAutomationPause, toggleAutomationRule } from "@/app/actions";
+import { apiFetch } from '@/lib/api';
+import {
+  createAutomationRule,
+  runAutomationDispatch,
+  toggleAutomationPause,
+  toggleAutomationRule
+} from '@/app/actions';
+import { FormAlert } from '@/components/form-alert';
+import { PageHeader } from '@/components/page-header';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { nativeSelectClass } from '@/lib/ui';
 
 interface RuleDto {
   id: string;
   name: string;
   eventType: string;
-  taskType: "cleaning" | "inspection" | "maintenance";
+  taskType: 'cleaning' | 'inspection' | 'maintenance';
   title: string;
   enabled: boolean;
   version: number;
@@ -15,7 +29,7 @@ interface RunDto {
   id: string;
   ruleName: string;
   eventType: string;
-  status: "executed" | "skipped" | "failed";
+  status: 'executed' | 'skipped' | 'failed';
   detail: string | null;
   createdAt: string;
 }
@@ -25,23 +39,29 @@ interface SettingsDto {
 }
 
 const EVENT_LABEL: Record<string, string> = {
-  "reservation.created": "Prenotazione creata",
-  "reservation.confirmed": "Prenotazione confermata",
-  "reservation.cancelled": "Prenotazione annullata",
-  "stay.in_house": "Check-in",
-  "stay.finished": "Check-out"
+  'reservation.created': 'Prenotazione creata',
+  'reservation.confirmed': 'Prenotazione confermata',
+  'reservation.cancelled': 'Prenotazione annullata',
+  'stay.in_house': 'Check-in',
+  'stay.finished': 'Check-out'
 };
 
 const TASK_LABEL: Record<string, string> = {
-  cleaning: "Pulizia",
-  inspection: "Ispezione",
-  maintenance: "Manutenzione"
+  cleaning: 'Pulizia',
+  inspection: 'Ispezione',
+  maintenance: 'Manutenzione'
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  executed: "Eseguita",
-  skipped: "Saltata",
-  failed: "Fallita"
+  executed: 'Eseguita',
+  skipped: 'Saltata',
+  failed: 'Fallita'
+};
+
+const STATUS_BADGE: Record<RunDto['status'], 'default' | 'secondary' | 'destructive'> = {
+  executed: 'default',
+  skipped: 'secondary',
+  failed: 'destructive'
 };
 
 export default async function AutomationPage({
@@ -51,141 +71,158 @@ export default async function AutomationPage({
 }) {
   const sp = await searchParams;
   const [rules, runs, settings] = await Promise.all([
-    apiFetch<RuleDto[]>("/automation/rules"),
-    apiFetch<RunDto[]>("/automation/runs"),
-    apiFetch<SettingsDto>("/automation/settings")
+    apiFetch<RuleDto[]>('/automation/rules'),
+    apiFetch<RunDto[]>('/automation/runs'),
+    apiFetch<SettingsDto>('/automation/settings')
   ]);
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <h2 className="text-xl font-semibold">Automazioni</h2>
-        <p className="text-sm text-muted-foreground">
-          Regole deterministiche sugli eventi del gestionale. Le azioni consentite sono solo attività operative: nessun
-          pagamento, messaggio o cambio prezzo. Una stessa causa produce un solo effetto per regola.
-        </p>
-        {sp.error ? (
-          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            Operazione non riuscita: nome duplicato, dati non validi o automazioni in pausa.
-          </p>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-3">
-          <form action={toggleAutomationPause}>
-            <input type="hidden" name="paused" value={settings.data.paused ? "false" : "true"} />
-            <button type="submit" className={`rounded-lg border px-4 py-2 text-sm ${settings.data.paused ? "border-warning/40 bg-warning/10 text-warning" : "border-input hover:bg-muted/50"}`}>
-              {settings.data.paused ? "Automazioni in pausa — riprendi" : "Pausa automazioni"}
-            </button>
-          </form>
-          <form action={runAutomationDispatch}>
-            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/85">
-              Elabora eventi
-            </button>
-          </form>
-        </div>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Automazioni"
+        description="Regole deterministiche sugli eventi del gestionale. Le azioni consentite sono solo attività operative: nessun pagamento, messaggio o cambio prezzo. Una stessa causa produce un solo effetto per regola."
+      />
 
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Nuova regola</h3>
-        <form action={createAutomationRule} className="grid gap-3 sm:grid-cols-4">
-          <label className="flex flex-col gap-1 text-sm">
-            Nome
-            <input name="name" required className="rounded-lg border border-input px-3 py-2" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Evento
-            <select name="eventType" required className="rounded-lg border border-input px-3 py-2">
-              {Object.entries(EVENT_LABEL).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Attività
-            <select name="taskType" required className="rounded-lg border border-input px-3 py-2">
-              {Object.entries(TASK_LABEL).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Titolo attività
-            <input name="title" required className="rounded-lg border border-input px-3 py-2" />
-          </label>
-          <button type="submit" className="justify-self-start rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">
-            Crea regola
-          </button>
+      {sp.error ? (
+        <FormAlert>Operazione non riuscita: nome duplicato, dati non validi o automazioni in pausa.</FormAlert>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <form action={toggleAutomationPause}>
+          <input type="hidden" name="paused" value={settings.data.paused ? 'false' : 'true'} />
+          <Button
+            type="submit"
+            variant={settings.data.paused ? 'outline' : 'secondary'}
+            className={settings.data.paused ? 'border-warning/40 bg-warning/10 text-warning' : undefined}
+          >
+            {settings.data.paused ? 'Automazioni in pausa — riprendi' : 'Pausa automazioni'}
+          </Button>
         </form>
-      </section>
+        <form action={runAutomationDispatch}>
+          <Button type="submit">Elabora eventi</Button>
+        </form>
+      </div>
 
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Regole</h3>
-        {rules.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nessuna regola configurata.</p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="py-2">Nome</th>
-                <th className="py-2">Evento</th>
-                <th className="py-2">Attività</th>
-                <th className="py-2">Stato</th>
-                <th className="py-2">Azione</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rules.data.map((rule) => (
-                <tr key={rule.id} data-testid="automation-rule" className="border-b border-border/60 last:border-0">
-                  <td className="py-2">{rule.name}</td>
-                  <td className="py-2">{EVENT_LABEL[rule.eventType] ?? rule.eventType}</td>
-                  <td className="py-2">{rule.title}</td>
-                  <td className="py-2">{rule.enabled ? "Attiva" : "Disattivata"}</td>
-                  <td className="py-2">
-                    <form action={toggleAutomationRule}>
-                      <input type="hidden" name="id" value={rule.id} />
-                      <input type="hidden" name="enabled" value={rule.enabled ? "false" : "true"} />
-                      <button type="submit" className="rounded-lg border border-input px-3 py-1 text-xs hover:bg-muted/50">
-                        {rule.enabled ? "Disattiva" : "Attiva"}
-                      </button>
-                    </form>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Nuova regola</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form action={createAutomationRule} className="grid gap-3 sm:grid-cols-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="automation-name">Nome</Label>
+              <Input id="automation-name" name="name" required />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="automation-event">Evento</Label>
+              <select id="automation-event" name="eventType" required className={nativeSelectClass}>
+                {Object.entries(EVENT_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="automation-task">Attività</Label>
+              <select id="automation-task" name="taskType" required className={nativeSelectClass}>
+                {Object.entries(TASK_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="automation-title">Titolo attività</Label>
+              <Input id="automation-title" name="title" required />
+            </div>
+            <Button type="submit" className="justify-self-start sm:col-span-1">
+              Crea regola
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Registro esecuzioni</h3>
-        {runs.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nessuna esecuzione registrata.</p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="py-2">Regola</th>
-                <th className="py-2">Evento</th>
-                <th className="py-2">Esito</th>
-                <th className="py-2">Dettaglio</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.data.map((run) => (
-                <tr key={run.id} data-testid="automation-run" className="border-b border-border/60 last:border-0">
-                  <td className="py-2">{run.ruleName}</td>
-                  <td className="py-2">{EVENT_LABEL[run.eventType] ?? run.eventType}</td>
-                  <td className="py-2">{STATUS_LABEL[run.status]}</td>
-                  <td className="py-2 text-xs text-muted-foreground">{run.detail ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Regole</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {rules.data.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nessuna regola configurata.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nome</TableHead>
+                  <TableHead>Evento</TableHead>
+                  <TableHead>Attività</TableHead>
+                  <TableHead>Stato</TableHead>
+                  <TableHead>Azione</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rules.data.map((rule) => (
+                  <TableRow key={rule.id} data-testid="automation-rule">
+                    <TableCell>{rule.name}</TableCell>
+                    <TableCell>{EVENT_LABEL[rule.eventType] ?? rule.eventType}</TableCell>
+                    <TableCell>{rule.title}</TableCell>
+                    <TableCell>
+                      <Badge variant={rule.enabled ? 'default' : 'outline'}>
+                        {rule.enabled ? 'Attiva' : 'Disattivata'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <form action={toggleAutomationRule}>
+                        <input type="hidden" name="id" value={rule.id} />
+                        <input type="hidden" name="enabled" value={rule.enabled ? 'false' : 'true'} />
+                        <Button type="submit" variant="outline" size="sm">
+                          {rule.enabled ? 'Disattiva' : 'Attiva'}
+                        </Button>
+                      </form>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Registro esecuzioni</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {runs.data.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nessuna esecuzione registrata.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Regola</TableHead>
+                  <TableHead>Evento</TableHead>
+                  <TableHead>Esito</TableHead>
+                  <TableHead>Dettaglio</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {runs.data.map((run) => (
+                  <TableRow key={run.id} data-testid="automation-run">
+                    <TableCell>{run.ruleName}</TableCell>
+                    <TableCell>{EVENT_LABEL[run.eventType] ?? run.eventType}</TableCell>
+                    <TableCell>
+                      <Badge variant={STATUS_BADGE[run.status]}>{STATUS_LABEL[run.status]}</Badge>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{run.detail ?? '—'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

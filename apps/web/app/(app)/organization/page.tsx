@@ -1,6 +1,13 @@
 import type { OrganizationDto, OrganizationPropertyKpiDto } from '@resmart/contracts';
 
 import { createOrganization, grantProperty, issueConsentCode, revokePropertyGrant } from '@/app/actions';
+import { FormAlert } from '@/components/form-alert';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { apiFetch } from '@/lib/api';
 
 function money(amount: number, currency: string): string {
@@ -37,50 +44,67 @@ export default async function OrganizationPage({
   }
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Organizzazione</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          Una struttura resta l’unità di isolamento: l’organizzazione aggrega solo le strutture che hanno
-          rilasciato un codice di consenso. Ogni lettura consolidata è registrata nell’audit.
-        </p>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Organizzazione"
+        description="Una struttura resta l’unità di isolamento: l’organizzazione aggrega solo le strutture che hanno rilasciato un codice di consenso. Ogni lettura consolidata è registrata nell’audit."
+      />
 
       {sp.code ? (
-        <div role="status" className="rounded-lg bg-success/10 px-4 py-3 text-sm text-success">
+        <div role="status" className="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
           Codice di consenso: <strong className="font-mono" data-testid="consent-code">{sp.code}</strong> — valido 24 ore, uso
           singolo. Comunicalo all’amministratore dell’organizzazione.
         </div>
       ) : null}
-      {sp.created ? <p role="status" className="rounded-lg bg-success/10 px-4 py-3 text-sm text-success">Organizzazione creata.</p> : null}
-      {sp.granted ? <p role="status" className="rounded-lg bg-success/10 px-4 py-3 text-sm text-success">Struttura collegata.</p> : null}
-      {sp.revoked ? <p role="status" className="rounded-lg bg-muted px-4 py-3 text-sm text-foreground/80">Collegamento revocato.</p> : null}
-      {sp.error ? <p role="alert" className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{ERROR_MESSAGE[sp.error] ?? 'Operazione non riuscita.'}</p> : null}
+      {sp.created ? (
+        <p role="status" className="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+          Organizzazione creata.
+        </p>
+      ) : null}
+      {sp.granted ? (
+        <p role="status" className="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+          Struttura collegata.
+        </p>
+      ) : null}
+      {sp.revoked ? (
+        <p role="status" className="rounded-lg bg-muted px-4 py-3 text-sm text-foreground/80">
+          Collegamento revocato.
+        </p>
+      ) : null}
+      {sp.error ? <FormAlert>{ERROR_MESSAGE[sp.error] ?? 'Operazione non riuscita.'}</FormAlert> : null}
 
       <section className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-border bg-card p-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Crea organizzazione</h2>
-          <form action={createOrganization} className="mt-3 flex flex-wrap items-end gap-3">
-            <label className="flex-1 text-sm">
-              <span className="mb-1 block text-muted-foreground">Nome</span>
-              <input name="name" required minLength={2} className="w-full rounded-lg border border-input px-3 py-2" placeholder="Gruppo alberghiero" />
-            </label>
-            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">Crea</button>
-          </form>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Crea organizzazione</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form action={createOrganization} className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-1 flex-col gap-2 text-sm">
+                <Label htmlFor="organization-name">Nome</Label>
+                <Input id="organization-name" name="name" required minLength={2} placeholder="Gruppo alberghiero" className="w-full" />
+              </div>
+              <Button type="submit">Crea</Button>
+            </form>
+          </CardContent>
+        </Card>
 
-        <div className="rounded-xl border border-border bg-card p-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Consenso per questa struttura</h2>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Genera un codice monouso per autorizzare un’organizzazione ad aggregare questa struttura. Nessuna
-            organizzazione può collegarla senza questo codice.
-          </p>
-          <form action={issueConsentCode} className="mt-3">
-            <button type="submit" className="rounded-lg border border-input px-4 py-2 text-sm hover:bg-muted/50">
-              Genera codice di consenso
-            </button>
-          </form>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Consenso per questa struttura</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <p className="text-xs text-muted-foreground">
+              Genera un codice monouso per autorizzare un’organizzazione ad aggregare questa struttura. Nessuna
+              organizzazione può collegarla senza questo codice.
+            </p>
+            <form action={issueConsentCode}>
+              <Button type="submit" variant="outline">
+                Genera codice di consenso
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       </section>
 
       {organizations.length === 0 ? (
@@ -91,65 +115,79 @@ export default async function OrganizationPage({
         organizations.map((org) => {
           const kpi = overviews.get(org.id) ?? [];
           return (
-            <section key={org.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold">{org.name}</h2>
-                <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">{org.role === 'org_admin' ? 'Amministratore' : 'Lettura'}</span>
-              </div>
+            <Card key={org.id}>
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle>{org.name}</CardTitle>
+                  <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+                    {org.role === 'org_admin' ? 'Amministratore' : 'Lettura'}
+                  </span>
+                </div>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                <form action={grantProperty} className="flex flex-wrap items-end gap-3 rounded-lg bg-muted/50 p-3">
+                  <input type="hidden" name="organizationId" value={org.id} />
+                  <div className="flex flex-col gap-2 text-sm">
+                    <Label htmlFor={`grant-slug-${org.id}`}>Slug struttura</Label>
+                    <Input id={`grant-slug-${org.id}`} name="slug" required className="font-mono text-sm" placeholder="hotel-sud" />
+                  </div>
+                  <div className="flex flex-col gap-2 text-sm">
+                    <Label htmlFor={`grant-consent-${org.id}`}>Codice di consenso</Label>
+                    <Input
+                      id={`grant-consent-${org.id}`}
+                      name="consentCode"
+                      required
+                      minLength={8}
+                      className="font-mono text-sm"
+                      placeholder="A1B2C3D4E5"
+                    />
+                  </div>
+                  <Button type="submit">Collega</Button>
+                </form>
 
-              <form action={grantProperty} className="flex flex-wrap items-end gap-3 rounded-lg bg-muted/50 p-3">
-                <input type="hidden" name="organizationId" value={org.id} />
-                <label className="text-sm">
-                  <span className="mb-1 block text-muted-foreground">Slug struttura</span>
-                  <input name="slug" required className="rounded-lg border border-input px-3 py-2 font-mono text-sm" placeholder="hotel-sud" />
-                </label>
-                <label className="text-sm">
-                  <span className="mb-1 block text-muted-foreground">Codice di consenso</span>
-                  <input name="consentCode" required minLength={8} className="rounded-lg border border-input px-3 py-2 font-mono text-sm" placeholder="A1B2C3D4E5" />
-                </label>
-                <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/85">Collega</button>
-              </form>
-
-              {kpi.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nessuna struttura collegata.</p>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th className="py-2">Struttura</th>
-                      <th>Camere</th>
-                      <th>Occupate</th>
-                      <th>Arrivi</th>
-                      <th>Partenze</th>
-                      <th>Ricavo 30 gg</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {kpi.map((row) => (
-                      <tr key={row.tenantId} className="border-t border-border/60">
-                        <td className="py-2">
-                          <div className="font-medium">{row.name}</div>
-                          <div className="font-mono text-xs text-muted-foreground">{row.slug}</div>
-                        </td>
-                        <td>{row.rooms}</td>
-                        <td>{row.occupied}</td>
-                        <td>{row.arrivalsToday}</td>
-                        <td>{row.departuresToday}</td>
-                        <td>{money(row.revenue30d.amount, row.revenue30d.currency)}</td>
-                        <td className="text-right">
-                          <form action={revokePropertyGrant}>
-                            <input type="hidden" name="organizationId" value={org.id} />
-                            <input type="hidden" name="tenantId" value={row.tenantId} />
-                            <button type="submit" className="text-xs text-destructive underline">Revoca</button>
-                          </form>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </section>
+                {kpi.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nessuna struttura collegata.</p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Struttura</TableHead>
+                        <TableHead>Camere</TableHead>
+                        <TableHead>Occupate</TableHead>
+                        <TableHead>Arrivi</TableHead>
+                        <TableHead>Partenze</TableHead>
+                        <TableHead>Ricavo 30 gg</TableHead>
+                        <TableHead />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {kpi.map((row) => (
+                        <TableRow key={row.tenantId}>
+                          <TableCell>
+                            <div className="font-medium">{row.name}</div>
+                            <div className="font-mono text-xs text-muted-foreground">{row.slug}</div>
+                          </TableCell>
+                          <TableCell>{row.rooms}</TableCell>
+                          <TableCell>{row.occupied}</TableCell>
+                          <TableCell>{row.arrivalsToday}</TableCell>
+                          <TableCell>{row.departuresToday}</TableCell>
+                          <TableCell>{money(row.revenue30d.amount, row.revenue30d.currency)}</TableCell>
+                          <TableCell className="text-right">
+                            <form action={revokePropertyGrant}>
+                              <input type="hidden" name="organizationId" value={org.id} />
+                              <input type="hidden" name="tenantId" value={row.tenantId} />
+                              <Button type="submit" variant="link" size="xs" className="text-destructive">
+                                Revoca
+                              </Button>
+                            </form>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
           );
         })
       )}

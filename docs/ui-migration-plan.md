@@ -50,11 +50,23 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 - [x] **W2 — Core front desk** (2026-12-18): `/rooms`, `/reservations`, `/reservations/[id]`, `/stays`, `/housekeeping`, `/cashiering` su primitivi shadcn/ui.
 - [x] **W3 — Pricing** (2026-12-18): `/rates`, `/restrictions`, `/calendar`, `/revenue`, `/close` su primitivi shadcn/ui.
 - [x] **W4 — Operations** (2026-12-18): `/planning`, `/analytics`, `/operations`, `/groups`, `/guests`, `/messages`, `/upsells` su primitivi shadcn/ui.
-- [ ] **W5 — Admin e integrazioni**: `/users`, `/security`, `/integrations`, `/organization`, `/emails`, `/ical`, `/google`, `/migration`, `/onboarding`.
+- [x] **W5 — Admin e integrazioni** (2026-12-18): `/users`, `/security`, `/integrations`, `/organization`, `/emails`, `/ical`, `/google`, `/migration`, `/onboarding` su primitivi shadcn/ui.
 - [ ] **W6 — Pubbliche**: `/` (login), `/book/[slug]`, `/stay/[token]`, `/invite/[token]`.
 - [ ] **W7 — Chiusura**: `docs/project-status.md`, `docs/user-guide.md`, convenzioni UI in `resmart-pms`, bozza skill riutilizzabile.
 
 ## Registro
+
+### 2026-12-18 — W5 (Admin e integrazioni: /users, /security, /integrations, /organization, /emails, /ical, /google, /migration, /onboarding)
+
+- `/security` + `mfa-panel.tsx` (client): `PageHeader`, `Card` sessione, pannello MFA in `Card` con `Label htmlFor`, `Input`, `Button`; `p[role="alert"]` via `FormAlert`, `role="status"` per la conferma; testid `mfa-secret`, `mfa-setup-code`, `recovery-codes` invariati.
+- `/integrations`: `PageHeader` (titolo heading Integrazioni preservato), `FormAlert`, `Card` connettori/chiavi API/webhook/registro consegne, `Table` per le consegne, checkbox native con label cliccabile; `connectors`, `connector-*`, `new-api-key`, `new-webhook-secret`, `#api-keys` invariati.
+- `/users`: `PageHeader`, `FormAlert`, `Card` nuovo utente + invito (`user-form`, `invite-form`), `Table` utenti e inviti (`user-row`, `user-status`, `invite-row`, `invite-link`); `Label htmlFor` su Nome/Email/Ruolo/Password.
+- `/organization`: `PageHeader`, `FormAlert`, `Card` crea organizzazione e consenso, `Card` per organizzazione con `Table` KPI; `role="status"` e testid `consent-code` preservati.
+- `/emails`, `/ical`, `/google`, `/onboarding`: `PageHeader`, `Card`, `Table`; nelle form client (`ical-forms.tsx`, `google-forms.tsx`) `Card`/`Label`/`Input`/`Button` e `FormAlert` al posto delle classi native, testid `ical-export-path`, `google-prices-path`, `google-metadata-path` invariati.
+- `/migration`: `PageHeader`, `FormAlert`, `Card` nuova analisi con `textarea` nativa (`nativeTextareaClass` in `lib/ui.ts`), analisi in `Card` con `Label htmlFor` per note/riesportazione; testid `migration-*` invariati.
+- Nessuna modifica a contratti API, migrazioni o logica di dominio; nessun selettore o testo E2E modificato.
+- Gate: typecheck PASS, lint PASS (solo warning Node sul root `package.json`), build PASS, E2E 41/41 PASS.
+
 
 ### 2026-12-18 — W4 (Operations: /planning, /analytics, /operations, /groups, /guests, /messages, /upsells)
 

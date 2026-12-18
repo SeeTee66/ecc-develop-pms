@@ -1,6 +1,8 @@
 import type { MeDto } from '@resmart/contracts';
 
 import { apiFetch } from '@/lib/api';
+import { PageHeader } from '@/components/page-header';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 import { MfaPanel } from './mfa-panel';
 
@@ -19,24 +21,25 @@ export default async function SecurityPage() {
   const mfa = status.status === 200 ? status.data : { enabled: false, pending: false, recoveryCodesLeft: 0 };
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Sicurezza</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          {profile ? `${profile.user.name} · ${profile.user.role}` : 'Profilo non disponibile'} — la MFA protegge l’accesso anche se la
-          password viene rubata. È fortemente consigliata per amministratore e direttore.
-        </p>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Sicurezza"
+        description={`${profile ? `${profile.user.name} · ${profile.user.role}` : 'Profilo non disponibile'} — la MFA protegge l’accesso anche se la password viene rubata. È fortemente consigliata per amministratore e direttore.`}
+      />
 
       <MfaPanel enabled={mfa.enabled} recoveryCodesLeft={mfa.recoveryCodesLeft} />
 
-      <section className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Sessione</h2>
-        <p className="mt-2">
-          Ogni accesso crea una sessione revocabile lato server. Uscendo, la sessione viene chiusa subito; disattivare un
-          account revoca tutte le sue sessioni.
-        </p>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Sessione</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">
+            Ogni accesso crea una sessione revocabile lato server. Uscendo, la sessione viene chiusa subito; disattivare un
+            account revoca tutte le sue sessioni.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

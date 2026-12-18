@@ -1,4 +1,8 @@
 import { apiFetch } from '@/lib/api';
+import { FormAlert } from '@/components/form-alert';
+import { PageHeader } from '@/components/page-header';
+import { Card, CardContent } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface EmailLogDto {
   id: string;
@@ -35,57 +39,54 @@ export default async function EmailsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h2 className="text-xl font-semibold">Registro email</h2>
-        <p className="text-sm text-muted-foreground">
-          Sola lettura: ogni tentativo di invio transazionale con destinatario, oggetto, provider e stato reale.
-          In sandbox lo stato è “registrata” e non viene presentato come consegnato.
-        </p>
-      </header>
+      <PageHeader
+        title="Registro email"
+        description="Sola lettura: ogni tentativo di invio transazionale con destinatario, oggetto, provider e stato reale. In sandbox lo stato è “registrata” e non viene presentato come consegnato."
+      />
 
       {emails.status !== 200 ? (
-        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          Registro non disponibile: verifica i permessi del tuo ruolo.
-        </p>
+        <FormAlert>Registro non disponibile: verifica i permessi del tuo ruolo.</FormAlert>
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nessun invio registrato.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">Data</th>
-                <th className="px-4 py-3 font-medium">Destinatario</th>
-                <th className="px-4 py-3 font-medium">Oggetto</th>
-                <th className="px-4 py-3 font-medium">Tipo</th>
-                <th className="px-4 py-3 font-medium">Provider</th>
-                <th className="px-4 py-3 font-medium">Stato</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((email) => (
-                <tr key={email.id} data-testid="email-log-row" className="border-b border-border/60 last:border-0">
-                  <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{when(email.createdAt)}</td>
-                  <td className="px-4 py-3">{email.recipient}</td>
-                  <td className="px-4 py-3">
-                    <span className="font-medium">{email.subject}</span>
-                    {email.body ? (
-                      <details className="mt-1 text-xs text-muted-foreground">
-                        <summary className="cursor-pointer">Anteprima</summary>
-                        <pre className="mt-1 whitespace-pre-wrap font-sans">{email.body}</pre>
-                      </details>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-3">{KIND_LABEL[email.kind] ?? email.kind}</td>
-                  <td className="px-4 py-3">{email.provider}</td>
-                  <td className="px-4 py-3" data-testid="email-log-status">
-                    {STATUS_LABEL[email.status] ?? email.status}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Data</TableHead>
+                  <TableHead>Destinatario</TableHead>
+                  <TableHead>Oggetto</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Stato</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((email) => (
+                  <TableRow key={email.id} data-testid="email-log-row">
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{when(email.createdAt)}</TableCell>
+                    <TableCell>{email.recipient}</TableCell>
+                    <TableCell>
+                      <span className="font-medium">{email.subject}</span>
+                      {email.body ? (
+                        <details className="mt-1 text-xs text-muted-foreground">
+                          <summary className="cursor-pointer">Anteprima</summary>
+                          <pre className="mt-1 whitespace-pre-wrap font-sans">{email.body}</pre>
+                        </details>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>{KIND_LABEL[email.kind] ?? email.kind}</TableCell>
+                    <TableCell>{email.provider}</TableCell>
+                    <TableCell data-testid="email-log-status">
+                      {STATUS_LABEL[email.status] ?? email.status}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

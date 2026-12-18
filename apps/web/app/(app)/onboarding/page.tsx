@@ -1,6 +1,8 @@
 import Link from 'next/link';
 
 import { apiFetch } from '@/lib/api';
+import { PageHeader } from '@/components/page-header';
+import { Card, CardContent } from '@/components/ui/card';
 
 interface RoomDto {
   id: string;
@@ -57,32 +59,34 @@ export default async function OnboardingPage() {
   const completed = steps.filter((s) => s.done).length;
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <h2 className="text-xl font-semibold">Avvio struttura</h2>
-        <p className="text-sm text-muted-foreground">
-          {completed} di {steps.length} passi completati. Nessun passo è obbligatorio per iniziare a vendere, ma ognuno aggiunge controllo.
-        </p>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Avvio struttura"
+        description={`${completed} di ${steps.length} passi completati. Nessun passo è obbligatorio per iniziare a vendere, ma ognuno aggiunge controllo.`}
+      />
 
-      <ol className="space-y-3">
+      <ol className="flex flex-col gap-3">
         {steps.map((step, index) => (
-          <li key={step.title} className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
-            <span
-              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                step.done ? 'bg-success text-success-foreground' : 'bg-muted text-muted-foreground'
-              }`}
-              aria-hidden
-            >
-              {step.done ? '✓' : index + 1}
-            </span>
-            <div className="flex-1">
-              <h3 className="text-sm font-semibold">{step.title}</h3>
-              <p className="text-sm text-muted-foreground">{step.detail}</p>
-            </div>
-            <Link className="text-sm underline" href={step.href}>
-              Apri
-            </Link>
+          <li key={step.title}>
+            <Card>
+              <CardContent className="flex items-start gap-3">
+                <span
+                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                    step.done ? 'bg-success text-success-foreground' : 'bg-muted text-muted-foreground'
+                  }`}
+                  aria-hidden
+                >
+                  {step.done ? '✓' : index + 1}
+                </span>
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold">{step.title}</h3>
+                  <p className="text-sm text-muted-foreground">{step.detail}</p>
+                </div>
+                <Link className="text-sm underline" href={step.href}>
+                  Apri
+                </Link>
+              </CardContent>
+            </Card>
           </li>
         ))}
       </ol>

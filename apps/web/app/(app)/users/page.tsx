@@ -1,5 +1,13 @@
 import { createStaffInvite, createStaffUser, revokeStaffInvite, setStaffUserStatus } from '@/app/actions';
+import { FormAlert } from '@/components/form-alert';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { apiFetch } from '@/lib/api';
+import { nativeSelectClass } from '@/lib/ui';
 import type { MeDto, UserDto, UserInviteDto } from '@resmart/contracts';
 
 const ROLE_LABELS: Record<UserDto['role'], string> = {
@@ -45,202 +53,201 @@ export default async function UsersPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-2">
-        <h2 className="text-xl font-semibold">Utenti</h2>
-        <p className="text-sm text-muted-foreground">
-          Account della proprieta e ruolo assegnato. Il ruolo decide cosa l utente vede e puo fare: ogni
-          operazione resta verificata dal server, la navigazione mostra solo le aree consentite.
-        </p>
+      <div className="flex flex-col gap-2">
+        <PageHeader
+          title="Utenti"
+          description="Account della proprieta e ruolo assegnato. Il ruolo decide cosa l utente vede e puo fare: ogni operazione resta verificata dal server, la navigazione mostra solo le aree consentite."
+        />
         <p className="text-sm text-muted-foreground">
           Un account disattivato non puo accedere e le sessioni gia aperte smettono di funzionare subito;
           lo storico resta consultabile nell audit. Riattivandolo servono nuove credenziali di accesso:
           i token precedenti restano revocati.
         </p>
-      </section>
+      </div>
 
-      {error ? (
-        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FormAlert>{error}</FormAlert> : null}
 
       {sp.invited ? (
-        <p data-testid="invite-link" className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
+        <p data-testid="invite-link" className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
           Invito creato. Link da consegnare alla persona:{' '}
           <code className="break-all font-mono text-xs">{sp.invited}</code>
         </p>
       ) : null}
 
       {canManage ? (
-        <section className="rounded-xl border border-border bg-card p-4">
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Nuovo utente</h3>
-          <form action={createStaffUser} data-testid="user-form" className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-sm">
-              Nome
-              <input name="name" required className="rounded-lg border border-input px-3 py-2" />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Email
-              <input name="email" type="email" required className="rounded-lg border border-input px-3 py-2" />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Ruolo
-              <select name="role" required defaultValue="reception" className="rounded-lg border border-input px-3 py-2">
-                {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Password iniziale
-              <input name="password" type="password" required minLength={8} className="rounded-lg border border-input px-3 py-2" />
-            </label>
-            <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-              Crea utente
-            </button>
-          </form>
+        <Card>
+          <CardHeader>
+            <CardTitle>Nuovo utente</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-6">
+            <form action={createStaffUser} data-testid="user-form" className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-col gap-2 text-sm">
+                <Label htmlFor="user-name">Nome</Label>
+                <Input id="user-name" name="name" required />
+              </div>
+              <div className="flex flex-col gap-2 text-sm">
+                <Label htmlFor="user-email">Email</Label>
+                <Input id="user-email" name="email" type="email" required />
+              </div>
+              <div className="flex flex-col gap-2 text-sm">
+                <Label htmlFor="user-role">Ruolo</Label>
+                <select id="user-role" name="role" required defaultValue="reception" className={`${nativeSelectClass} w-44`}>
+                  {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-2 text-sm">
+                <Label htmlFor="user-password">Password iniziale</Label>
+                <Input id="user-password" name="password" type="password" required minLength={8} />
+              </div>
+              <Button type="submit">Crea utente</Button>
+            </form>
 
-          <h3 className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Invita un collega (sceglie lui la password)
-          </h3>
-          <form action={createStaffInvite} data-testid="invite-form" className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-sm">
-              Nome
-              <input name="name" required className="rounded-lg border border-input px-3 py-2" />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Email
-              <input name="email" type="email" required className="rounded-lg border border-input px-3 py-2" />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Ruolo
-              <select name="role" required defaultValue="reception" className="rounded-lg border border-input px-3 py-2">
-                {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className="rounded-lg border border-input px-4 py-2 text-sm font-medium hover:bg-muted">
-              Invia invito
-            </button>
-          </form>
-        </section>
+            <div className="flex flex-col gap-3">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Invita un collega (sceglie lui la password)
+              </h3>
+              <form action={createStaffInvite} data-testid="invite-form" className="flex flex-wrap items-end gap-3">
+                <div className="flex flex-col gap-2 text-sm">
+                  <Label htmlFor="invite-name">Nome</Label>
+                  <Input id="invite-name" name="name" required />
+                </div>
+                <div className="flex flex-col gap-2 text-sm">
+                  <Label htmlFor="invite-email">Email</Label>
+                  <Input id="invite-email" name="email" type="email" required />
+                </div>
+                <div className="flex flex-col gap-2 text-sm">
+                  <Label htmlFor="invite-role">Ruolo</Label>
+                  <select id="invite-role" name="role" required defaultValue="reception" className={`${nativeSelectClass} w-44`}>
+                    {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Button type="submit" variant="outline">
+                  Invia invito
+                </Button>
+              </form>
+            </div>
+          </CardContent>
+        </Card>
       ) : null}
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card">
-        <table className="w-full text-sm">
-          <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2">Nome</th>
-              <th className="px-4 py-2">Email</th>
-              <th className="px-4 py-2">Ruolo</th>
-              <th className="px-4 py-2">Stato</th>
-              {canManage ? <th className="px-4 py-2">Azioni</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((user) => (
-              <tr key={user.id} data-testid="user-row" className="border-t border-border/60">
-                <td className="px-4 py-2">{user.name}</td>
-                <td className="px-4 py-2">{user.email}</td>
-                <td className="px-4 py-2">{ROLE_LABELS[user.role] ?? user.role}</td>
-                <td className="px-4 py-2" data-testid="user-status">
-                  {user.status === 'disabled' ? (
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground/80">Disattivato</span>
-                  ) : (
-                    <span className="rounded-full bg-success/10 px-2 py-0.5 text-xs text-success">Attivo</span>
-                  )}
-                </td>
-                {canManage ? (
-                  <td className="px-4 py-2">
-                    {user.id === ownId ? (
-                      <span className="text-xs text-muted-foreground">Account corrente</span>
+      <Card>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nome</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Ruolo</TableHead>
+                <TableHead>Stato</TableHead>
+                {canManage ? <TableHead>Azioni</TableHead> : null}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.map((user) => (
+                <TableRow key={user.id} data-testid="user-row">
+                  <TableCell>{user.name}</TableCell>
+                  <TableCell>{user.email}</TableCell>
+                  <TableCell>{ROLE_LABELS[user.role] ?? user.role}</TableCell>
+                  <TableCell data-testid="user-status">
+                    {user.status === 'disabled' ? (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground/80">Disattivato</span>
                     ) : (
-                      <form action={setStaffUserStatus}>
-                        <input type="hidden" name="id" value={user.id} />
-                        <input type="hidden" name="status" value={user.status === 'active' ? 'disabled' : 'active'} />
-                        <input
-                          type="hidden"
-                          name="reason"
-                          value={user.status === 'active' ? 'disattivazione da elenco utenti' : 'riattivazione da elenco utenti'}
-                        />
-                        <button
-                          type="submit"
-                          className="rounded-lg border border-input px-3 py-1 text-xs hover:bg-muted"
-                        >
-                          {user.status === 'active' ? 'Disattiva' : 'Riattiva'}
-                        </button>
-                      </form>
+                      <span className="rounded-full bg-success/10 px-2 py-0.5 text-xs text-success">Attivo</span>
                     )}
-                  </td>
-                ) : null}
-              </tr>
-            ))}
-            {list.length === 0 ? (
-              <tr>
-                <td colSpan={canManage ? 5 : 4} className="px-4 py-6 text-center text-muted-foreground">
-                  Nessun utente visibile.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </section>
+                  </TableCell>
+                  {canManage ? (
+                    <TableCell>
+                      {user.id === ownId ? (
+                        <span className="text-xs text-muted-foreground">Account corrente</span>
+                      ) : (
+                        <form action={setStaffUserStatus}>
+                          <input type="hidden" name="id" value={user.id} />
+                          <input type="hidden" name="status" value={user.status === 'active' ? 'disabled' : 'active'} />
+                          <input
+                            type="hidden"
+                            name="reason"
+                            value={user.status === 'active' ? 'disattivazione da elenco utenti' : 'riattivazione da elenco utenti'}
+                          />
+                          <Button type="submit" variant="outline" size="xs">
+                            {user.status === 'active' ? 'Disattiva' : 'Riattiva'}
+                          </Button>
+                        </form>
+                      )}
+                    </TableCell>
+                  ) : null}
+                </TableRow>
+              ))}
+              {list.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={canManage ? 5 : 4} className="h-20 text-center text-muted-foreground">
+                    Nessun utente visibile.
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card">
-        <h3 className="px-4 pt-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Inviti</h3>
-        <table className="mt-2 w-full text-sm">
-          <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2">Nome</th>
-              <th className="px-4 py-2">Email</th>
-              <th className="px-4 py-2">Ruolo</th>
-              <th className="px-4 py-2">Stato</th>
-              <th className="px-4 py-2">Scade</th>
-              {canManage ? <th className="px-4 py-2">Azioni</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {inviteList.map((invite) => (
-              <tr key={invite.id} data-testid="invite-row" className="border-t border-border/60">
-                <td className="px-4 py-2">{invite.name}</td>
-                <td className="px-4 py-2">{invite.email}</td>
-                <td className="px-4 py-2">{ROLE_LABELS[invite.role] ?? invite.role}</td>
-                <td className="px-4 py-2">{INVITE_LABELS[invite.status] ?? invite.status}</td>
-                <td className="px-4 py-2">{invite.expiresAt.slice(0, 10)}</td>
-                {canManage ? (
-                  <td className="px-4 py-2">
-                    {invite.status === 'pending' ? (
-                      <form action={revokeStaffInvite}>
-                        <input type="hidden" name="id" value={invite.id} />
-                        <button
-                          type="submit"
-                          className="rounded-lg border border-input px-3 py-1 text-xs hover:bg-muted"
-                        >
-                          Annulla invito
-                        </button>
-                      </form>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
-                  </td>
-                ) : null}
-              </tr>
-            ))}
-            {inviteList.length === 0 ? (
-              <tr>
-                <td colSpan={canManage ? 6 : 5} className="px-4 py-6 text-center text-muted-foreground">
-                  Nessun invito inviato.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Inviti</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nome</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Ruolo</TableHead>
+                <TableHead>Stato</TableHead>
+                <TableHead>Scade</TableHead>
+                {canManage ? <TableHead>Azioni</TableHead> : null}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {inviteList.map((invite) => (
+                <TableRow key={invite.id} data-testid="invite-row">
+                  <TableCell>{invite.name}</TableCell>
+                  <TableCell>{invite.email}</TableCell>
+                  <TableCell>{ROLE_LABELS[invite.role] ?? invite.role}</TableCell>
+                  <TableCell>{INVITE_LABELS[invite.status] ?? invite.status}</TableCell>
+                  <TableCell>{invite.expiresAt.slice(0, 10)}</TableCell>
+                  {canManage ? (
+                    <TableCell>
+                      {invite.status === 'pending' ? (
+                        <form action={revokeStaffInvite}>
+                          <input type="hidden" name="id" value={invite.id} />
+                          <Button type="submit" variant="outline" size="xs">
+                            Annulla invito
+                          </Button>
+                        </form>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                  ) : null}
+                </TableRow>
+              ))}
+              {inviteList.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={canManage ? 6 : 5} className="h-20 text-center text-muted-foreground">
+                    Nessun invito inviato.
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }

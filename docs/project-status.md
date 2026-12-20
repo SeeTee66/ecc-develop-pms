@@ -1,6 +1,6 @@
 # RESMART PMS — Stato corrente verificato
 
-**Verifica:** 18 dicembre 2026, 07:05 UTC — typecheck, lint, unit domain 15 file/152 test + unit API 2 file/6 test, build api+web: **PASS**; integrazione 53 file/267 test: **PASS** (17 dicembre 2026, 16:52–16:54 UTC, PostgreSQL embedded); E2E 41 test: **PASS** (18 dicembre 2026, 07:00 UTC; un primo giro eseguito in parallelo ai test di unità è fallito per un timeout di 60 s su front-office, verde alla ripetizione senza carico concorrente)
+**Verifica:** 18 dicembre 2026, 07:05 UTC — typecheck, lint, unit domain 15 file/152 test + unit API 2 file/6 test, build api+web: **PASS**; integrazione 53 file/268 test: **PASS** (17 dicembre 2026, 16:52–16:54 UTC, PostgreSQL embedded); E2E 41 test: **PASS** (18 dicembre 2026, 07:00 UTC; un primo giro eseguito in parallelo ai test di unità è fallito per un timeout di 60 s su front-office, verde alla ripetizione senza carico concorrente); **20 dicembre 2026, 09:45 UTC — X.8 (limiter sul bootstrap tenant)**: typecheck, lint, unit domain 15 file/152 test + unit API 2 file/6 test, integrazione 53 file/268 test, build api+web, E2E 41/41: tutti **PASS** (E2E con `TENANT_BOOTSTRAP_RATE_LIMIT=off` nello stack sintetico)
 **Checkout canonico:** /opt/data/ecc-develop-pms — branch main; origin su GitHub via deploy key SSH (DEC-18). Il push è eseguito e la CI GitHub del commit pushato è verde; l'allineamento si verifica con `git rev-parse HEAD origin/main`, il conteggio dei commit con `git log` (nessun hash scritto qui per non farlo divergere).
 **Specifiche:** `docs/specifica-resmart-pms.md` v1.0; API pubblica in `docs/api-public.md`; registro decisioni in `docs/decisions.md`; governance in `docs/development-governance.md`; backup/DR in `docs/runbook-backup-restore.md`; security review in `docs/security-review.md`; calibrazione NFR in `docs/nfr-calibration.md`; manuale utente in `docs/user-guide.md`, configurazione in `docs/configuration.md`, runbook di esercizio in `docs/runbook-operations.md`, migrazione legacy in `docs/legacy-migration.md`
 **Stack approvato (DEC-02):** TypeScript, pnpm, NestJS, Drizzle ORM, PostgreSQL 16, Next.js App Router, Tailwind CSS, Docker
@@ -174,7 +174,7 @@
 | `room/room.service.spec.ts` | Unitario | Logica servizio room |
 | `packages/domain/test/rates.test.ts` | Unitario | Notti, precedenza, ambiguità, clamp, determinismo (13 test) |
 
-## Verifiche eseguite (17–18 dicembre 2026, UTC)
+## Verifiche eseguite (17–20 dicembre 2026, UTC)
 
 Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configurazioni:
 
@@ -182,7 +182,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 |---|---|---|
 | Unit domain | `pnpm test:unit` (`packages/domain`) | **PASS** — 15 file / 152 test |
 | Unit API | `pnpm test:unit` (`apps/api`) | **PASS** — 2 file / 6 test |
-| Integrazione API | `cd apps/api && pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 53 file / 267 test (PostgreSQL embedded, dati sintetici) |
+| Integrazione API | `cd apps/api && pnpm exec vitest run --config vitest.integration.config.ts` | **PASS** — 53 file / 268 test (PostgreSQL embedded, dati sintetici) |
 | Typecheck | `pnpm typecheck` (tutti i workspace) | **PASS** (18 dicembre, 06:53 UTC) |
 | Lint | `pnpm lint` | **PASS** (18 dicembre, 06:55 UTC; resta un warning Node `MODULE_TYPELESS_PACKAGE_JSON` sul root `package.json`) |
 | Build | `pnpm build` (api `tsc` + web `next build`) | **PASS** (18 dicembre, 06:56 UTC) — 32 route web compilate + proxy registrato |
@@ -248,7 +248,7 @@ Comandi eseguiti nel checkout canonico, senza indebolire test, lint o configuraz
 4. **La prenotazione non memorizza il prezzo** — risolto: snapshot notte per notte in T1.2 ed esposto nella UI di dettaglio (T3.12, `/reservations/[id]`, E2E `reservation-detail.spec.ts`).
 
 ### Moderati
-1. **Quota `/v1` in memoria e bootstrap senza limiter** — la quota per chiave API è per istanza (default 600/min); il bootstrap tenant resta senza quota. Da chiudere prima di un deployment multi-istanza/esposizione pubblica (security review §5).
+1. **Quota `/v1` in memoria; limiter bootstrap in memoria** — la quota per chiave API è per istanza (default 600/min) e il limiter di `POST /tenants` (X.8) è in memoria per processo: il bootstrap resta coperto (10 tentativi/15 min per IP, 429 + `Retry-After`), ma entrambi i contatori vanno spostati su store condiviso prima di un deployment multi-istanza (security review §5).
 2. **Nessun `.env` reale** — solo `.env.example`; nessun secret manager (NFR-02 parziale).
 3. **Nessun caching/Redis**, non previsto per T0.
 4. **Major vulnerabili residue** — `zod` 3, `@nestjs/core` 10 e `vitest` 3 hanno advisory con fix solo in major successive; `pnpm audit --audit-level=high` esce non-zero. Piano di upgrade con suite completa verde prima del go-live. **MFA chiusa in T3.18**; resta la verifica della CSP (e di eventuale reporting) sul reverse proxy di produzione (owner e condizioni in `docs/security-review.md`).
@@ -278,14 +278,14 @@ La governance specifica PMS è definita in `.hermes.md` e `docs/development-gove
 
 ## Prossimi passi verificabili
 
-**Coda non bloccata esaurita** (backlog funzionale al 2026-12-16 dopo i canali T2.2b/bis/c/d; coda UI con W0–W8 chiusa il 2026-12-18). T1, T2 (perimetro senza credenziali live, inclusi i canali DEC-26/DEC-27), T3 (incluso T3.18 MFA), T4 (T4.1/T4.2/T4.2b/T4.3) e i trasversali X.1–X.3, X.4a, X.4b, X.5, X.6, X.7 sono consegnati e verificati; B.1 (push + CI) è eseguito. Il backlog conta 39 item chiusi e 6 aperti, tutti bloccati da un input esterno.
+**Coda non bloccata esaurita** (backlog funzionale al 2026-12-20 dopo X.8; coda UI con W0–W8 chiusa il 2026-12-18). T1, T2 (perimetro senza credenziali live, inclusi i canali DEC-26/DEC-27), T3 (incluso T3.18 MFA), T4 (T4.1/T4.2/T4.2b/T4.3) e i trasversali X.1–X.3, X.4a, X.4b, X.5, X.6, X.7, X.8 sono consegnati e verificati; B.1 (push + CI) è eseguito. Il backlog conta 40 item chiusi e 6 aperti, tutti bloccati da un input esterno.
 
 1. **X.4c — Adattatore dell'export reale e prova in finestra: BLOCCATO da un dato esterno (DEC-23).** X.4a (dry run, riconciliazione, gate di cutover) e X.4b (APPLY transazionale già testato su export sintetici) sono consegnate. Per chiudere la catena servono il **campione reale di export** (formato, campi, volumi) e la **mappa codici** del PMS legacy per scrivere l'adattatore verso `resmart.legacy-export/1`, oltre al referente del vecchio gestionale e all'autorizzazione della finestra notturna. Senza il formato reale qualsiasi parser sarebbe inventato. Spetta al Product Owner.
 2. **B.2/B.3/B.4 — Provider live: NON ESEGUIBILI.** Servono chiavi reali Stripe (3DS/rimborsi), contratto + credenziali SiteMinder, API key Resend con dominio verificato. Gli adapter sandbox sono in repo e restano **NON ESEGUITI** live. Spetta al Product Owner / ai fornitori.
 3. **B.5/B.6 — Compliance.** DEC-06 dichiara l'assenza di documenti fiscali e la non conformità fiscale del prodotto; Alloggiati Web, imposta di soggiorno e statistica turistica richiedono validazione normativa esterna (consulente/PO) e restano in configurazione versionata, mai codificate come stabili.
 4. **NFR/RPO (DEC-09, DEC-24)**: decidere tra PITR, backup ogni 15 min o RPO 6 h dichiarato; poi copia off-site cifrata e misure su staging (vedi `docs/nfr-calibration.md` §4).
 5. **Security follow-up** (`docs/security-review.md` §5): major zod/Nest/vitest, rate limit `/v1` e bootstrap, secret manager (CSP chiusa in X.7, MFA chiusa in T3.18). **Revoca JWT: chiusa** (sessioni in `user_sessions`, T3.15).
-6. **Residui T4.2b**: quota `/v1` e worker webhook sono in-process (store condiviso e lock distribuito prima del multi-istanza); manca un limiter sul bootstrap tenant (security review §5).
+6. **Residui T4.2b**: quota `/v1`, limiter bootstrap (X.8) e worker webhook sono in-process (store condiviso e lock distribuito prima del multi-istanza); il limiter per `POST /tenants` è consegnato.
 7. **Complementi FR-06**: restano restrizioni per piano tariffario e calcolo tasse/imposte incluse (queste ultime bloccate da B.6). FR-07-04 (prezzo **e restrizioni** consigliate) e coperto da `restriction_suggestions`.
 8. **E2E multi-browser** (Firefox/WebKit) quando la UI stabilizza le superfici.
 

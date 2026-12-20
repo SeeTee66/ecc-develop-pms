@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { bootApp, shutdownApp, type TestApp } from './app';
 import { ApiClient } from './index';
+import { TenantBootstrapRateLimiter } from '../../src/tenant/bootstrap-rate-limit';
 
 describe('tenants (T0)', () => {
   let testApp: TestApp;
@@ -104,5 +105,41 @@ describe('tenants (T0)', () => {
     expect(crossTenantRead.status).toBe(404);
     const err = ApiClient.errorOf(crossTenantRead);
     expect(err.code).toBe('NOT_FOUND');
+  });
+
+  it('rate-limits tenant bootstrap per IP with 429 and Retry-After, then recovers', async () => {
+    const limiter = testApp.app.get(TenantBootstrapRateLimiter);
+    limiter.clear();
+    // Invalid attempts count too: the unauthenticated endpoint accepts no unlimited probing.
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const res = await client.raw('POST', '/tenants', {
+        name: 'Probe',
+        timezone: 'Europe/Rome',
+        adminEmail: `probe${attempt}@limit.test`,
+        adminPassword: 'short',
+        adminName: 'Probe Admin'
+      });
+      expect(res.status).toBe(422);
+    }
+
+    const blocked = await fetch(`${testApp.baseUrl}/tenants`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Probe', timezone: 'Europe/Rome', adminEmail: 'probe@limit.test', adminPassword: 'supersecret1', adminName: 'Probe Admin' })
+    });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0);
+    const body = (await blocked.json()) as { code: string };
+    expect(body.code).toBe('RATE_LIMITED');
+
+    limiter.clear();
+    const ok = await client.createTenant({
+      name: 'Hotel Recovery',
+      timezone: 'Europe/Rome',
+      adminEmail: 'recovery@aurora.test',
+      adminPassword: 'supersecret1',
+      adminName: 'Rita Admin'
+    });
+    expect(ok.status).toBe(201);
   });
 });

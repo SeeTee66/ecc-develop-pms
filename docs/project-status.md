@@ -20,7 +20,7 @@
 
 ## Implementazione osservata nel checkout canonico
 
-### Backend NestJS (`apps/api/src`) — 39 moduli applicativi, 148 file .ts
+### Backend NestJS (`apps/api/src`) — 39 moduli applicativi, 149 file .ts
 
 | Modulo | Responsabilità |
 |---|---|

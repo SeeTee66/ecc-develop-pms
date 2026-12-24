@@ -2,9 +2,9 @@
 
 PMS per hotel indipendenti e piccole strutture (DEC-01), costruito come monorepo pnpm con API NestJS + Drizzle ORM e frontend Next.js su PostgreSQL 16.
 
-**Stato:** T0, T1, T2, T3 e T4.1/T4.2 consegnati sul perimetro eseguibile senza credenziali live; T4.3 e X.4 sono bloccati da decisioni/dati del Product Owner. Lo stato verificato e le evidenze vivono in [`docs/project-status.md`](docs/project-status.md); il registro decisionale in [`docs/decisions.md`](docs/decisions.md).
+**Stato:** T0, T1, T2, T3 e T4 (T4.1, T4.2, T4.2b, T4.3) consegnati sul perimetro eseguibile senza credenziali live; trasversali X.1–X.8 consegnati tranne **X.4c**, bloccato dai dati reali di export e dall'autorizzazione alla finestra notturna del Product Owner (DEC-23). Lo stato verificato e le evidenze vivono in [`docs/project-status.md`](docs/project-status.md); il registro decisionale in [`docs/decisions.md`](docs/decisions.md).
 
-**Limiti dichiarati:** il prodotto **non è fiscalmente conforme** (DEC-06: documenti non fiscali ed export per il commercialista), le integrazioni Stripe/SiteMinder/Resend/OpenAI restano sandbox o non eseguite finché non arrivano credenziali, e non esistono push/deploy remoti (credenziale GitHub assente, DEC-18 autorizza ma non sblocca).
+**Limiti dichiarati:** il prodotto **non è fiscalmente conforme** (DEC-06: documenti non fiscali ed export per il commercialista), le integrazioni Stripe/SiteMinder/Resend/OpenAI restano sandbox o non eseguite finché non arrivano credenziali; il push su `origin` e la CI GitHub sono operativi (DEC-18, deploy key SSH) e nessun deploy live è stato eseguito.
 
 ## Comandi
 

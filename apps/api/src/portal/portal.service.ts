@@ -6,12 +6,15 @@ import type {
   CreatePortalRequest,
   GuestRequestDto,
   PortalPreferencesRequest,
+  PortalUpsellPurchaseRequest,
   ResolveGuestRequestRequest,
-  StayPortalDto
+  StayPortalDto,
+  UpsellSaleDto
 } from '@resmart/contracts';
 import { DomainError } from '@resmart/domain';
 import { AuditService } from '../audit/audit.service';
 import { EmailsService } from '../emails/emails.service';
+import { UpsellsService } from '../upsells/upsells.service';
 
 function toRequestDto(row: schema.GuestRequestRow): GuestRequestDto {
   return {
@@ -33,7 +36,8 @@ export class PortalService {
   constructor(
     @Inject(TENANT_DB) private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
-    private readonly emails: EmailsService
+    private readonly emails: EmailsService,
+    private readonly upsells: UpsellsService
   ) {}
 
   async stay(token: string): Promise<StayPortalDto> {
@@ -62,6 +66,36 @@ export class PortalService {
         .where(eq(schema.guestRequests.reservationId, reservation.id))
         .orderBy(desc(schema.guestRequests.createdAt));
 
+      // FR-15-03: active offers are presented with their incremental price; the
+      // guest can order only while the stay is in house (the sale posts a charge
+      // on the open room folio, exactly like a reception sale).
+      const [stay] = await db
+        .select()
+        .from(schema.stays)
+        .where(eq(schema.stays.reservationId, reservation.id))
+        .orderBy(desc(schema.stays.createdAt))
+        .limit(1);
+      const offers = await db
+        .select()
+        .from(schema.upsellOffers)
+        .where(eq(schema.upsellOffers.active, true))
+        .orderBy(schema.upsellOffers.name);
+      const sales = stay
+        ? await db
+            .select({
+              offerId: schema.upsellSales.offerId,
+              priceMinor: schema.upsellSales.priceMinor,
+              currency: schema.upsellSales.currency,
+              soldAt: schema.upsellSales.soldAt,
+              offerName: schema.upsellOffers.name
+            })
+            .from(schema.upsellSales)
+            .innerJoin(schema.upsellOffers, eq(schema.upsellOffers.id, schema.upsellSales.offerId))
+            .where(eq(schema.upsellSales.stayId, stay.id))
+            .orderBy(desc(schema.upsellSales.soldAt))
+        : [];
+      const soldIds = new Set(sales.map((sale) => sale.offerId));
+
       return {
         hotelName,
         guestName: row.reservation.guestName.split(' ')[0] ?? row.reservation.guestName,
@@ -71,6 +105,20 @@ export class PortalService {
         state: row.reservation.state,
         arrivalTime: row.reservation.arrivalTime ?? null,
         notes: row.reservation.guestNotes ?? null,
+        inHouse: stay?.state === 'in_house',
+        offers: offers.map((offer) => ({
+          id: offer.id,
+          name: offer.name,
+          description: offer.description,
+          price: { amount: offer.priceMinor, currency: offer.currency },
+          sold: soldIds.has(offer.id)
+        })),
+        purchases: sales.map((sale) => ({
+          offerId: sale.offerId,
+          name: sale.offerName,
+          price: { amount: sale.priceMinor, currency: sale.currency },
+          soldAt: sale.soldAt.toISOString()
+        })),
         requests: requests.map(toRequestDto),
         messages: (await this.emails.forReservation(reservation.tenantId, reservation.id)).map((m) => ({
           subject: m.subject,
@@ -95,6 +143,28 @@ export class PortalService {
         .where(eq(schema.reservations.id, reservation.id));
     });
     return this.stay(token);
+  }
+
+  /**
+   * FR-15-03/04 — the guest orders an offer from the portal. The token resolves to
+   * one reservation; the offer must be active and the stay in house with an open
+   * folio, so the charge always has an owner. No payment is taken here (B.2).
+   */
+  async purchaseUpsell(token: string, body: PortalUpsellPurchaseRequest): Promise<UpsellSaleDto> {
+    const reservation = await this.reservationForToken(token);
+    const stay = await this.tenantDb.withTenant(reservation.tenantId, async (db) => {
+      const [row] = await db
+        .select({ id: schema.stays.id, state: schema.stays.state })
+        .from(schema.stays)
+        .where(eq(schema.stays.reservationId, reservation.id))
+        .orderBy(desc(schema.stays.createdAt))
+        .limit(1);
+      return row ?? null;
+    });
+    if (!stay || stay.state !== 'in_house') {
+      throw new DomainError('offers can be ordered only during the stay', 'STAY_NOT_IN_HOUSE');
+    }
+    return this.upsells.sell(reservation.tenantId, undefined, stay.id, body.offerId);
   }
 
   async addRequest(token: string, body: CreatePortalRequest): Promise<GuestRequestDto> {

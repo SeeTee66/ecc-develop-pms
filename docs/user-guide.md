@@ -122,6 +122,7 @@ Dopo l’approvazione compare **Applica import**: si incolla di nuovo la stessa 
 
 - `/messages` elenca le conversazioni per prenotazione; il messaggio staff→ospite è registrato e visibile nel portale. Il link al portale usa il token della prenotazione.
 - Il portale ospite (nessun login: il token è la credenziale) permette di dichiarare l'orario di arrivo, inviare richieste e leggere i messaggi. Token non valido = 404.
+- Nella sezione «Servizi extra» il portale elenca le offerte attive del catalogo `/upsells` con prezzo incrementale e descrizione: durante il soggiorno l'ospite può aggiungerne una al conto della camera (un solo addebito per offerta, visibile nel giornale di `/cashiering`); prima del check-in compare «Disponibile dal check-in». Il pagamento resta in reception e non ci sono addebiti online.
 
 ## 13. Gruppi e allotment (`/groups`)
 

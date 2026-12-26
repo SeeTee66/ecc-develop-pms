@@ -7,6 +7,7 @@ import { UpsellsService } from './upsells.service';
 @Module({
   imports: [DbModule, AuditModule],
   controllers: [UpsellsController],
-  providers: [UpsellsService]
+  providers: [UpsellsService],
+  exports: [UpsellsService]
 })
 export class UpsellsModule {}

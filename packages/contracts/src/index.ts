@@ -671,6 +671,21 @@ export const guestRequestDto = z.object({
   createdAt: isoDateTime
 });
 
+export const stayPortalOfferDto = z.object({
+  id: uuid,
+  name: z.string(),
+  description: z.string().nullable(),
+  price: moneyDto, // incremental price charged on the room account
+  sold: z.boolean() // already ordered on this stay (one sale per offer)
+});
+
+export const stayPortalPurchaseDto = z.object({
+  offerId: uuid,
+  name: z.string(),
+  price: moneyDto,
+  soldAt: isoDateTime
+});
+
 export const stayPortalDto = z.object({
   hotelName: z.string(),
   guestName: z.string(), // first name only: the token is the only credential
@@ -680,6 +695,10 @@ export const stayPortalDto = z.object({
   state: reservationStateSchema,
   arrivalTime: z.string().nullable(),
   notes: z.string().nullable(),
+  // FR-15-03: offers are shown to the guest; only an in-house stay can order.
+  inHouse: z.boolean(),
+  offers: z.array(stayPortalOfferDto),
+  purchases: z.array(stayPortalPurchaseDto),
   requests: z.array(guestRequestDto),
   messages: z.array(
     z.object({ subject: z.string(), body: z.string().nullable(), createdAt: isoDateTime })
@@ -699,6 +718,8 @@ export const createPortalRequest = z.object({
 export const resolveGuestRequestRequest = z.object({
   status: z.enum(['done', 'declined'])
 });
+
+export const portalUpsellPurchaseRequest = z.object({ offerId: uuid });
 
 // ---------------------------------------------------------------------------
 // Pace / forecast (T3.2) — on-the-books vs recent pickup
@@ -1639,6 +1660,9 @@ export type AnalyticsDayDto = z.infer<typeof analyticsDayDto>;
 export type AnalyticsPaceDto = z.infer<typeof analyticsPaceDto>;
 export type GuestRequestDto = z.infer<typeof guestRequestDto>;
 export type StayPortalDto = z.infer<typeof stayPortalDto>;
+export type StayPortalOfferDto = z.infer<typeof stayPortalOfferDto>;
+export type StayPortalPurchaseDto = z.infer<typeof stayPortalPurchaseDto>;
+export type PortalUpsellPurchaseRequest = z.input<typeof portalUpsellPurchaseRequest>;
 export type SendGuestMessageRequest = z.input<typeof sendGuestMessageRequest>;
 export type GuestMessageDto = z.infer<typeof guestMessageDto>;
 export type AiSuggestionDto = z.infer<typeof aiSuggestionDto>;

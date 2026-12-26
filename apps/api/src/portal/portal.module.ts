@@ -7,9 +7,10 @@ import { MessagesController } from './messages.controller';
 import { MessagesService } from './messages.service';
 import { PortalService } from './portal.service';
 import { RequestsController } from './requests.controller';
+import { UpsellsModule } from '../upsells/upsells.module';
 
 @Module({
-  imports: [DbModule, AuditModule, EmailsModule],
+  imports: [DbModule, AuditModule, EmailsModule, UpsellsModule],
   controllers: [PortalController, RequestsController, MessagesController],
   providers: [PortalService, MessagesService],
   exports: [PortalService]

@@ -30,3 +30,30 @@ export async function sendRequest(formData: FormData): Promise<void> {
   });
   redirect(`/stay/${encodeURIComponent(token)}${res.status <= 299 ? '?sent=1' : '?error=1'}`);
 }
+
+/** FR-15-03/04: the guest orders an offer; the API posts one charge on the room folio. */
+export async function buyUpsell(formData: FormData): Promise<void> {
+  const token = String(formData.get('token') ?? '');
+  const offerId = String(formData.get('offerId') ?? '');
+  if (!token) redirect('/');
+
+  const res = await apiFetch<{ code?: string }>(`/public/stay/${encodeURIComponent(token)}/upsells`, {
+    method: 'POST',
+    body: JSON.stringify({ offerId })
+  });
+  if (res.status > 299) {
+    const code = res.data?.code;
+    const mapped =
+      code === 'OFFER_ALREADY_SOLD'
+        ? 'already'
+        : code === 'STAY_NOT_IN_HOUSE'
+          ? 'stay'
+          : code === 'FOLIO_REQUIRED' || code === 'FOLIO_CLOSED'
+            ? 'folio'
+            : code === 'OFFER_INACTIVE'
+              ? 'inactive'
+              : 'invalid';
+    redirect(`/stay/${encodeURIComponent(token)}?error=${mapped}`);
+  }
+  redirect(`/stay/${encodeURIComponent(token)}?bought=1`);
+}

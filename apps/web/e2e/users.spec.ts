@@ -47,7 +47,7 @@ test('role-based navigation follows the created account permissions', async ({ p
   await expect(page.getByRole('link', { name: 'Utenti', exact: true })).toHaveCount(0);
 });
 
-test('a disabled account loses access until an administrator reactivates it', async ({ page }) => {
+test('a disabled account loses access until an administrator reactivates it', async ({ page, browser }) => {
   const tenant = await seedTenant();
   const staffEmail = tenant.email.replace('admin-', 'elena-');
   await login(page, tenant);
@@ -62,6 +62,21 @@ test('a disabled account loses access until an administrator reactivates it', as
 
   const row = page.getByTestId('user-row').filter({ hasText: 'Elena Turno' });
   await expect(row).toContainText('Attivo');
+
+  // The colleague signs in on a second browser session (own cookie jar).
+  const staffContext = await browser.newContext();
+  const staffPage = await staffContext.newPage();
+  await login(staffPage, { ...tenant, email: staffEmail, password: 'elena-pass-1' });
+  await expect(staffPage.getByRole('link', { name: 'Camere', exact: true })).toBeVisible();
+
+  // Revoking sessions leaves the account active but kills the open session at once.
+  await row.getByRole('button', { name: 'Revoca sessioni' }).click();
+  await expect(page.getByTestId('sessions-revoked')).toContainText('Sessioni revocate: 1');
+  await staffPage.goto('/rooms');
+  await staffPage.waitForURL('**/');
+  await staffContext.close();
+  await expect(row).toContainText('Attivo');
+
 
   // Nobody can disable themselves: the current account has no action.
   const own = page.getByTestId('user-row').filter({ hasText: 'Admin E2E' });

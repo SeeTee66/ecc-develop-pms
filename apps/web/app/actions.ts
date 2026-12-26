@@ -1225,6 +1225,24 @@ export async function setStaffUserStatus(formData: FormData): Promise<void> {
   redirect('/users');
 }
 
+/** Revoke every live session of a colleague (FR-25-02): the account stays active. */
+export async function revokeStaffSessions(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '').trim();
+  if (!id) redirect('/users?error=rejected');
+
+  const res = await apiFetch('/users/' + id + '/sessions/revoke', {
+    method: 'POST',
+    body: JSON.stringify({ reason: 'revoca sessioni da elenco utenti' })
+  });
+  revalidatePath('/users');
+  if (res.status > 299) {
+    const code = (res.data as { code?: string } | undefined)?.code;
+    redirect('/users?error=' + (code === 'SESSION_ALREADY_REVOKED' ? 'session-dead' : 'rejected'));
+  }
+  const revoked = (res.data as { revoked?: number } | undefined)?.revoked ?? 0;
+  redirect('/users?revoked=' + revoked);
+}
+
 /** Invite a colleague (FR-25-02): identity and role now, password chosen by them. */
 export async function createStaffInvite(formData: FormData): Promise<void> {
   const email = String(formData.get('email') ?? '').trim();

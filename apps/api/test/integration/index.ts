@@ -623,6 +623,16 @@ export class ApiClient {
   }
 
   /** FR-25-02: revoke every session of the caller. */
+
+  /** FR-25-02: sessions of a staff account (users.read). */
+  listUserSessions(id: string): Promise<ApiResponse<import('@resmart/contracts').UserSessionDto[]>> {
+    return this.request('GET', '/users/' + id + '/sessions');
+  }
+
+  /** FR-25-02: revoke one session (or all live ones) of a colleague (users.manage). */
+  revokeUserSessions(id: string, body: import('@resmart/contracts').RevokeUserSessionsRequest): Promise<ApiResponse<import('@resmart/contracts').UserSessionsRevokedDto>> {
+    return this.request('POST', '/users/' + id + '/sessions/revoke', body);
+  }
   logout(): Promise<ApiResponse<{ status: string }>> {
     return this.request('POST', '/auth/logout', {});
   }

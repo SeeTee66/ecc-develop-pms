@@ -10,7 +10,10 @@ import type {
   UpdateUserStatusRequest,
   UserDto,
   UserInviteCreatedDto,
-  UserInviteDto
+  UserInviteDto,
+  UserSessionDto,
+  UserSessionsRevokedDto,
+  RevokeUserSessionsRequest
 } from '@resmart/contracts';
 import { AuditService } from '../audit/audit.service';
 import { EmailsService } from '../emails/emails.service';
@@ -181,6 +184,131 @@ export class UsersService {
   }
 
   // ── Staff invitations (FR-25-02) ────────────────────────────────────────
+
+  // ── Staff sessions (FR-25-02, NFR-02) ──────────────────────────────────
+
+  /**
+   * Sessions of a staff account, newest first. Read with the tenant GUC: RLS
+   * already limits the rows to this property; the user must still belong to it
+   * or the answer is 404 (no existence leak across tenants).
+   */
+  async listSessions(tenantId: string, userId: string): Promise<UserSessionDto[]> {
+    return this.tenantDb.withTenant(tenantId, async (db) => {
+      const [target] = await db
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(and(eq(schema.users.tenantId, tenantId), eq(schema.users.id, userId)))
+        .limit(1);
+      if (!target) throw new NotFoundException({ code: 'NOT_FOUND', message: 'user not found' });
+      const rows = await db
+        .select({
+          id: schema.userSessions.id,
+          issuedAt: schema.userSessions.issuedAt,
+          expiresAt: schema.userSessions.expiresAt,
+          revokedAt: schema.userSessions.revokedAt
+        })
+        .from(schema.userSessions)
+        .where(and(eq(schema.userSessions.tenantId, tenantId), eq(schema.userSessions.userId, userId)))
+        .orderBy(desc(schema.userSessions.issuedAt));
+      const now = Date.now();
+      return rows.map((row) => ({
+        id: row.id,
+        issuedAt: row.issuedAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        revokedAt: row.revokedAt ? row.revokedAt.toISOString() : null,
+        status: row.revokedAt ? 'revoked' : row.expiresAt.getTime() <= now ? 'expired' : 'active'
+      }));
+    });
+  }
+
+  /**
+   * Revoke one session of a colleague, or every live one when sessionId is
+   * omitted (FR-25-02, NFR-02). The account stays active: the colleague signs
+   * in again and keeps working. Revoking an already dead session is refused
+   * with SESSION_ALREADY_REVOKED so the operator knows nothing changed.
+   */
+  async revokeSessions(
+    tenantId: string,
+    actorId: string | undefined,
+    userId: string,
+    body: RevokeUserSessionsRequest
+  ): Promise<UserSessionsRevokedDto> {
+    return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [target] = await db
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(and(eq(schema.users.tenantId, tenantId), eq(schema.users.id, userId)))
+        .limit(1);
+      if (!target) throw new NotFoundException({ code: 'NOT_FOUND', message: 'user not found' });
+
+      if (body.sessionId) {
+        const [session] = await db
+          .select({
+            id: schema.userSessions.id,
+            revokedAt: schema.userSessions.revokedAt
+          })
+          .from(schema.userSessions)
+          .where(
+            and(
+              eq(schema.userSessions.id, body.sessionId),
+              eq(schema.userSessions.tenantId, tenantId),
+              eq(schema.userSessions.userId, userId)
+            )
+          )
+          .limit(1);
+        if (!session) throw new NotFoundException({ code: 'NOT_FOUND', message: 'session not found' });
+        if (session.revokedAt) {
+          throw new ConflictException({ code: 'SESSION_ALREADY_REVOKED', message: 'session already revoked' });
+        }
+        await db
+          .update(schema.userSessions)
+          .set({ revokedAt: sql`now()` })
+          .where(eq(schema.userSessions.id, session.id));
+        await this.audit.log(db, tenantId, {
+          entityType: 'user',
+          entityId: userId,
+          action: 'user.session_revoked',
+          reason: 'admin: ' + body.reason + ' (' + session.id + ')',
+          actorId
+        });
+        return { revoked: 1, sessionIds: [session.id] };
+      }
+
+      const live = await db
+        .select({ id: schema.userSessions.id })
+        .from(schema.userSessions)
+        .where(
+          and(
+            eq(schema.userSessions.tenantId, tenantId),
+            eq(schema.userSessions.userId, userId),
+            sql`${schema.userSessions.revokedAt} is null`,
+            sql`${schema.userSessions.expiresAt} > now()`
+          )
+        );
+      if (live.length === 0) return { revoked: 0, sessionIds: [] };
+      const sessionIds = live.map((row) => row.id);
+      await db
+        .update(schema.userSessions)
+        .set({ revokedAt: sql`now()` })
+        .where(
+          and(
+            eq(schema.userSessions.tenantId, tenantId),
+            eq(schema.userSessions.userId, userId),
+            sql`${schema.userSessions.revokedAt} is null`,
+            sql`${schema.userSessions.expiresAt} > now()`
+          )
+        );
+      await this.audit.log(db, tenantId, {
+        entityType: 'user',
+        entityId: userId,
+        action: 'user.sessions_revoked',
+        reason: body.reason,
+        actorId
+      });
+      return { revoked: sessionIds.length, sessionIds };
+    });
+  }
+
 
   /** One-time token for the acceptance link; only the SHA-256 is stored. */
   private static inviteToken(): { token: string; hash: string } {

@@ -175,4 +175,108 @@ describe('sessions and account lifecycle (FR-25-02)', () => {
     const disableRows = audit.data.filter((e) => e.action === 'user.disabled' && e.entityId === managerId);
     expect(disableRows).toHaveLength(1);
   });
+
+  it('revokes a single session of a colleague without disabling the account', async () => {
+    const first = new ApiClient(testApp.baseUrl);
+    const login1 = await first.login(STAFF_EMAIL, STAFF_PASSWORD);
+    first.setToken(login1.data.token);
+    expect((await first.me()).status).toBe(200);
+    const second = new ApiClient(testApp.baseUrl);
+    const login2 = await second.login(STAFF_EMAIL, STAFF_PASSWORD);
+    second.setToken(login2.data.token);
+    expect((await second.me()).status).toBe(200);
+
+    const sessions = await admin.listUserSessions(staffId);
+    expect(sessions.status).toBe(200);
+    const active = sessions.data.filter((s) => s.status === 'active');
+    expect(active.length).toBeGreaterThanOrEqual(2);
+
+    const target = active[0]!;
+    const revoked = await admin.revokeUserSessions(staffId, { reason: 'dispositivo smarrito', sessionId: target.id });
+    expect(revoked.status).toBe(201);
+    expect(revoked.data.revoked).toBe(1);
+    expect(revoked.data.sessionIds).toEqual([target.id]);
+
+    // Exactly one of the two open sessions died; the other keeps working.
+    const one = await first.me();
+    const two = await second.me();
+    const dead = [one, two].filter((r) => r.status === 401);
+    expect(dead).toHaveLength(1);
+    expect(ApiClient.errorOf(dead[0]!).code).toBe('SESSION_REVOKED');
+    expect([one, two].filter((r) => r.status === 200)).toHaveLength(1);
+
+    // The account itself is untouched: a fresh login works.
+    expect((await admin.listUsers()).data.find((u) => u.id === staffId)?.status).toBe('active');
+    const fresh = new ApiClient(testApp.baseUrl);
+    expect((await fresh.login(STAFF_EMAIL, STAFF_PASSWORD)).status).toBe(201);
+
+    const after = await admin.listUserSessions(staffId);
+    const deadRow = after.data.find((s) => s.id === target.id);
+    expect(deadRow?.status).toBe('revoked');
+    expect(deadRow?.revokedAt).toBeTruthy();
+
+    // A second attempt is explicit, not a silent no-op.
+    const again = await admin.revokeUserSessions(staffId, { reason: 'dispositivo smarrito', sessionId: target.id });
+    expect(again.status).toBe(409);
+    expect(ApiClient.errorOf(again).code).toBe('SESSION_ALREADY_REVOKED');
+
+    const audit = await admin.raw<{ action: string; entityId: string; reason: string | null }[]>('GET', '/audit?entityType=user');
+    expect(
+      audit.data.some(
+        (e) => e.action === 'user.session_revoked' && e.entityId === staffId && (e.reason ?? '').startsWith('admin: dispositivo smarrito')
+      )
+    ).toBe(true);
+  });
+
+  it('revokes every live session of a colleague and guards permissions and tenant', async () => {
+    const staff = new ApiClient(testApp.baseUrl);
+    const login = await staff.login(STAFF_EMAIL, STAFF_PASSWORD);
+    staff.setToken(login.data.token);
+    expect((await staff.me()).status).toBe(200);
+
+    const manager = await admin.createUser({
+      email: 'revoca-sessioni-manager@e2e.test',
+      name: 'Manager Sessioni',
+      role: 'duty_manager',
+      password: 'manager-sessioni-1'
+    });
+    expect(manager.status).toBe(201);
+    const managerClient = new ApiClient(testApp.baseUrl);
+    const managerLogin = await managerClient.login('revoca-sessioni-manager@e2e.test', 'manager-sessioni-1');
+    managerClient.setToken(managerLogin.data.token);
+
+    // users.read sees the sessions, users.manage is what revokes them.
+    expect((await managerClient.listUserSessions(staffId)).status).toBe(200);
+    const forbidden = await managerClient.revokeUserSessions(staffId, { reason: 'tentativo direttore' });
+    expect(forbidden.status).toBe(403);
+
+    // Another tenant sees nothing and cannot touch the sessions: RLS answers 404.
+    expect((await other.listUserSessions(staffId)).status).toBe(404);
+    const foreign = await other.revokeUserSessions(staffId, { reason: 'tentativo estraneo' });
+    expect(foreign.status).toBe(404);
+
+    // Payload validation and unknown ids.
+    expect((await admin.revokeUserSessions(staffId, {} as never)).status).toBe(422);
+    expect((await admin.revokeUserSessions(staffId, { reason: 'sessione ignota', sessionId: '00000000-0000-4000-8000-000000000000' })).status).toBe(404);
+    expect((await admin.revokeUserSessions('00000000-0000-4000-8000-000000000000', { reason: 'utente ignoto' })).status).toBe(404);
+
+    const all = await admin.revokeUserSessions(staffId, { reason: 'chiusura turno condiviso' });
+    expect(all.status).toBe(201);
+    expect(all.data.revoked).toBeGreaterThanOrEqual(1);
+    expect(all.data.sessionIds.length).toBe(all.data.revoked);
+
+    const killed = await staff.me();
+    expect(killed.status).toBe(401);
+    expect(ApiClient.errorOf(killed).code).toBe('SESSION_REVOKED');
+
+    // Nothing left to revoke: zero, and no second audit row.
+    const none = await admin.revokeUserSessions(staffId, { reason: 'nessuna sessione viva' });
+    expect(none.data.revoked).toBe(0);
+
+    const live = (await admin.listUserSessions(staffId)).data.filter((s) => s.status === 'active');
+    expect(live).toHaveLength(0);
+
+    const audit = await admin.raw<{ action: string; entityId: string }[]>('GET', '/audit?entityType=user');
+    expect(audit.data.some((e) => e.action === 'user.sessions_revoked' && e.entityId === staffId)).toBe(true);
+  });
 });

@@ -983,6 +983,41 @@ export const acceptUserInviteRequest = z.object({
 export const userInviteCreatedDto = userInviteDto.extend({
   acceptPath: z.string()
 });
+
+// ---------------------------------------------------------------------------
+// Staff sessions (FR-25-02, NFR-02) — an administrator can revoke the sessions
+// of a colleague without disabling the account
+// ---------------------------------------------------------------------------
+
+/**
+ * Session lifecycle, derived at read time: `revoked` when it was closed on
+ * purpose (logout, admin revocation, deactivation), `expired` when its TTL
+ * passed, `active` otherwise. The stored row is the authority for the guard.
+ */
+export const userSessionStatusSchema = z.enum(['active', 'revoked', 'expired']);
+
+export const userSessionDto = z.object({
+  id: uuid,
+  issuedAt: isoDateTime,
+  expiresAt: isoDateTime,
+  revokedAt: isoDateTime.nullable(),
+  status: userSessionStatusSchema
+});
+
+/**
+ * Revoke one session of the account, or every live one when `sessionId` is
+ * omitted. The reason is mandatory and audited (BR-02); the account itself is
+ * untouched, so the colleague signs in again and keeps working.
+ */
+export const revokeUserSessionsRequest = z.object({
+  reason: z.string().min(3).max(200),
+  sessionId: uuid.optional()
+});
+
+export const userSessionsRevokedDto = z.object({
+  revoked: z.number().int().nonnegative(),
+  sessionIds: z.array(uuid)
+});
 // ---------------------------------------------------------------------------
 // Business-date close (spec §3.3, FR-04-06, E2E-08) — resumable, checkpointed
 // ---------------------------------------------------------------------------
@@ -1630,6 +1665,10 @@ export type InviteStatus = z.infer<typeof inviteStatusSchema>;
 export type CreateUserInviteRequest = z.input<typeof createUserInviteRequest>;
 export type AcceptUserInviteRequest = z.input<typeof acceptUserInviteRequest>;
 export type UserInviteCreatedDto = z.infer<typeof userInviteCreatedDto>;
+export type UserSessionDto = z.infer<typeof userSessionDto>;
+export type UserSessionStatus = z.infer<typeof userSessionStatusSchema>;
+export type RevokeUserSessionsRequest = z.input<typeof revokeUserSessionsRequest>;
+export type UserSessionsRevokedDto = z.infer<typeof userSessionsRevokedDto>;
 export type UserStatus = z.infer<typeof userStatusSchema>;
 export type LoginRequest = z.infer<typeof loginRequest>;
 export type LoginResponse = z.infer<typeof loginResponse>;

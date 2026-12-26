@@ -1,4 +1,4 @@
-import { createStaffInvite, createStaffUser, revokeStaffInvite, setStaffUserStatus } from '@/app/actions';
+import { createStaffInvite, createStaffUser, revokeStaffInvite, revokeStaffSessions, setStaffUserStatus } from '@/app/actions';
 import { FormAlert } from '@/components/form-alert';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -30,13 +30,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   rejected: 'Operazione rifiutata: email gia registrata, ruolo o utente non valido.',
   self: 'Non puoi disattivare il tuo stesso account.',
   'invite-invalid': 'Compila nome, email e ruolo per inviare l invito.',
-  'invite-rejected': 'Invito rifiutato: email già registrata o dati non validi.'
+  'invite-rejected': 'Invito rifiutato: email già registrata o dati non validi.',
+  'session-dead': 'La sessione scelta era già chiusa: nessuna azione eseguita.'
 };
 
 export default async function UsersPage({
   searchParams
 }: {
-  searchParams: Promise<{ error?: string; invited?: string }>;
+  searchParams: Promise<{ error?: string; invited?: string; revoked?: string }>;
 }) {
   const [sp, me] = await Promise.all([searchParams, apiFetch<MeDto>('/me')]);
   const canRead = me.status === 200 && me.data.permissions.includes('users.read');
@@ -61,7 +62,8 @@ export default async function UsersPage({
         <p className="text-sm text-muted-foreground">
           Un account disattivato non puo accedere e le sessioni gia aperte smettono di funzionare subito;
           lo storico resta consultabile nell audit. Riattivandolo servono nuove credenziali di accesso:
-          i token precedenti restano revocati.
+          i token precedenti restano revocati. Le sessioni aperte di un collega si possono anche
+          revocare senza disattivarlo: l account resta attivo e la persona accede di nuovo.
         </p>
       </div>
 
@@ -71,6 +73,12 @@ export default async function UsersPage({
         <p data-testid="invite-link" className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
           Invito creato. Link da consegnare alla persona:{' '}
           <code className="break-all font-mono text-xs">{sp.invited}</code>
+        </p>
+      ) : null}
+
+      {sp.revoked !== undefined ? (
+        <p data-testid="sessions-revoked" className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
+          Sessioni revocate: {sp.revoked}
         </p>
       ) : null}
 
@@ -168,6 +176,7 @@ export default async function UsersPage({
                       {user.id === ownId ? (
                         <span className="text-xs text-muted-foreground">Account corrente</span>
                       ) : (
+                        <div className="flex flex-wrap items-center gap-2">
                         <form action={setStaffUserStatus}>
                           <input type="hidden" name="id" value={user.id} />
                           <input type="hidden" name="status" value={user.status === 'active' ? 'disabled' : 'active'} />
@@ -180,6 +189,15 @@ export default async function UsersPage({
                             {user.status === 'active' ? 'Disattiva' : 'Riattiva'}
                           </Button>
                         </form>
+                        {user.status === 'active' ? (
+                          <form action={revokeStaffSessions}>
+                            <input type="hidden" name="id" value={user.id} />
+                            <Button type="submit" variant="ghost" size="xs">
+                              Revoca sessioni
+                            </Button>
+                          </form>
+                        ) : null}
+                        </div>
                       )}
                     </TableCell>
                   ) : null}

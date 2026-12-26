@@ -101,6 +101,25 @@ test('a disabled account loses access until an administrator reactivates it', as
   const again = page.getByTestId('user-row').filter({ hasText: 'Elena Turno' });
   await again.getByRole('button', { name: 'Riattiva' }).click();
   await expect(again).toContainText('Attivo');
+
+  // Selective revocation (T3.20): the colleague signs in again, the admin opens
+  // the sessions page and revokes only that session; the account stays active.
+  const secondContext = await browser.newContext();
+  const secondPage = await secondContext.newPage();
+  await login(secondPage, { ...tenant, email: staffEmail, password: 'elena-pass-1' });
+  await expect(secondPage.getByRole('link', { name: 'Camere', exact: true })).toBeVisible();
+
+  const activeRow = page.getByTestId('user-row').filter({ hasText: 'Elena Turno' });
+  await activeRow.getByRole('link', { name: 'Sessioni' }).click();
+  await page.waitForURL('**/users/*/sessions');
+  const live = page.getByTestId('session-row').filter({ hasText: 'Attiva' });
+  await expect(live).toHaveCount(1);
+  await live.getByRole('button', { name: 'Revoca sessione' }).click();
+  await expect(page.getByTestId('session-revoked')).toContainText('Sessione revocata');
+  await expect(page.getByTestId('session-row').filter({ hasText: 'Attiva' })).toHaveCount(0);
+  await secondPage.goto('/rooms');
+  await secondPage.waitForURL('**/');
+  await secondContext.close();
 });
 
 test('an invited colleague chooses the password and signs in', async ({ page }) => {

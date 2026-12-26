@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 import { createStaffInvite, createStaffUser, revokeStaffInvite, revokeStaffSessions, setStaffUserStatus } from '@/app/actions';
 import { FormAlert } from '@/components/form-alert';
 import { PageHeader } from '@/components/page-header';
@@ -177,6 +179,9 @@ export default async function UsersPage({
                         <span className="text-xs text-muted-foreground">Account corrente</span>
                       ) : (
                         <div className="flex flex-wrap items-center gap-2">
+                        <Button asChild variant="ghost" size="xs">
+                          <Link href={'/users/' + user.id + '/sessions'}>Sessioni</Link>
+                        </Button>
                         <form action={setStaffUserStatus}>
                           <input type="hidden" name="id" value={user.id} />
                           <input type="hidden" name="status" value={user.status === 'active' ? 'disabled' : 'active'} />

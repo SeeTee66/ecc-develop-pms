@@ -1243,6 +1243,26 @@ export async function revokeStaffSessions(formData: FormData): Promise<void> {
   redirect('/users?revoked=' + revoked);
 }
 
+/** Revoke one chosen session of a colleague (FR-25-02, T3.20): the account
+ *  and the other sessions keep working; only the selected session dies. */
+export async function revokeStaffSession(formData: FormData): Promise<void> {
+  const id = String(formData.get('id') ?? '').trim();
+  const sessionId = String(formData.get('sessionId') ?? '').trim();
+  const base = '/users/' + id + '/sessions';
+  if (!id || !sessionId) redirect('/users?error=rejected');
+
+  const res = await apiFetch('/users/' + id + '/sessions/revoke', {
+    method: 'POST',
+    body: JSON.stringify({ reason: 'revoca singola sessione da elenco utenti', sessionId })
+  });
+  revalidatePath(base);
+  if (res.status > 299) {
+    const code = (res.data as { code?: string } | undefined)?.code;
+    redirect(base + '?error=' + (code === 'SESSION_ALREADY_REVOKED' ? 'session-dead' : 'rejected'));
+  }
+  redirect(base + '?revoked=1');
+}
+
 /** Invite a colleague (FR-25-02): identity and role now, password chosen by them. */
 export async function createStaffInvite(formData: FormData): Promise<void> {
   const email = String(formData.get('email') ?? '').trim();

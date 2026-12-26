@@ -57,6 +57,12 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 
 ## Registro
 
+### 2026-12-26 — T3.20 nuova vista `/users/[id]/sessions`
+
+- Vista aggiunta fuori dalle onde W0–W8 per chiudere il residuo funzionale FR-25-02 (revoca della singola sessione dalla UI): nasce già sui primitivi `PageHeader`, `FormAlert`, `Card`, `Table`, `Badge`, `Button` (+ `Link` in `Button asChild`), nessuna classe palette hardcoded, stato in pagina con `data-testid` (`sessions-summary`, `session-row`, `session-status`, `session-revoked`).
+- Copertura: 29 viste applicative + 4 file pubblici = 33 route, tutte con `components/ui/*`; nessun `<table>`/bottoni nativi residui fuori dai primitivi.
+- Gate: typecheck PASS, lint PASS, build PASS (33 route), unit 15/152 + 2/6 PASS, integrazione 53/270 PASS, E2E 41/41 PASS.
+
 ### 2026-12-18 — W8 (`/automation`, residuo del piano)
 
 - Il conteggio di verifica post-session ha mostrato 28 viste applicative su 29 con i primitivi: `/automation` non compariva in nessuna onda. Aggiunta come W8 e convertita; ora **tutte** le 29 viste applicative e i 4 file pubblici importano `components/ui/*`.

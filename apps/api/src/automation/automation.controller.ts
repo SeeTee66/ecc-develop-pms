@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Query, Req } from "@nestjs/c
 import type { Request } from "express";
 import {
   automationDispatchRequest,
+  automationRunStatusSchema,
   automationSimulateRequest,
   createAutomationRuleRequest,
   updateAutomationRuleRequest,
@@ -68,8 +69,22 @@ export class AutomationController {
 
   @Get("runs")
   @RequirePermission("automation.read")
-  async listRuns(@Req() req: AuthedRequest, @Query("ruleId") ruleId?: string): Promise<AutomationRunDto[]> {
-    return this.automation.listRuns(req.tenantId!, ruleId);
+  async listRuns(
+    @Req() req: AuthedRequest,
+    @Query("ruleId") ruleId?: string,
+    @Query("status") status?: string
+  ): Promise<AutomationRunDto[]> {
+    if (!status) return this.automation.listRuns(req.tenantId!, ruleId);
+    const parsedStatus = automationRunStatusSchema.safeParse(status);
+    if (!parsedStatus.success) throw new ValidationError("status: deve essere executed, skipped, failed o dead");
+    return this.automation.listRuns(req.tenantId!, ruleId, parsedStatus.data);
+  }
+
+  /** Explicit retry of a failed/dead run, resuming from its checkpoint (FR-23-08). */
+  @Post("runs/:id/retry")
+  @RequirePermission("automation.run")
+  async retryRun(@Req() req: AuthedRequest, @Param("id") id: string): Promise<AutomationRunDto> {
+    return this.automation.retryRun(req.tenantId!, req.userId, id);
   }
 
   @Post("dispatch")

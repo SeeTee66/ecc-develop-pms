@@ -809,6 +809,15 @@ export async function toggleAutomationPause(formData: FormData): Promise<void> {
   if (res.status > 299) redirect("/automation?error=invalid");
 }
 
+/** Retry a failed/dead automation run from its checkpoint (FR-23-08). */
+export async function retryAutomationRun(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect("/automation?error=invalid");
+  const res = await apiFetch(`/automation/runs/${encodeURIComponent(id)}/retry`, { method: "POST", body: "{}" });
+  revalidatePath("/automation");
+  if (res.status > 299) redirect("/automation?error=conflict");
+}
+
 /** Drain pending outbox events through the enabled rules (deterministic batch). */
 export async function runAutomationDispatch(): Promise<void> {
   const res = await apiFetch("/automation/dispatch", { method: "POST", body: "{}" });

@@ -306,8 +306,13 @@ export class ApiClient {
     return this.request("POST", "/automation/dispatch", eventId ? { eventId } : {});
   }
 
-  listAutomationRuns(ruleId?: string): Promise<ApiResponse<AutomationRunDto[]>> {
-    return this.request("GET", `/automation/runs${ruleId ? `?ruleId=${ruleId}` : ""}`);
+  listAutomationRuns(ruleId?: string, status?: string): Promise<ApiResponse<AutomationRunDto[]>> {
+    const query = [ruleId ? `ruleId=${ruleId}` : "", status ? `status=${status}` : ""].filter(Boolean).join("&");
+    return this.request("GET", `/automation/runs${query ? `?${query}` : ""}`);
+  }
+
+  retryAutomationRun(id: string): Promise<ApiResponse<AutomationRunDto>> {
+    return this.request("POST", `/automation/runs/${id}/retry`, {});
   }
 
   getAutomationSettings(): Promise<ApiResponse<AutomationSettingsDto>> {

@@ -1,6 +1,7 @@
 import { apiFetch } from '@/lib/api';
 import {
   createAutomationRule,
+  retryAutomationRun,
   runAutomationDispatch,
   toggleAutomationPause,
   toggleAutomationRule
@@ -29,8 +30,11 @@ interface RunDto {
   id: string;
   ruleName: string;
   eventType: string;
-  status: 'executed' | 'skipped' | 'failed';
+  status: 'executed' | 'skipped' | 'failed' | 'dead';
   detail: string | null;
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
   createdAt: string;
 }
 
@@ -55,14 +59,21 @@ const TASK_LABEL: Record<string, string> = {
 const STATUS_LABEL: Record<string, string> = {
   executed: 'Eseguita',
   skipped: 'Saltata',
-  failed: 'Fallita'
+  failed: 'Fallita (riprova)',
+  dead: 'In coda errori'
 };
 
 const STATUS_BADGE: Record<RunDto['status'], 'default' | 'secondary' | 'destructive'> = {
   executed: 'default',
   skipped: 'secondary',
-  failed: 'destructive'
+  failed: 'destructive',
+  dead: 'destructive'
 };
+
+function retryLabel(run: RunDto): string {
+  if (run.status === 'dead') return `Tentativi esauriti (${run.attempts}): ${run.lastError ?? 'errore'}`;
+  return run.nextAttemptAt ? `Riprova automatica dopo ${new Date(run.nextAttemptAt).toLocaleString('it-IT')}` : (run.lastError ?? '');
+}
 
 export default async function AutomationPage({
   searchParams
@@ -204,7 +215,9 @@ export default async function AutomationPage({
                   <TableHead>Regola</TableHead>
                   <TableHead>Evento</TableHead>
                   <TableHead>Esito</TableHead>
+                  <TableHead>Tentativi</TableHead>
                   <TableHead>Dettaglio</TableHead>
+                  <TableHead>Azione</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -215,7 +228,25 @@ export default async function AutomationPage({
                     <TableCell>
                       <Badge variant={STATUS_BADGE[run.status]}>{STATUS_LABEL[run.status]}</Badge>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{run.detail ?? '—'}</TableCell>
+                    <TableCell>{run.attempts}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      <span>{run.detail ?? '—'}</span>
+                      {run.status === 'failed' || run.status === 'dead' ? (
+                        <span className="block text-destructive">{retryLabel(run)}</span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      {run.status === 'failed' || run.status === 'dead' ? (
+                        <form action={retryAutomationRun}>
+                          <input type="hidden" name="id" value={run.id} />
+                          <Button type="submit" variant="outline" size="sm">
+                            Riprova
+                          </Button>
+                        </form>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

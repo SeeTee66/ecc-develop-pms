@@ -1244,14 +1244,19 @@ export const automationRuns = pgTable(
     eventId: bigint("event_id", { mode: "number" }).notNull(),
     eventType: text("event_type").notNull(),
     aggregateId: uuid("aggregate_id").notNull(),
-    status: text("status").notNull().$type<"executed" | "skipped" | "failed">(),
+    // 'failed' = retry schedulato, 'dead' = tentativi esauriti (coda errori, FR-23-08).
+    status: text("status").notNull().$type<"executed" | "skipped" | "failed" | "dead">(),
     detail: text("detail"),
     taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    attempts: integer("attempts").notNull().default(1),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+    lastError: text("last_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
   },
   (t) => [
     uniqueIndex("automation_runs_once").on(t.tenantId, t.ruleId, t.eventId),
-    index("automation_runs_rule_idx").on(t.tenantId, t.ruleId, t.createdAt)
+    index("automation_runs_rule_idx").on(t.tenantId, t.ruleId, t.createdAt),
+    index("automation_runs_retry_idx").on(t.tenantId, t.status, t.nextAttemptAt)
   ]
 );
 

@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "../db/schema";
 import { TENANT_DB, TenantDb } from "../db/tenant-db";
@@ -8,6 +8,7 @@ import type {
   AutomationDispatchResultDto,
   AutomationRuleDto,
   AutomationRunDto,
+  AutomationRunStatus,
   AutomationSettingsDto,
   AutomationSimulationDto,
   EventDto,
@@ -17,6 +18,21 @@ import { AuditService } from "../audit/audit.service";
 
 type Db = NodePgDatabase<typeof schema>;
 const MAX_EVENTS_PER_DISPATCH = 50;
+
+/** FR-23-08 limits: three attempts per run, then the error queue ('dead'). */
+export const AUTOMATION_MAX_ATTEMPTS = 3;
+const DEFAULT_RETRY_BASE_MS = 60_000;
+const MAX_DUE_RUNS_PER_TICK = 20;
+
+/** Exponential backoff: base, 2x base, ... read at call time so tests can shrink it. */
+export function automationRetryBaseMs(): number {
+  const configured = Number(process.env.AUTOMATION_RETRY_BASE_MS);
+  return Number.isFinite(configured) && configured > 0 ? Math.floor(configured) : DEFAULT_RETRY_BASE_MS;
+}
+
+export function automationBackoffMs(attempts: number): number {
+  return automationRetryBaseMs() * 2 ** Math.max(0, attempts - 1);
+}
 
 function toRuleDto(row: schema.AutomationRuleRow): AutomationRuleDto {
   return {
@@ -31,13 +47,25 @@ function toRuleDto(row: schema.AutomationRuleRow): AutomationRuleDto {
   };
 }
 
+export interface AutomationRetryTick {
+  attempted: number;
+  executed: number;
+  failed: number;
+  dead: number;
+}
+
 /**
- * Deterministic automation engine (T4.1, FR-23-01/04/07/09, DEC-16).
+ * Deterministic automation engine (T4.1, FR-23-01/04/07/09, DEC-16) with the
+ * retry/error-queue semantics of FR-23-08.
  *
  * Rules read outbox events and may only create operational tasks. There is no
  * spending, messaging or pricing action, and the same cause can never produce a
  * second effect: a unique run row per (rule, event) is the idempotency key.
- * A tenant-level kill switch stops new executions.
+ * A failed action keeps the attempt count, the last error and the next due
+ * time; after the last attempt the run sits in the error queue ('dead') until
+ * an operator retries it explicitly, resuming from its checkpoint (a task
+ * already created is never created twice).
+ * A tenant-level kill switch stops new executions and explicit retries.
  */
 @Injectable()
 export class AutomationService {
@@ -137,12 +165,15 @@ export class AutomationService {
     });
   }
 
-  async listRuns(tenantId: string, ruleId?: string): Promise<AutomationRunDto[]> {
+  async listRuns(tenantId: string, ruleId?: string, status?: AutomationRunStatus): Promise<AutomationRunDto[]> {
     return this.tenantDb.withTenant(tenantId, async (db) => {
+      const conditions = [];
+      if (ruleId) conditions.push(eq(schema.automationRuns.ruleId, ruleId));
+      if (status) conditions.push(eq(schema.automationRuns.status, status));
       const rows = await db
         .select()
         .from(schema.automationRuns)
-        .where(ruleId ? eq(schema.automationRuns.ruleId, ruleId) : undefined)
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
         .orderBy(desc(schema.automationRuns.id))
         .limit(100);
       return this.withNames(db, rows);
@@ -244,6 +275,113 @@ export class AutomationService {
     });
   }
 
+  /**
+   * Explicit operator retry of a failed (or dead-lettered) run, FR-23-08.
+   * Resumes from the run's checkpoint: if the task already exists the ledger
+   * only catches up, nothing is duplicated.
+   */
+  async retryRun(tenantId: string, actorId: string | undefined, runId: string): Promise<AutomationRunDto> {
+    return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [settings] = await db.select().from(schema.automationSettings).where(eq(schema.automationSettings.tenantId, tenantId));
+      if (settings?.paused) throw new DomainError("automation is paused: resume before retrying", "AUTOMATION_PAUSED");
+
+      const [run] = await db.select().from(schema.automationRuns).where(eq(schema.automationRuns.id, runId)).for("update");
+      if (!run) throw new NotFoundException({ code: "NOT_FOUND", message: `run ${runId} not found` });
+      if (run.status !== "failed" && run.status !== "dead") {
+        throw new DomainError("only failed or dead runs can be retried", "RUN_NOT_RETRYABLE");
+      }
+
+      await this.audit.log(db, tenantId, {
+        entityType: "task",
+        entityId: run.id,
+        action: "automation.run_retried",
+        reason: `tentativo ${run.attempts + 1} su run in stato ${run.status}`,
+        actorId
+      });
+
+      const retried = await this.retryRunRow(db, tenantId, actorId, run);
+      const [dto] = await this.withNames(db, [retried]);
+      return dto!;
+    });
+  }
+
+  /**
+   * Automatic retries of the runs whose backoff expired (called by the
+   * scheduler). Paused tenants are skipped, not failed.
+   */
+  async retryDue(tenantId: string): Promise<AutomationRetryTick> {
+    const tick: AutomationRetryTick = { attempted: 0, executed: 0, failed: 0, dead: 0 };
+    return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [settings] = await db.select().from(schema.automationSettings).where(eq(schema.automationSettings.tenantId, tenantId));
+      if (settings?.paused) return tick;
+
+      const due = await db
+        .select()
+        .from(schema.automationRuns)
+        .where(
+          and(
+            eq(schema.automationRuns.status, "failed"),
+            lte(schema.automationRuns.nextAttemptAt, new Date()),
+            sql`${schema.automationRuns.attempts} < ${AUTOMATION_MAX_ATTEMPTS}`
+          )
+        )
+        .orderBy(asc(schema.automationRuns.nextAttemptAt))
+        .limit(MAX_DUE_RUNS_PER_TICK)
+        .for("update", { skipLocked: true });
+
+      for (const run of due) {
+        tick.attempted += 1;
+        const result = await this.retryRunRow(db, tenantId, undefined, run);
+        if (result.status === "executed") tick.executed += 1;
+        else if (result.status === "dead") tick.dead += 1;
+        else tick.failed += 1;
+      }
+      return tick;
+    });
+  }
+
+  /** One more attempt for an existing run, from its checkpoint. */
+  private async retryRunRow(
+    db: Db,
+    tenantId: string,
+    actorId: string | undefined,
+    run: schema.AutomationRunRow
+  ): Promise<schema.AutomationRunRow> {
+    if (run.taskId) {
+      // Checkpoint: the effect exists already, only the ledger catches up.
+      const [done] = await db
+        .update(schema.automationRuns)
+        .set({
+          status: "executed",
+          detail: "ripresa da checkpoint: task già creato, nessun nuovo effetto",
+          nextAttemptAt: null,
+          lastError: null
+        })
+        .where(eq(schema.automationRuns.id, run.id))
+        .returning();
+      return done ?? run;
+    }
+
+    const [rule] = await db.select().from(schema.automationRules).where(eq(schema.automationRules.id, run.ruleId));
+    const [event] = await db.select().from(schema.outbox).where(eq(schema.outbox.id, run.eventId));
+    if (!rule || !event) {
+      const message = !event ? "evento di origine non trovato" : "regola non trovata";
+      const [dead] = await db
+        .update(schema.automationRuns)
+        .set({ status: "dead", detail: message, lastError: message, nextAttemptAt: null })
+        .where(eq(schema.automationRuns.id, run.id))
+        .returning();
+      return dead ?? run;
+    }
+
+    const attempts = run.attempts + 1;
+    await db
+      .update(schema.automationRuns)
+      .set({ attempts, nextAttemptAt: null })
+      .where(eq(schema.automationRuns.id, run.id));
+    return this.performAction(db, tenantId, actorId, rule, event, { ...run, attempts });
+  }
+
   private async executeRule(
     db: Db,
     tenantId: string,
@@ -261,7 +399,8 @@ export class AutomationService {
         eventType: event.eventType,
         aggregateId: event.aggregateId,
         status: "skipped",
-        detail: "in valutazione"
+        detail: "in valutazione",
+        attempts: 1
       })
       .onConflictDoNothing()
       .returning();
@@ -277,6 +416,33 @@ export class AutomationService {
       return skippedRun ?? null;
     }
 
+    return this.performAction(db, tenantId, actorId, rule, event, run);
+  }
+
+  /**
+   * The single allowed action: create an operational task. Runs under a
+   * savepoint so a failed statement never poisons the dispatch transaction and
+   * the failure itself can be recorded (FR-23-08).
+   */
+  private async performAction(
+    db: Db,
+    tenantId: string,
+    actorId: string | undefined,
+    rule: schema.AutomationRuleRow,
+    event: schema.OutboxRow,
+    run: schema.AutomationRunRow
+  ): Promise<schema.AutomationRunRow> {
+    const roomId = (event.payload as { roomId?: unknown } | null)?.roomId;
+    if (typeof roomId !== "string") {
+      const [skippedRun] = await db
+        .update(schema.automationRuns)
+        .set({ status: "skipped", detail: "evento senza camera: nessuna azione applicata", nextAttemptAt: null })
+        .where(eq(schema.automationRuns.id, run.id))
+        .returning();
+      return skippedRun ?? run;
+    }
+
+    await db.execute(sql`savepoint automation_action`);
     try {
       const [task] = await db
         .insert(schema.tasks)
@@ -290,10 +456,17 @@ export class AutomationService {
         })
         .returning();
       if (!task) throw new Error("task insert returned no row");
+      await db.execute(sql`release savepoint automation_action`);
 
       const [executedRun] = await db
         .update(schema.automationRuns)
-        .set({ status: "executed", detail: `task ${task.title} creato`, taskId: task.id })
+        .set({
+          status: "executed",
+          detail: `task ${task.title} creato`,
+          taskId: task.id,
+          nextAttemptAt: null,
+          lastError: null
+        })
         .where(eq(schema.automationRuns.id, run.id))
         .returning();
 
@@ -304,15 +477,31 @@ export class AutomationService {
         reason: `${rule.name} v${rule.version} su ${event.eventType}`,
         actorId
       });
-      return executedRun ?? null;
+      return executedRun ?? run;
     } catch (error) {
       const message = error instanceof Error ? error.message : "errore sconosciuto";
+      await db.execute(sql`rollback to savepoint automation_action`);
+      const exhausted = run.attempts >= AUTOMATION_MAX_ATTEMPTS;
+      const nextAttemptAt = exhausted ? null : new Date(Date.now() + automationBackoffMs(run.attempts));
       const [failedRun] = await db
         .update(schema.automationRuns)
-        .set({ status: "failed", detail: message })
+        .set({
+          status: exhausted ? "dead" : "failed",
+          detail: exhausted ? `tentativi esauriti (${run.attempts}): ${message}` : `tentativo ${run.attempts} fallito: ${message}`,
+          lastError: message,
+          nextAttemptAt
+        })
         .where(eq(schema.automationRuns.id, run.id))
         .returning();
-      return failedRun ?? null;
+
+      await this.audit.log(db, tenantId, {
+        entityType: "task",
+        entityId: run.id,
+        action: exhausted ? "automation.run_dead" : "automation.run_failed",
+        reason: message,
+        actorId
+      });
+      return failedRun ?? run;
     }
   }
 
@@ -335,6 +524,9 @@ export class AutomationService {
       status: row.status,
       detail: row.detail,
       taskId: row.taskId,
+      attempts: row.attempts,
+      nextAttemptAt: row.nextAttemptAt ? row.nextAttemptAt.toISOString() : null,
+      lastError: row.lastError,
       createdAt: row.createdAt.toISOString()
     }));
   }

@@ -1800,6 +1800,11 @@ export const createAutomationRuleRequest = z.object({
 
 export const updateAutomationRuleRequest = z.object({ enabled: z.boolean() });
 
+// FR-23-08: 'failed' runs are retried with backoff until max attempts, then
+// sit in the error queue as 'dead' awaiting an explicit operator retry.
+export const automationRunStatusSchema = z.enum(["executed", "skipped", "failed", "dead"]);
+export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
+
 export const automationRunDto = z.object({
   id: uuid,
   ruleId: uuid,
@@ -1808,9 +1813,12 @@ export const automationRunDto = z.object({
   eventId: z.number().int(),
   eventType: z.string(),
   aggregateId: uuid,
-  status: z.enum(["executed", "skipped", "failed"]),
+  status: automationRunStatusSchema,
   detail: z.string().nullable(),
   taskId: uuid.nullable(),
+  attempts: z.number().int(),
+  nextAttemptAt: isoDateTime.nullable(),
+  lastError: z.string().nullable(),
   createdAt: isoDateTime
 });
 

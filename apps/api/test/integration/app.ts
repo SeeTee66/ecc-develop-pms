@@ -14,6 +14,7 @@ import { startTestDatabase, stopTestDatabase, type TestDatabaseOptions } from '.
 // Integration tests drive the webhook worker deterministically via runOnce();
 // production keeps the default (on, 60 s timer).
 process.env.WEBHOOK_SCHEDULER ??= 'off';
+process.env.AUTOMATION_SCHEDULER ??= 'off';
 
 export interface TestApp {
   app: INestApplication;

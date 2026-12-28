@@ -1,9 +1,11 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "../db/schema";
 import { TENANT_DB, TenantDb } from "../db/tenant-db";
-import { DomainError } from "@resmart/domain";
+import { DomainError, assertRelativeTrigger, relativeTriggerDueDate, relativeTriggerStillValid } from "@resmart/domain";
+import { AUTOMATION_DATE_DUE_EVENT } from "@resmart/contracts";
 import type {
   AutomationDispatchResultDto,
   AutomationRuleDto,
@@ -24,6 +26,35 @@ export const AUTOMATION_MAX_ATTEMPTS = 3;
 const DEFAULT_RETRY_BASE_MS = 60_000;
 const MAX_DUE_RUNS_PER_TICK = 20;
 
+/** FR-23-03: synthetic outbox event the worker materializes for relative-date triggers. */
+const DATE_TRIGGER_EVENT = AUTOMATION_DATE_DUE_EVENT;
+/** A relative trigger only fires for reservations that are still going to happen. */
+const LIVE_RESERVATION_STATES: Array<"provisional" | "confirmed"> = ["provisional", "confirmed"];
+
+/**
+ * Deterministic aggregate id for a date-trigger cause: the same reservation,
+ * anchor and due date always map to the same id, so the outbox unique
+ * (aggregate_id, version) turns re-materialization into a no-op.
+ */
+export function dateTriggerAggregateId(reservationId: string, anchor: string, dueDate: string): string {
+  const bytes = createHash("sha1").update(`automation.date_due:${reservationId}:${anchor}:${dueDate}`).digest().subarray(0, 16);
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x50; // version 5 shape
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80; // RFC 4122 variant
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+export interface DateTriggerMaterialization {
+  rules: number;
+  eventsCreated: number;
+}
+
+export interface DateTriggerTick extends DateTriggerMaterialization {
+  executed: number;
+  skipped: number;
+  failed: number;
+}
+
 /** Exponential backoff: base, 2x base, ... read at call time so tests can shrink it. */
 export function automationRetryBaseMs(): number {
   const configured = Number(process.env.AUTOMATION_RETRY_BASE_MS);
@@ -39,6 +70,9 @@ function toRuleDto(row: schema.AutomationRuleRow): AutomationRuleDto {
     id: row.id,
     name: row.name,
     eventType: row.eventType,
+    triggerKind: row.triggerKind,
+    anchor: row.anchor ?? null,
+    offsetDays: row.offsetDays ?? null,
     taskType: row.taskType,
     title: row.title,
     enabled: row.enabled,
@@ -82,6 +116,20 @@ export class AutomationService {
   }
 
   async createRule(tenantId: string, actorId: string | undefined, body: CreateAutomationRuleRequest): Promise<AutomationRuleDto> {
+    const triggerKind = body.triggerKind ?? "event";
+    let eventType: string;
+    let anchor: "arrival" | "departure" | null = null;
+    let offsetDays: number | null = null;
+    if (triggerKind === "date_relative") {
+      const trigger = assertRelativeTrigger(body.anchor ?? "", body.offsetDays ?? Number.NaN);
+      anchor = trigger.anchor;
+      offsetDays = trigger.offsetDays;
+      eventType = DATE_TRIGGER_EVENT;
+    } else {
+      eventType = (body.eventType ?? "").trim();
+      if (!eventType) throw new DomainError("event rules require an eventType", "AUTOMATION_TRIGGER_INVALID");
+    }
+
     return this.tenantDb.withTenantTx(tenantId, async (db) => {
       const [duplicate] = await db
         .select({ id: schema.automationRules.id })
@@ -94,7 +142,10 @@ export class AutomationService {
         .values({
           tenantId,
           name: body.name.trim(),
-          eventType: body.eventType.trim(),
+          eventType,
+          triggerKind,
+          anchor,
+          offsetDays,
           taskType: body.taskType,
           title: body.title.trim(),
           enabled: true,
@@ -107,7 +158,10 @@ export class AutomationService {
         entityType: "task",
         entityId: row.id,
         action: "automation.rule_created",
-        reason: `${row.name} on ${row.eventType}`,
+        reason:
+          triggerKind === "date_relative"
+            ? `${row.name} on ${row.anchor} ${row.offsetDays! >= 0 ? "+" : ""}${row.offsetDays} giorni`
+            : `${row.name} on ${row.eventType}`,
         actorId
       });
       return toRuleDto(row);
@@ -227,7 +281,12 @@ export class AutomationService {
   }
 
   /** Drain pending outbox events (or a single one) through the enabled rules. */
-  async dispatch(tenantId: string, actorId: string | undefined, eventId?: number): Promise<AutomationDispatchResultDto> {
+  async dispatch(
+    tenantId: string,
+    actorId: string | undefined,
+    eventId?: number,
+    options?: { eventTypes?: string[] }
+  ): Promise<AutomationDispatchResultDto> {
     return this.tenantDb.withTenantTx(tenantId, async (db) => {
       const [settings] = await db.select().from(schema.automationSettings).where(eq(schema.automationSettings.tenantId, tenantId));
       if (settings?.paused) throw new DomainError("automation is paused: resume before dispatching", "AUTOMATION_PAUSED");
@@ -237,7 +296,11 @@ export class AutomationService {
         : await db
             .select()
             .from(schema.outbox)
-            .where(isNull(schema.outbox.publishedAt))
+            .where(
+              options?.eventTypes?.length
+                ? and(isNull(schema.outbox.publishedAt), inArray(schema.outbox.eventType, options.eventTypes))
+                : isNull(schema.outbox.publishedAt)
+            )
             .orderBy(asc(schema.outbox.id))
             .limit(MAX_EVENTS_PER_DISPATCH);
       if (eventId && events.length === 0) throw new NotFoundException({ code: "NOT_FOUND", message: `event ${eventId} not found` });
@@ -340,6 +403,151 @@ export class AutomationService {
     });
   }
 
+  /**
+   * FR-23-03: materialize the relative-date triggers due on the property
+   * business date (DEC-05). For every enabled date rule the live reservations
+   * whose anchor date plus offset equals the business date produce one synthetic
+   * cause in the outbox; the deterministic aggregate id makes a second pass on
+   * the same day a no-op. Moving a reservation moves its due date, so the old
+   * timer simply never matches again; an already materialized cause is
+   * cancelled at dispatch time by `checkDateTrigger`.
+   */
+  async materializeDue(tenantId: string, businessDateOverride?: string): Promise<DateTriggerMaterialization> {
+    const tenant = await this.tenantDb.withAdmin(async (db) => {
+      const [row] = await db
+        .select({ businessDate: schema.tenants.businessDate, timezone: schema.tenants.timezone })
+        .from(schema.tenants)
+        .where(eq(schema.tenants.id, tenantId))
+        .limit(1);
+      return row;
+    });
+    if (!tenant) throw new NotFoundException({ code: "NOT_FOUND", message: `tenant ${tenantId} not found` });
+    const businessDate = businessDateOverride ?? tenant.businessDate;
+
+    return this.tenantDb.withTenantTx(tenantId, async (db) => {
+      const [settings] = await db.select().from(schema.automationSettings).where(eq(schema.automationSettings.tenantId, tenantId));
+      if (settings?.paused) return { rules: 0, eventsCreated: 0 };
+
+      const rules = await db
+        .select()
+        .from(schema.automationRules)
+        .where(and(eq(schema.automationRules.triggerKind, "date_relative"), eq(schema.automationRules.enabled, true)));
+      if (rules.length === 0) return { rules: 0, eventsCreated: 0 };
+
+      const pairs = new Map<string, { anchor: "arrival" | "departure"; offsetDays: number }>();
+      for (const rule of rules) {
+        if (!rule.anchor || rule.offsetDays === null) continue;
+        pairs.set(`${rule.anchor}:${rule.offsetDays}`, { anchor: rule.anchor, offsetDays: rule.offsetDays });
+      }
+
+      let eventsCreated = 0;
+      for (const pair of pairs.values()) {
+        const anchorColumn = pair.anchor === "arrival" ? schema.reservations.checkIn : schema.reservations.checkOut;
+        const due = await db
+          .select({
+            id: schema.reservations.id,
+            roomId: schema.reservations.roomId,
+            checkIn: schema.reservations.checkIn,
+            checkOut: schema.reservations.checkOut
+          })
+          .from(schema.reservations)
+          .where(and(inArray(schema.reservations.state, LIVE_RESERVATION_STATES), sql`${anchorColumn} + ${pair.offsetDays}::int = ${businessDate}::date`));
+
+        for (const reservation of due) {
+          const anchorDate = pair.anchor === "arrival" ? reservation.checkIn : reservation.checkOut;
+          const dueDate = relativeTriggerDueDate(anchorDate, pair.offsetDays);
+          const aggregateId = dateTriggerAggregateId(reservation.id, pair.anchor, dueDate);
+          const inserted = await db
+            .insert(schema.outbox)
+            .values({
+              tenantId,
+              eventType: DATE_TRIGGER_EVENT,
+              aggregateId,
+              version: 1,
+              payload: {
+                reservationId: reservation.id,
+                roomId: reservation.roomId,
+                anchor: pair.anchor,
+                anchorDate,
+                offsetDays: pair.offsetDays,
+                dueDate
+              }
+            })
+            .onConflictDoNothing()
+            .returning({ id: schema.outbox.id });
+          if (inserted.length > 0) eventsCreated += 1;
+        }
+      }
+      return { rules: rules.length, eventsCreated };
+    });
+  }
+
+  /**
+   * Worker entry point: materialize the due relative triggers and dispatch only
+   * those synthetic causes. Event-rule draining keeps its explicit path, so a
+   * scheduler tick can never touch unrelated pending events. A paused tenant is
+   * skipped without writes.
+   */
+  async runDateTriggers(tenantId: string): Promise<DateTriggerTick> {
+    const tick: DateTriggerTick = { rules: 0, eventsCreated: 0, executed: 0, skipped: 0, failed: 0 };
+    const materialized = await this.materializeDue(tenantId);
+    tick.rules = materialized.rules;
+    tick.eventsCreated = materialized.eventsCreated;
+    try {
+      const result = await this.dispatch(tenantId, undefined, undefined, { eventTypes: [DATE_TRIGGER_EVENT] });
+      tick.executed = result.executed;
+      tick.skipped = result.skipped;
+      tick.failed = result.failed;
+    } catch (error) {
+      if (error instanceof DomainError && error.code === "AUTOMATION_PAUSED") return tick;
+      throw error;
+    }
+    return tick;
+  }
+
+  /**
+   * Validity of a materialized relative-date cause: the reservation must still
+   * be live and its current anchor date must still produce the due date that
+   * created the cause. Otherwise the execution is cancelled (FR-23-03).
+   */
+  private async checkDateTrigger(
+    db: Db,
+    rule: schema.AutomationRuleRow,
+    event: schema.OutboxRow
+  ): Promise<{ valid: boolean; reason: string; roomId?: string }> {
+    const payload = (event.payload ?? {}) as { reservationId?: unknown; anchorDate?: unknown; dueDate?: unknown };
+    if (typeof payload.reservationId !== "string" || typeof payload.anchorDate !== "string" || typeof payload.dueDate !== "string") {
+      return { valid: false, reason: "causa relativa senza dati di riferimento" };
+    }
+    const [reservation] = await db
+      .select({
+        id: schema.reservations.id,
+        roomId: schema.reservations.roomId,
+        state: schema.reservations.state,
+        checkIn: schema.reservations.checkIn,
+        checkOut: schema.reservations.checkOut
+      })
+      .from(schema.reservations)
+      .where(eq(schema.reservations.id, payload.reservationId))
+      .limit(1);
+    if (!reservation) return { valid: false, reason: "prenotazione non trovata" };
+
+    const anchor = rule.anchor ?? "arrival";
+    const anchorDate = anchor === "arrival" ? reservation.checkIn : reservation.checkOut;
+    const valid = relativeTriggerStillValid({
+      state: reservation.state,
+      anchorDate,
+      offsetDays: rule.offsetDays ?? 0,
+      dueDate: payload.dueDate
+    });
+    if (valid) return { valid: true, reason: "", roomId: reservation.roomId };
+    const live = reservation.state === "confirmed" || reservation.state === "provisional";
+    return {
+      valid: false,
+      reason: live ? "data soggiorno cambiata" : `prenotazione in stato ${reservation.state}`
+    };
+  }
+
   /** One more attempt for an existing run, from its checkpoint. */
   private async retryRunRow(
     db: Db,
@@ -387,8 +595,14 @@ export class AutomationService {
     tenantId: string,
     actorId: string | undefined,
     rule: schema.AutomationRuleRow,
-    event: schema.OutboxRow
+    eventRow: schema.OutboxRow
   ): Promise<schema.AutomationRunRow | null> {
+    let event = eventRow;
+    // Relative-date causes carry a synthetic outbox aggregate id (idempotency key);
+    // the run itself points at the reservation so an operator can trace the cause.
+    const payloadReservation = (event.payload as { reservationId?: unknown } | null)?.reservationId;
+    const runAggregateId =
+      rule.triggerKind === "date_relative" && typeof payloadReservation === "string" ? payloadReservation : event.aggregateId;
     const [run] = await db
       .insert(schema.automationRuns)
       .values({
@@ -397,7 +611,7 @@ export class AutomationService {
         ruleVersion: rule.version,
         eventId: event.id,
         eventType: event.eventType,
-        aggregateId: event.aggregateId,
+        aggregateId: runAggregateId,
         status: "skipped",
         detail: "in valutazione",
         attempts: 1
@@ -405,6 +619,29 @@ export class AutomationService {
       .onConflictDoNothing()
       .returning();
     if (!run) return null; // same cause already executed for this rule
+
+    if (rule.triggerKind === "date_relative") {
+      const check = await this.checkDateTrigger(db, rule, event);
+      if (!check.valid) {
+        const [cancelled] = await db
+          .update(schema.automationRuns)
+          .set({ status: "skipped", detail: `esecuzione annullata: ${check.reason}`, nextAttemptAt: null })
+          .where(eq(schema.automationRuns.id, run.id))
+          .returning();
+        await this.audit.log(db, tenantId, {
+          entityType: "task",
+          entityId: run.id,
+          action: "automation.trigger_cancelled",
+          reason: check.reason,
+          actorId
+        });
+        return cancelled ?? null;
+      }
+      // The task must land on the room the reservation occupies now, not on the one snapshotted at materialization.
+      if (check.roomId && check.roomId !== (event.payload as { roomId?: unknown } | null)?.roomId) {
+        event = { ...event, payload: { ...(event.payload as Record<string, unknown>), roomId: check.roomId } };
+      }
+    }
 
     const roomId = (event.payload as { roomId?: unknown } | null)?.roomId;
     if (typeof roomId !== "string") {

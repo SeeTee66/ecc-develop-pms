@@ -10,6 +10,13 @@ export interface AutomationSchedulerRun {
   executed: number;
   failed: number;
   dead: number;
+  /** Tenants with at least one enabled relative-date rule (FR-23-03). */
+  dateTenants: number;
+  /** Synthetic causes materialized on the property business date. */
+  dateEvents: number;
+  /** Relative-date runs executed / cancelled as stale on this tick. */
+  dateExecuted: number;
+  dateSkipped: number;
   /** True when a previous tick was still running and this tick did nothing. */
   skipped: boolean;
   errors: number;
@@ -66,7 +73,19 @@ export class AutomationRetryScheduler implements OnModuleInit, OnModuleDestroy {
 
   /** One deterministic pass. Safe to call from tests and from the timer. */
   async runOnce(): Promise<AutomationSchedulerRun> {
-    const empty: AutomationSchedulerRun = { tenants: 0, attempted: 0, executed: 0, failed: 0, dead: 0, skipped: false, errors: 0 };
+    const empty: AutomationSchedulerRun = {
+      tenants: 0,
+      attempted: 0,
+      executed: 0,
+      failed: 0,
+      dead: 0,
+      dateTenants: 0,
+      dateEvents: 0,
+      dateExecuted: 0,
+      dateSkipped: 0,
+      skipped: false,
+      errors: 0
+    };
     if (this.running) return { ...empty, skipped: true };
     this.running = true;
     try {
@@ -86,10 +105,41 @@ export class AutomationRetryScheduler implements OnModuleInit, OnModuleDestroy {
           );
         }
       }
+      // FR-23-03: relative-date triggers due on the property business date.
+      const dateTenantIds = await this.tenantIdsWithDateRules();
+      run.dateTenants = dateTenantIds.length;
+      for (const tenantId of dateTenantIds) {
+        try {
+          const result = await this.automation.runDateTriggers(tenantId);
+          run.dateEvents += result.eventsCreated;
+          run.dateExecuted += result.executed;
+          run.dateSkipped += result.skipped;
+        } catch (error) {
+          run.errors += 1;
+          this.logger.warn(
+            `automation date triggers failed for tenant ${tenantId}: ${error instanceof Error ? error.message : String(error)}`
+          );
+        }
+      }
       return run;
     } finally {
       this.running = false;
     }
+  }
+
+  /** Tenants owning at least one enabled relative-date rule. */
+  private async tenantIdsWithDateRules(): Promise<string[]> {
+    const result = await this.tenantDb.withAdmin((db) =>
+      db.execute(sql`
+        select distinct tenant_id::text as tenant_id
+          from automation_rules
+         where trigger_kind = 'date_relative'
+           and enabled = true
+         limit ${MAX_TENANTS_PER_RUN}
+      `)
+    );
+    const rows = (result as unknown as { rows?: Array<{ tenant_id: string }> }).rows ?? [];
+    return rows.map((row) => row.tenant_id);
   }
 
   /**

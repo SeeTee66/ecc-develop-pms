@@ -1780,10 +1780,25 @@ export type OperationsReportDto = z.infer<typeof operationsReportDto>;
 // ---------------------------------------------------------------------------
 // Deterministic automation (T4.1, FR-23) — rules, runs, kill switch
 // ---------------------------------------------------------------------------
+// FR-23-03: a rule triggers either on an outbox event or on a calendar day
+// derived from a reservation date (`anchor` + `offsetDays`, negative = before).
+export const automationTriggerKindSchema = z.enum(["event", "date_relative"]);
+export type AutomationTriggerKind = z.infer<typeof automationTriggerKindSchema>;
+export const automationDateAnchorSchema = z.enum(["arrival", "departure"]);
+export type AutomationDateAnchor = z.infer<typeof automationDateAnchorSchema>;
+
+/** Synthetic outbox event the worker materializes for relative-date triggers. */
+export const AUTOMATION_DATE_DUE_EVENT = "automation.date_due";
+export const RELATIVE_TRIGGER_MIN_OFFSET_DAYS = -30;
+export const RELATIVE_TRIGGER_MAX_OFFSET_DAYS = 30;
+
 export const automationRuleDto = z.object({
   id: uuid,
   name: z.string(),
   eventType: z.string(),
+  triggerKind: automationTriggerKindSchema,
+  anchor: automationDateAnchorSchema.nullable(),
+  offsetDays: z.number().int().nullable(),
   taskType: taskTypeSchema,
   title: z.string(),
   enabled: z.boolean(),
@@ -1791,12 +1806,34 @@ export const automationRuleDto = z.object({
   createdAt: isoDateTime
 });
 
-export const createAutomationRuleRequest = z.object({
-  name: z.string().min(2).max(120),
-  eventType: z.string().min(3).max(80), // outbox event, e.g. reservation.confirmed
-  taskType: taskTypeSchema,
-  title: z.string().min(2).max(200)
-});
+export const createAutomationRuleRequest = z
+  .object({
+    name: z.string().min(2).max(120),
+    // 'event' (default) requires an outbox event; 'date_relative' requires anchor + offsetDays.
+    triggerKind: automationTriggerKindSchema.default("event"),
+    eventType: z.string().min(3).max(80).optional(), // outbox event, e.g. reservation.confirmed
+    anchor: automationDateAnchorSchema.optional(),
+    offsetDays: z.number().int().min(RELATIVE_TRIGGER_MIN_OFFSET_DAYS).max(RELATIVE_TRIGGER_MAX_OFFSET_DAYS).optional(),
+    taskType: taskTypeSchema,
+    title: z.string().min(2).max(200)
+  })
+  .superRefine((value, ctx) => {
+    if (value.triggerKind === "event") {
+      if (!value.eventType) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["eventType"], message: "event rules require an eventType" });
+      }
+      if (value.anchor !== undefined || value.offsetDays !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["anchor"], message: "event rules do not accept anchor/offsetDays" });
+      }
+      return;
+    }
+    if (!value.anchor) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["anchor"], message: "date_relative rules require anchor (arrival|departure)" });
+    }
+    if (value.offsetDays === undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["offsetDays"], message: "date_relative rules require offsetDays" });
+    }
+  });
 
 export const updateAutomationRuleRequest = z.object({ enabled: z.boolean() });
 

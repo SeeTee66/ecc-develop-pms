@@ -14,3 +14,4 @@ export * from './adjustments';
 export * from './migration';
 export * from './revenue';
 export * from './ical';
+export * from './automation';

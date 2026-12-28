@@ -20,6 +20,9 @@ interface RuleDto {
   id: string;
   name: string;
   eventType: string;
+  triggerKind: 'event' | 'date_relative';
+  anchor: 'arrival' | 'departure' | null;
+  offsetDays: number | null;
   taskType: 'cleaning' | 'inspection' | 'maintenance';
   title: string;
   enabled: boolean;
@@ -47,8 +50,21 @@ const EVENT_LABEL: Record<string, string> = {
   'reservation.confirmed': 'Prenotazione confermata',
   'reservation.cancelled': 'Prenotazione annullata',
   'stay.in_house': 'Check-in',
-  'stay.finished': 'Check-out'
+  'stay.finished': 'Check-out',
+  'automation.date_due': 'Data relativa'
 };
+
+/** Human label for a rule trigger: the outbox event or the relative date (FR-23-03). */
+function triggerLabel(rule: RuleDto): string {
+  if (rule.triggerKind !== 'date_relative' || !rule.anchor || rule.offsetDays === null) {
+    return EVENT_LABEL[rule.eventType] ?? rule.eventType;
+  }
+  const anchor = rule.anchor === 'arrival' ? "dell'arrivo" : 'della partenza';
+  if (rule.offsetDays === 0) return `Il giorno ${rule.anchor === 'arrival' ? "dell'arrivo" : 'della partenza'}`;
+  const days = Math.abs(rule.offsetDays);
+  const unit = days === 1 ? 'giorno' : 'giorni';
+  return rule.offsetDays < 0 ? `${days} ${unit} prima ${anchor}` : `${days} ${unit} dopo ${anchor}`;
+}
 
 const TASK_LABEL: Record<string, string> = {
   cleaning: 'Pulizia',
@@ -91,7 +107,7 @@ export default async function AutomationPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Automazioni"
-        description="Regole deterministiche sugli eventi del gestionale. Le azioni consentite sono solo attività operative: nessun pagamento, messaggio o cambio prezzo. Una stessa causa produce un solo effetto per regola."
+        description="Regole deterministiche su eventi e date relative del soggiorno. Le azioni consentite sono solo attività operative: nessun pagamento, messaggio o cambio prezzo. Una stessa causa produce un solo effetto per regola; se le date del soggiorno cambiano, le esecuzioni non ancora valide vengono annullate."
       />
 
       {sp.error ? (
@@ -125,14 +141,34 @@ export default async function AutomationPage({
               <Input id="automation-name" name="name" required />
             </div>
             <div className="flex flex-col gap-2">
+              <Label htmlFor="automation-trigger">Trigger</Label>
+              <select id="automation-trigger" name="triggerKind" defaultValue="event" className={nativeSelectClass}>
+                <option value="event">Evento</option>
+                <option value="date_relative">Data relativa</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
               <Label htmlFor="automation-event">Evento</Label>
               <select id="automation-event" name="eventType" required className={nativeSelectClass}>
-                {Object.entries(EVENT_LABEL).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(EVENT_LABEL)
+                  .filter(([value]) => value !== 'automation.date_due')
+                  .map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
               </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="automation-anchor">Data di riferimento</Label>
+              <select id="automation-anchor" name="anchor" defaultValue="arrival" className={nativeSelectClass}>
+                <option value="arrival">Arrivo</option>
+                <option value="departure">Partenza</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="automation-offset">Giorni di scarto (prima se negativo)</Label>
+              <Input id="automation-offset" name="offsetDays" type="number" min={-30} max={30} step={1} defaultValue={-1} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="automation-task">Attività</Label>
@@ -167,7 +203,7 @@ export default async function AutomationPage({
               <TableHeader>
                 <TableRow>
                   <TableHead>Nome</TableHead>
-                  <TableHead>Evento</TableHead>
+                  <TableHead>Trigger</TableHead>
                   <TableHead>Attività</TableHead>
                   <TableHead>Stato</TableHead>
                   <TableHead>Azione</TableHead>
@@ -177,7 +213,7 @@ export default async function AutomationPage({
                 {rules.data.map((rule) => (
                   <TableRow key={rule.id} data-testid="automation-rule">
                     <TableCell>{rule.name}</TableCell>
-                    <TableCell>{EVENT_LABEL[rule.eventType] ?? rule.eventType}</TableCell>
+                    <TableCell>{triggerLabel(rule)}</TableCell>
                     <TableCell>{rule.title}</TableCell>
                     <TableCell>
                       <Badge variant={rule.enabled ? 'default' : 'outline'}>

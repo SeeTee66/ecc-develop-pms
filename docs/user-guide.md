@@ -146,6 +146,7 @@ Dopo l’approvazione compare **Applica import**: si incolla di nuovo la stessa 
 - Regole deterministiche su eventi (es. prenotazione confermata → crea task), con registro esecuzioni idempotente: una causa produce un solo effetto.
 - Le azioni sono limitate a **task operativi**: nessuna spesa, nessun pagamento, nessuna modifica di prezzo.
 - **Pausa/kill switch** per tenant; la simulazione non scrive nulla. Il drain delle regole si invoca dalla pagina.
+- **Trigger su data relativa** (FR-23-03): nel form della regola si sceglie «Trigger: Data relativa», la data di riferimento (arrivo o partenza) e i giorni di scarto (negativo = prima, −30…+30). Il worker periodico (ogni 60 s) confronta la data aziendale della struttura con le prenotazioni vive e crea il task nel giorno dovuto; se le date del soggiorno cambiano, l'esecuzione non ancora valida viene annullata con motivo nel registro («esecuzione annullata: data soggiorno cambiata»). Le prenotazioni annullate non generano trigger; un tenant in pausa non produce scritture.
 
 ## 17. Integrazioni (`/integrations`)
 

@@ -771,14 +771,28 @@ export async function dismissRestrictionSuggestion(formData: FormData): Promise<
 /** Automation (T4.1): create a task-only rule. */
 export async function createAutomationRule(formData: FormData): Promise<void> {
   const name = String(formData.get("name") ?? "").trim();
+  const triggerKind = String(formData.get("triggerKind") ?? "event").trim() || "event";
   const eventType = String(formData.get("eventType") ?? "").trim();
+  const anchor = String(formData.get("anchor") ?? "").trim();
+  const offsetRaw = String(formData.get("offsetDays") ?? "").trim();
   const taskType = String(formData.get("taskType") ?? "").trim();
   const title = String(formData.get("title") ?? "").trim();
-  if (!name || !eventType || !taskType || !title) redirect("/automation?error=invalid");
+  if (!name || !taskType || !title) redirect("/automation?error=invalid");
+
+  // FR-23-03: 'event' needs an outbox event, 'date_relative' needs anchor + offsetDays.
+  let body: Record<string, unknown>;
+  if (triggerKind === "date_relative") {
+    const offsetDays = Number(offsetRaw);
+    if (!anchor || offsetRaw === "" || !Number.isInteger(offsetDays)) redirect("/automation?error=invalid");
+    body = { name, triggerKind, anchor, offsetDays, taskType, title };
+  } else {
+    if (!eventType) redirect("/automation?error=invalid");
+    body = { name, triggerKind: "event", eventType, taskType, title };
+  }
 
   const res = await apiFetch("/automation/rules", {
     method: "POST",
-    body: JSON.stringify({ name, eventType, taskType, title })
+    body: JSON.stringify(body)
   });
   revalidatePath("/automation");
   if (res.status > 299) redirect("/automation?error=invalid");

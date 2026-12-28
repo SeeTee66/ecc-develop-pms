@@ -1216,6 +1216,12 @@ export const automationRules = pgTable(
       .references(() => tenants.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     eventType: text("event_type").notNull(),
+    /** FR-23-03: 'event' reacts to an outbox event, 'date_relative' to a calendar day derived from a reservation date. */
+    triggerKind: text("trigger_kind").notNull().default("event").$type<"event" | "date_relative">(),
+    /** Reservation date the relative trigger is anchored to (null for event rules). */
+    anchor: text("anchor").$type<"arrival" | "departure" | null>(),
+    /** Days from the anchor date (negative = before); the rule is due on anchor + offset. */
+    offsetDays: integer("offset_days"),
     taskType: text("task_type").notNull().$type<import("@resmart/contracts").TaskType>(),
     title: text("title").notNull(),
     enabled: boolean("enabled").notNull().default(true),
@@ -1226,7 +1232,8 @@ export const automationRules = pgTable(
   },
   (t) => [
     uniqueIndex("automation_rules_name_uniq").on(t.tenantId, sql`lower(${t.name})`),
-    index("automation_rules_event_idx").on(t.tenantId, t.eventType, t.enabled)
+    index("automation_rules_event_idx").on(t.tenantId, t.eventType, t.enabled),
+    index("automation_rules_date_trigger_idx").on(t.tenantId, t.triggerKind, t.enabled)
   ]
 );
 

@@ -57,6 +57,11 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 
 ## Registro
 
+### 2026-12-28 — T4.5 (`/automation`, estensione del form)
+
+- Nuovi controlli del form «Nuova regola» (select `triggerKind`, select `anchor`, input numerico `offsetDays`) tutti su primitivi esistenti (`Label`, `Input`, `nativeSelectClass`); colonna tabella rinominata «Trigger» con etichetta leggibile; i selettori usati dagli E2E (`getByLabel("Evento")`, `select[name=taskType]`, «Crea regola») restano invariati. Nessuna nuova palette hardcoded, nessun nuovo elemento nativo fuori dalle convenzioni.
+- Gate: typecheck PASS, lint PASS, build PASS (33 route), E2E 42/42 PASS.
+
 ### 2026-12-26 — T3.20 nuova vista `/users/[id]/sessions`
 
 - Vista aggiunta fuori dalle onde W0–W8 per chiudere il residuo funzionale FR-25-02 (revoca della singola sessione dalla UI): nasce già sui primitivi `PageHeader`, `FormAlert`, `Card`, `Table`, `Badge`, `Button` (+ `Link` in `Button asChild`), nessuna classe palette hardcoded, stato in pagina con `data-testid` (`sessions-summary`, `session-row`, `session-status`, `session-revoked`).

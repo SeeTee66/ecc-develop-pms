@@ -56,6 +56,30 @@ export function relativeTriggerDueDate(anchorDate: string, offsetDays: number): 
  * (provisional/confirmed) and its current anchor date still maps to the due date
  * that produced the execution. Otherwise the execution is cancelled (FR-23-03).
  */
+/**
+ * Daily action budget (FR-23-09): anti-loop guard for runaway triggers. A rule
+ * with `maxRunsPerDay` performs at most that many actions per property
+ * business day; further causes are skipped with an explicit reason until the
+ * next business date. `null` means no budget.
+ */
+export const AUTOMATION_MAX_RUNS_PER_DAY_CEILING = 1000;
+
+export function assertActionBudget(maxRunsPerDay: number | null | undefined): number | null {
+  if (maxRunsPerDay === null || maxRunsPerDay === undefined) return null;
+  if (!Number.isInteger(maxRunsPerDay) || maxRunsPerDay < 1 || maxRunsPerDay > AUTOMATION_MAX_RUNS_PER_DAY_CEILING) {
+    throw new DomainError(
+      `daily action budget must be an integer between 1 and ${AUTOMATION_MAX_RUNS_PER_DAY_CEILING}, got ${maxRunsPerDay}`,
+      'AUTOMATION_BUDGET_INVALID'
+    );
+  }
+  return maxRunsPerDay;
+}
+
+/** True when the rule already performed its daily budget of actions. */
+export function actionBudgetExhausted(actionsToday: number, maxRunsPerDay: number | null): boolean {
+  return maxRunsPerDay !== null && actionsToday >= maxRunsPerDay;
+}
+
 export function relativeTriggerStillValid(input: {
   state: string;
   anchorDate: string;

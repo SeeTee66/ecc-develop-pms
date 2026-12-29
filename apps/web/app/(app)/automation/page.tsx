@@ -26,6 +26,7 @@ interface RuleDto {
   taskType: 'cleaning' | 'inspection' | 'maintenance';
   title: string;
   enabled: boolean;
+  maxRunsPerDay: number | null;
   version: number;
 }
 
@@ -184,6 +185,10 @@ export default async function AutomationPage({
               <Label htmlFor="automation-title">Titolo attività</Label>
               <Input id="automation-title" name="title" required />
             </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="automation-budget">Budget giornaliero (azioni, vuoto = illimitato)</Label>
+              <Input id="automation-budget" name="maxRunsPerDay" type="number" min={1} max={1000} step={1} placeholder="nessun limite" />
+            </div>
             <Button type="submit" className="justify-self-start sm:col-span-1">
               Crea regola
             </Button>
@@ -205,6 +210,7 @@ export default async function AutomationPage({
                   <TableHead>Nome</TableHead>
                   <TableHead>Trigger</TableHead>
                   <TableHead>Attività</TableHead>
+                  <TableHead>Budget</TableHead>
                   <TableHead>Stato</TableHead>
                   <TableHead>Azione</TableHead>
                 </TableRow>
@@ -215,6 +221,7 @@ export default async function AutomationPage({
                     <TableCell>{rule.name}</TableCell>
                     <TableCell>{triggerLabel(rule)}</TableCell>
                     <TableCell>{rule.title}</TableCell>
+                    <TableCell>{rule.maxRunsPerDay !== null ? `${rule.maxRunsPerDay}/giorno` : 'nessun limite'}</TableCell>
                     <TableCell>
                       <Badge variant={rule.enabled ? 'default' : 'outline'}>
                         {rule.enabled ? 'Attiva' : 'Disattivata'}

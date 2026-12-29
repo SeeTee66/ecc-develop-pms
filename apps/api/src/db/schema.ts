@@ -1225,6 +1225,8 @@ export const automationRules = pgTable(
     taskType: text("task_type").notNull().$type<import("@resmart/contracts").TaskType>(),
     title: text("title").notNull(),
     enabled: boolean("enabled").notNull().default(true),
+    /** FR-23-09: max actions per property business day (null = unlimited). */
+    maxRunsPerDay: integer("max_runs_per_day"),
     version: integer("version").notNull().default(1),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

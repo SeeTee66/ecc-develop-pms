@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DomainError,
+  actionBudgetExhausted,
+  assertActionBudget,
   assertRelativeTrigger,
   relativeTriggerDueDate,
   relativeTriggerStillValid
@@ -42,5 +44,25 @@ describe('automation relative date triggers (FR-23-03)', () => {
     expect(relativeTriggerStillValid({ ...base, state: 'cancelled' })).toBe(false);
     expect(relativeTriggerStillValid({ ...base, state: 'completed' })).toBe(false);
     expect(relativeTriggerStillValid({ ...base, anchorDate: 'not-a-date' })).toBe(false);
+  });
+});
+
+describe('automation daily action budget (FR-23-09)', () => {
+  it('accepts null (unlimited) and integers within 1..1000, rejects everything else', () => {
+    expect(assertActionBudget(null)).toBeNull();
+    expect(assertActionBudget(undefined)).toBeNull();
+    expect(assertActionBudget(1)).toBe(1);
+    expect(assertActionBudget(1000)).toBe(1000);
+    expect(() => assertActionBudget(0)).toThrowError(DomainError);
+    expect(() => assertActionBudget(1001)).toThrowError(/between 1 and 1000/);
+    expect(() => assertActionBudget(1.5)).toThrowError(/integer/);
+  });
+
+  it('flags the budget as exhausted only when a budget exists and is reached', () => {
+    expect(actionBudgetExhausted(10, null)).toBe(false);
+    expect(actionBudgetExhausted(0, 2)).toBe(false);
+    expect(actionBudgetExhausted(1, 2)).toBe(false);
+    expect(actionBudgetExhausted(2, 2)).toBe(true);
+    expect(actionBudgetExhausted(3, 2)).toBe(true);
   });
 });

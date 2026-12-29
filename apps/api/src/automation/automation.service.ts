@@ -4,7 +4,14 @@ import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "../db/schema";
 import { TENANT_DB, TenantDb } from "../db/tenant-db";
-import { DomainError, assertRelativeTrigger, relativeTriggerDueDate, relativeTriggerStillValid } from "@resmart/domain";
+import {
+  DomainError,
+  actionBudgetExhausted,
+  assertActionBudget,
+  assertRelativeTrigger,
+  relativeTriggerDueDate,
+  relativeTriggerStillValid
+} from "@resmart/domain";
 import { AUTOMATION_DATE_DUE_EVENT } from "@resmart/contracts";
 import type {
   AutomationDispatchResultDto,
@@ -55,6 +62,11 @@ export interface DateTriggerTick extends DateTriggerMaterialization {
   failed: number;
 }
 
+interface BudgetWindow {
+  businessDate: string;
+  timezone: string;
+}
+
 /** Exponential backoff: base, 2x base, ... read at call time so tests can shrink it. */
 export function automationRetryBaseMs(): number {
   const configured = Number(process.env.AUTOMATION_RETRY_BASE_MS);
@@ -76,6 +88,7 @@ function toRuleDto(row: schema.AutomationRuleRow): AutomationRuleDto {
     taskType: row.taskType,
     title: row.title,
     enabled: row.enabled,
+    maxRunsPerDay: row.maxRunsPerDay ?? null,
     version: row.version,
     createdAt: row.createdAt.toISOString()
   };
@@ -129,6 +142,7 @@ export class AutomationService {
       eventType = (body.eventType ?? "").trim();
       if (!eventType) throw new DomainError("event rules require an eventType", "AUTOMATION_TRIGGER_INVALID");
     }
+    const maxRunsPerDay = assertActionBudget(body.maxRunsPerDay ?? null);
 
     return this.tenantDb.withTenantTx(tenantId, async (db) => {
       const [duplicate] = await db
@@ -149,6 +163,7 @@ export class AutomationService {
           taskType: body.taskType,
           title: body.title.trim(),
           enabled: true,
+          maxRunsPerDay,
           createdBy: actorId ?? null
         })
         .returning();
@@ -258,6 +273,19 @@ export class AutomationService {
         .from(schema.automationRuns)
         .where(and(eq(schema.automationRuns.ruleId, ruleId), eq(schema.automationRuns.eventId, eventId)));
       if (already) return { ruleId, eventId, wouldRun: false, taskTitle: null, reason: "causa già eseguita per questa regola" };
+      if (rule.maxRunsPerDay !== null) {
+        const window = await this.budgetWindow(tenantId);
+        const actionsToday = await this.countActionsToday(db, ruleId, window);
+        if (actionBudgetExhausted(actionsToday, rule.maxRunsPerDay)) {
+          return {
+            ruleId,
+            eventId,
+            wouldRun: false,
+            taskTitle: null,
+            reason: `budget giornaliero esaurito (${actionsToday}/${rule.maxRunsPerDay})`
+          };
+        }
+      }
 
       return { ruleId, eventId, wouldRun: true, taskTitle: rule.title, reason: "la regola creerebbe un task, nessun invio o addebito" };
     });
@@ -312,6 +340,7 @@ export class AutomationService {
             .from(schema.automationRules)
             .where(and(eq(schema.automationRules.enabled, true), inArray(schema.automationRules.eventType, eventTypes)))
         : [];
+      const budget = rules.some((r) => r.maxRunsPerDay !== null) ? await this.budgetWindow(tenantId) : null;
 
       const runs: schema.AutomationRunRow[] = [];
       let executed = 0;
@@ -320,7 +349,7 @@ export class AutomationService {
 
       for (const event of events) {
         for (const rule of rules.filter((r) => r.eventType === event.eventType)) {
-          const run = await this.executeRule(db, tenantId, actorId, rule, event);
+          const run = await this.executeRule(db, tenantId, actorId, rule, event, budget);
           if (!run) {
             skipped += 1;
             continue;
@@ -595,7 +624,8 @@ export class AutomationService {
     tenantId: string,
     actorId: string | undefined,
     rule: schema.AutomationRuleRow,
-    eventRow: schema.OutboxRow
+    eventRow: schema.OutboxRow,
+    budget: BudgetWindow | null
   ): Promise<schema.AutomationRunRow | null> {
     let event = eventRow;
     // Relative-date causes carry a synthetic outbox aggregate id (idempotency key);
@@ -640,6 +670,29 @@ export class AutomationService {
       // The task must land on the room the reservation occupies now, not on the one snapshotted at materialization.
       if (check.roomId && check.roomId !== (event.payload as { roomId?: unknown } | null)?.roomId) {
         event = { ...event, payload: { ...(event.payload as Record<string, unknown>), roomId: check.roomId } };
+      }
+    }
+
+    // FR-23-09: daily action budget / anti-loop. The rule stops acting once it
+    // reached its budget for the property business day; the cause is recorded
+    // as skipped with the reason so the operator can see why nothing happened.
+    if (rule.maxRunsPerDay !== null && budget) {
+      const actionsToday = await this.countActionsToday(db, rule.id, budget);
+      if (actionBudgetExhausted(actionsToday, rule.maxRunsPerDay)) {
+        const detail = `budget giornaliero esaurito: ${actionsToday}/${rule.maxRunsPerDay} azioni per questa regola`;
+        const [budgetRun] = await db
+          .update(schema.automationRuns)
+          .set({ status: "skipped", detail, nextAttemptAt: null })
+          .where(eq(schema.automationRuns.id, run.id))
+          .returning();
+        await this.audit.log(db, tenantId, {
+          entityType: "task",
+          entityId: run.id,
+          action: "automation.budget_exhausted",
+          reason: detail,
+          actorId
+        });
+        return budgetRun ?? null;
       }
     }
 
@@ -740,6 +793,34 @@ export class AutomationService {
       });
       return failedRun ?? run;
     }
+  }
+
+  /** Property business date/timezone that bounds the daily action budget (DEC-05). */
+  private async budgetWindow(tenantId: string): Promise<BudgetWindow> {
+    return this.tenantDb.withAdmin(async (db) => {
+      const [row] = await db
+        .select({ businessDate: schema.tenants.businessDate, timezone: schema.tenants.timezone })
+        .from(schema.tenants)
+        .where(eq(schema.tenants.id, tenantId))
+        .limit(1);
+      if (!row) throw new NotFoundException({ code: "NOT_FOUND", message: `tenant ${tenantId} not found` });
+      return row;
+    });
+  }
+
+  /** Actions performed today (property business date) by this rule: runs that attempted an action. */
+  private async countActionsToday(db: Db, ruleId: string, window: BudgetWindow): Promise<number> {
+    const [row] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.automationRuns)
+      .where(
+        and(
+          eq(schema.automationRuns.ruleId, ruleId),
+          inArray(schema.automationRuns.status, ["executed", "failed", "dead"]),
+          sql`(${schema.automationRuns.createdAt} at time zone ${window.timezone})::date = ${window.businessDate}::date`
+        )
+      );
+    return row?.count ?? 0;
   }
 
   private async withNames(db: Db, rows: schema.AutomationRunRow[]): Promise<AutomationRunDto[]> {

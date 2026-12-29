@@ -302,6 +302,13 @@
       "when": 1796483160000,
       "tag": "0043_automation_date_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796483220000,
+      "tag": "0044_automation_action_budget",
+      "breakpoints": true
     }
   ]
 }

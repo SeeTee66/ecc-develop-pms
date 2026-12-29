@@ -1791,6 +1791,8 @@ export type AutomationDateAnchor = z.infer<typeof automationDateAnchorSchema>;
 export const AUTOMATION_DATE_DUE_EVENT = "automation.date_due";
 export const RELATIVE_TRIGGER_MIN_OFFSET_DAYS = -30;
 export const RELATIVE_TRIGGER_MAX_OFFSET_DAYS = 30;
+/** FR-23-09: ceiling for the per-rule daily action budget. */
+export const AUTOMATION_MAX_RUNS_PER_DAY_CEILING = 1000;
 
 export const automationRuleDto = z.object({
   id: uuid,
@@ -1802,6 +1804,7 @@ export const automationRuleDto = z.object({
   taskType: taskTypeSchema,
   title: z.string(),
   enabled: z.boolean(),
+  maxRunsPerDay: z.number().int().nullable(),
   version: z.number().int(),
   createdAt: isoDateTime
 });
@@ -1814,6 +1817,8 @@ export const createAutomationRuleRequest = z
     eventType: z.string().min(3).max(80).optional(), // outbox event, e.g. reservation.confirmed
     anchor: automationDateAnchorSchema.optional(),
     offsetDays: z.number().int().min(RELATIVE_TRIGGER_MIN_OFFSET_DAYS).max(RELATIVE_TRIGGER_MAX_OFFSET_DAYS).optional(),
+    // FR-23-09: optional daily action budget (null/omitted = unlimited).
+    maxRunsPerDay: z.number().int().min(1).max(AUTOMATION_MAX_RUNS_PER_DAY_CEILING).nullable().optional(),
     taskType: taskTypeSchema,
     title: z.string().min(2).max(200)
   })

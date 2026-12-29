@@ -779,15 +779,24 @@ export async function createAutomationRule(formData: FormData): Promise<void> {
   const title = String(formData.get("title") ?? "").trim();
   if (!name || !taskType || !title) redirect("/automation?error=invalid");
 
+  // FR-23-09: optional daily action budget (empty = unlimited, 1..1000 actions/day).
+  const budgetRaw = String(formData.get("maxRunsPerDay") ?? "").trim();
+  let budget: Record<string, number> = {};
+  if (budgetRaw !== "") {
+    const maxRunsPerDay = Number(budgetRaw);
+    if (!Number.isInteger(maxRunsPerDay) || maxRunsPerDay < 1 || maxRunsPerDay > 1000) redirect("/automation?error=invalid");
+    budget = { maxRunsPerDay };
+  }
+
   // FR-23-03: 'event' needs an outbox event, 'date_relative' needs anchor + offsetDays.
   let body: Record<string, unknown>;
   if (triggerKind === "date_relative") {
     const offsetDays = Number(offsetRaw);
     if (!anchor || offsetRaw === "" || !Number.isInteger(offsetDays)) redirect("/automation?error=invalid");
-    body = { name, triggerKind, anchor, offsetDays, taskType, title };
+    body = { name, triggerKind, anchor, offsetDays, taskType, title, ...budget };
   } else {
     if (!eventType) redirect("/automation?error=invalid");
-    body = { name, triggerKind: "event", eventType, taskType, title };
+    body = { name, triggerKind: "event", eventType, taskType, title, ...budget };
   }
 
   const res = await apiFetch("/automation/rules", {

@@ -17,6 +17,14 @@ export interface AutomationSchedulerRun {
   /** Relative-date runs executed / cancelled as stale on this tick. */
   dateExecuted: number;
   dateSkipped: number;
+  /** Tenants with at least one pending event matching an enabled event rule (FR-23-01). */
+  eventTenants: number;
+  /** Outbox events processed by the event drain on this tick. */
+  eventEvents: number;
+  /** Event runs executed / skipped / failed on this tick. */
+  eventExecuted: number;
+  eventSkipped: number;
+  eventFailed: number;
   /** True when a previous tick was still running and this tick did nothing. */
   skipped: boolean;
   errors: number;
@@ -27,7 +35,13 @@ const MIN_INTERVAL_MS = 5_000;
 const MAX_TENANTS_PER_RUN = 200;
 
 /**
- * Periodic retry worker for failed automation runs (FR-23-08).
+ * Periodic automation worker.
+ *
+ * Three steps per tick: fail/retry due runs (FR-23-08), relative-date triggers
+ * due on the property business date (FR-23-03) and pending event causes that
+ * match an enabled event rule (FR-23-01). All three call the same service
+ * paths as the operator console, so ledger idempotency, budget, kill switch and
+ * audit stay in one place.
  *
  * Without it a failed run only moved on when a human pressed "retry" in the
  * console. The worker finds tenants with a failed run whose backoff expired
@@ -83,6 +97,11 @@ export class AutomationRetryScheduler implements OnModuleInit, OnModuleDestroy {
       dateEvents: 0,
       dateExecuted: 0,
       dateSkipped: 0,
+      eventTenants: 0,
+      eventEvents: 0,
+      eventExecuted: 0,
+      eventSkipped: 0,
+      eventFailed: 0,
       skipped: false,
       errors: 0
     };
@@ -106,6 +125,8 @@ export class AutomationRetryScheduler implements OnModuleInit, OnModuleDestroy {
         }
       }
       // FR-23-03: relative-date triggers due on the property business date.
+      // Runs before the event drain so date causes are dispatched (and their
+      // validity checked) by the date path, not as plain event causes.
       const dateTenantIds = await this.tenantIdsWithDateRules();
       run.dateTenants = dateTenantIds.length;
       for (const tenantId of dateTenantIds) {
@@ -121,10 +142,51 @@ export class AutomationRetryScheduler implements OnModuleInit, OnModuleDestroy {
           );
         }
       }
+      // FR-23-01: pending events that match an enabled event rule, so an
+      // automation no longer waits for an operator to press "Elabora eventi".
+      const eventTenantIds = await this.tenantIdsWithPendingEvents();
+      run.eventTenants = eventTenantIds.length;
+      for (const tenantId of eventTenantIds) {
+        try {
+          const result = await this.automation.runEventDrain(tenantId);
+          run.eventEvents += result.processedEvents;
+          run.eventExecuted += result.executed;
+          run.eventSkipped += result.skipped;
+          run.eventFailed += result.failed;
+        } catch (error) {
+          run.errors += 1;
+          this.logger.warn(
+            `automation event drain failed for tenant ${tenantId}: ${error instanceof Error ? error.message : String(error)}`
+          );
+        }
+      }
       return run;
     } finally {
       this.running = false;
     }
+  }
+
+  /**
+   * Tenants owning at least one pending outbox event whose type matches an
+   * enabled event rule. Relative-date rules are excluded: their causes are
+   * materialized and drained by the date step only.
+   */
+  private async tenantIdsWithPendingEvents(): Promise<string[]> {
+    const result = await this.tenantDb.withAdmin((db) =>
+      db.execute(sql`
+        select distinct o.tenant_id::text as tenant_id
+          from outbox o
+          join automation_rules r
+            on r.tenant_id = o.tenant_id
+           and r.enabled = true
+           and r.trigger_kind = 'event'
+           and r.event_type = o.event_type
+         where o.published_at is null
+         limit ${MAX_TENANTS_PER_RUN}
+      `)
+    );
+    const rows = (result as unknown as { rows?: Array<{ tenant_id: string }> }).rows ?? [];
+    return rows.map((row) => row.tenant_id);
   }
 
   /** Tenants owning at least one enabled relative-date rule. */

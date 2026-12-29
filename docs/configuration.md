@@ -31,6 +31,9 @@ Il file di riferimento è `.env.example` nella root. I valori tra parentesi quad
 | `API_KEY_RATE_LIMIT_PER_MINUTE` | no | `600` | Quota per chiave API nella finestra di 60 s; al superamento 429 `API_RATE_LIMITED` con `Retry-After` |
 | `WEBHOOK_SCHEDULER` | no | `on` | `off` spegne il worker periodico dei webhook (usato dai test) |
 | `WEBHOOK_SCHEDULER_INTERVAL_MS` | no | `60000` | Intervallo del worker webhook, minimo 5000 ms |
+| `AUTOMATION_SCHEDULER` | no | `on` | `off` spegne il worker periodico delle automazioni (retry, date relative, drenaggio eventi; usato dai test) |
+| `AUTOMATION_SCHEDULER_INTERVAL_MS` | no | `60000` | Intervallo del worker automazioni, minimo 5000 ms |
+| `AUTOMATION_RETRY_BASE_MS` | no | `60000` | Base del backoff esponenziale dei run falliti (base, 2×, …) |
 
 ### Web (`apps/web`)
 

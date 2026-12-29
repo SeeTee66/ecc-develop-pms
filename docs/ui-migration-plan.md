@@ -57,6 +57,11 @@ quindi lo stato vive qui e non in un secondo posto che potrebbe divergere.
 
 ## Registro
 
+### 2026-12-29 — T4.7 (testo descrittivo di `/automation`)
+
+- Una riga di descrizione in `PageHeader` su `/automation`: spiega che il worker elabora da solo eventi in attesa e date relative a ogni giro (60 s) e che «Elabora eventi» forza subito il giro degli eventi. Nessun controllo nuovo, nessuna palette hardcoded, testi e selettori E2E invariati (il pulsante «Elabora eventi» resta).
+- Gate: typecheck PASS, lint PASS, build PASS (33 route), E2E 42/42 PASS (primo giro fermato da un timeout di 60 s in cashiering, verde alla ripetizione senza altro carico).
+
 ### 2026-12-28 — T4.5 (`/automation`, estensione del form)
 
 - Nuovi controlli del form «Nuova regola» (select `triggerKind`, select `anchor`, input numerico `offsetDays`) tutti su primitivi esistenti (`Label`, `Input`, `nativeSelectClass`); colonna tabella rinominata «Trigger» con etichetta leggibile; i selettori usati dagli E2E (`getByLabel("Evento")`, `select[name=taskType]`, «Crea regola») restano invariati. Nessuna nuova palette hardcoded, nessun nuovo elemento nativo fuori dalle convenzioni.

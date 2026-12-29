@@ -62,6 +62,14 @@ export interface DateTriggerTick extends DateTriggerMaterialization {
   failed: number;
 }
 
+/** FR-23-01: pending outbox events drained by the worker through the event rules. */
+export interface EventDrainTick {
+  processedEvents: number;
+  executed: number;
+  skipped: number;
+  failed: number;
+}
+
 interface BudgetWindow {
   businessDate: string;
   timezone: string;
@@ -513,9 +521,9 @@ export class AutomationService {
 
   /**
    * Worker entry point: materialize the due relative triggers and dispatch only
-   * those synthetic causes. Event-rule draining keeps its explicit path, so a
-   * scheduler tick can never touch unrelated pending events. A paused tenant is
-   * skipped without writes.
+   * those synthetic causes. Event-rule draining is a separate step
+   * (`runEventDrain`) so a date tick can never touch unrelated pending events.
+   * A paused tenant is skipped without writes.
    */
   async runDateTriggers(tenantId: string): Promise<DateTriggerTick> {
     const tick: DateTriggerTick = { rules: 0, eventsCreated: 0, executed: 0, skipped: 0, failed: 0 };
@@ -524,6 +532,28 @@ export class AutomationService {
     tick.eventsCreated = materialized.eventsCreated;
     try {
       const result = await this.dispatch(tenantId, undefined, undefined, { eventTypes: [DATE_TRIGGER_EVENT] });
+      tick.executed = result.executed;
+      tick.skipped = result.skipped;
+      tick.failed = result.failed;
+    } catch (error) {
+      if (error instanceof DomainError && error.code === "AUTOMATION_PAUSED") return tick;
+      throw error;
+    }
+    return tick;
+  }
+
+  /**
+   * FR-23-01: worker entry point for event rules. Drains the pending outbox
+   * events through the same `dispatch` path the operator console uses, so the
+   * ledger (one run per rule and cause), the daily budget, the kill switch and
+   * the audit stay in one place. A tenant in pause is skipped without writes:
+   * the causes stay pending and are drained when the switch is released.
+   */
+  async runEventDrain(tenantId: string): Promise<EventDrainTick> {
+    const tick: EventDrainTick = { processedEvents: 0, executed: 0, skipped: 0, failed: 0 };
+    try {
+      const result = await this.dispatch(tenantId, undefined);
+      tick.processedEvents = result.processedEvents;
       tick.executed = result.executed;
       tick.skipped = result.skipped;
       tick.failed = result.failed;

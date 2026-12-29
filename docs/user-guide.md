@@ -145,7 +145,7 @@ Dopo l’approvazione compare **Applica import**: si incolla di nuovo la stessa 
 
 - Regole deterministiche su eventi (es. prenotazione confermata → crea task), con registro esecuzioni idempotente: una causa produce un solo effetto.
 - Le azioni sono limitate a **task operativi**: nessuna spesa, nessun pagamento, nessuna modifica di prezzo.
-- **Pausa/kill switch** per tenant; la simulazione non scrive nulla. Il drain delle regole si invoca dalla pagina.
+- **Pausa/kill switch** per tenant; la simulazione non scrive nulla. Il worker periodico (ogni 60 s) elabora da solo gli eventi in attesa che incontrano una regola attiva: non serve più premere un pulsante. «Elabora eventi» resta per forzare subito il giro; un tenant in pausa non scrive e le cause restano in attesa fino alla ripresa.
 - **Trigger su data relativa** (FR-23-03): nel form della regola si sceglie «Trigger: Data relativa», la data di riferimento (arrivo o partenza) e i giorni di scarto (negativo = prima, −30…+30). Il worker periodico (ogni 60 s) confronta la data aziendale della struttura con le prenotazioni vive e crea il task nel giorno dovuto; se le date del soggiorno cambiano, l'esecuzione non ancora valida viene annullata con motivo nel registro («esecuzione annullata: data soggiorno cambiata»). Le prenotazioni annullate non generano trigger; un tenant in pausa non produce scritture.
 
 ## 17. Integrazioni (`/integrations`)
@@ -166,9 +166,9 @@ Dopo l’approvazione compare **Applica import**: si incolla di nuovo la stessa 
 - **Nessun documento fiscale** né fatturazione elettronica: solo documenti non fiscali ed export (DEC-06). Il prodotto non è dichiarato fiscalmente conforme.
 - **Nessuna integrazione live**: SiteMinder, Stripe, Resend e OpenAI restano sandbox o dietro flag finché non esistono credenziali; le prove live non sono eseguite.
 - **Nessun invio automatico di webhook** senza dispatch; nessun rate limit per chiave API.
-- **Upselling e registro email non hanno ancora una pagina web**: le funzioni esistono solo via API (`/upsells`, `/emails`).
+- **Upselling e registro email** hanno le pagine `/upsells` e `/emails` (in sola lettura il registro).
 - **Alloggiati Web, statistica turistica e imposta di soggiorno** non sono automatizzati: la normativa va validata prima del rilascio (spec §6.3).
-- **Navigazione non filtrata per ruolo** (vedi §1) e **un solo browser E2E** (Chromium).
+- **Un solo browser E2E** (Chromium): Firefox e WebKit non sono configurati.
 
 ## Sicurezza dell'account (MFA)
 

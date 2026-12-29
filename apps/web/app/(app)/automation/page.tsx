@@ -108,7 +108,7 @@ export default async function AutomationPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Automazioni"
-        description="Regole deterministiche su eventi e date relative del soggiorno. Le azioni consentite sono solo attività operative: nessun pagamento, messaggio o cambio prezzo. Una stessa causa produce un solo effetto per regola; se le date del soggiorno cambiano, le esecuzioni non ancora valide vengono annullate."
+        description="Regole deterministiche su eventi e date relative del soggiorno. Le azioni consentite sono solo attività operative: nessun pagamento, messaggio o cambio prezzo. Una stessa causa produce un solo effetto per regola; se le date del soggiorno cambiano, le esecuzioni non ancora valide vengono annullate. Il worker elabora da solo gli eventi in attesa e le date relative a ogni giro (60 secondi); «Elabora eventi» forza subito il giro degli eventi."
       />
 
       {sp.error ? (
